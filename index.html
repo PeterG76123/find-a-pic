@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2d2a3a">
+  <meta name="description" content="Find-a-Pic: zoom deep into a giant colouring-book picture and find the hidden objects.">
+  <title>Find-a-Pic</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='26' cy='26' r='17' fill='%23bfe6ff' stroke='%2326232a' stroke-width='6'/%3E%3Cpath d='M38 38l16 16' stroke='%2326232a' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <!-- In-game HUD -->
+  <div id="hud" class="hidden">
+    <div class="topbar">
+      <button id="btnPause" class="iconbtn" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="pill" id="timerPill"><span id="timer">0:00</span></div>
+      <div class="pill" id="totalPill"><span id="total">0</span>/<span id="totalMax">100</span></div>
+      <button id="btnHint" class="iconbtn hint" aria-label="Hint">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+        <span id="hintCount" class="badge">3</span>
+      </button>
+    </div>
+    <div class="zoombar">
+      <button id="zIn" class="iconbtn small" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="zOut" class="iconbtn small" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="zFit" class="iconbtn small" aria-label="Show whole picture"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div id="chips" class="chips"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Screens -->
+  <div id="s-loading" class="screen">
+    <div class="loader">Drawing the picture…</div>
+  </div>
+
+  <div id="s-title" class="screen hidden">
+    <div class="panel title-panel">
+      <h1 class="logo" aria-label="Find-a-Pic"></h1>
+      <p class="tag">Zoom in. Look closer. Find them all!</p>
+      <button class="btn big go" data-act="play">Play</button>
+      <button class="btn" data-act="howto">How to play</button>
+      <button class="btn ghost" data-act="sound" id="btnSoundTitle">Sound: On</button>
+    </div>
+  </div>
+
+  <div id="s-levels" class="screen hidden">
+    <div class="panel wide">
+      <h2>Choose a picture</h2>
+      <div id="levelList" class="levels"></div>
+      <button class="btn ghost" data-act="back">Back</button>
+    </div>
+  </div>
+
+  <div id="s-howto" class="screen hidden">
+    <div class="panel">
+      <h2>How to play</h2>
+      <ul class="howto">
+        <li><b>Find 20 of each</b> object shown at the bottom of the screen.</li>
+        <li><b>Zoom</b> by pinching with two fingers, using the mouse wheel, or the + / − buttons. The picture stays sharp however far you zoom.</li>
+        <li><b>Move</b> by dragging the picture.</li>
+        <li><b>Tap</b> an object when you spot it. Small objects need you to zoom in first.</li>
+        <li>Wrong taps add <b>5 seconds</b> to your time.</li>
+        <li>Stuck? Use one of your <b>3 hints</b>.</li>
+      </ul>
+      <button class="btn go" data-act="back">Got it</button>
+    </div>
+  </div>
+
+  <div id="s-intro" class="screen hidden">
+    <div class="panel">
+      <h2 id="introTitle">Office Tower</h2>
+      <p class="sub" id="introSub">Find 20 of each:</p>
+      <div id="introTargets" class="intro-targets"></div>
+      <button class="btn big go" data-act="start" id="btnStart">Start</button>
+      <button class="btn ghost" data-act="menu">Menu</button>
+    </div>
+  </div>
+
+  <div id="s-pause" class="screen hidden">
+    <div class="panel">
+      <h2>Paused</h2>
+      <p class="sub" id="pauseInfo"></p>
+      <button class="btn big go" data-act="resume">Resume</button>
+      <button class="btn" data-act="restart">New game</button>
+      <button class="btn ghost" data-act="sound" id="btnSoundPause">Sound: On</button>
+      <button class="btn ghost" data-act="menu">Save &amp; quit</button>
+    </div>
+  </div>
+
+  <div id="s-done" class="screen hidden">
+    <div class="panel">
+      <h2>All found!</h2>
+      <div id="stars" class="stars"></div>
+      <table class="stats">
+        <tr><td>Time</td><td id="dTime"></td></tr>
+        <tr><td>Wrong taps</td><td id="dMiss"></td></tr>
+        <tr><td>Hints used</td><td id="dHints"></td></tr>
+        <tr><td>Best time</td><td id="dBest"></td></tr>
+      </table>
+      <p id="newBest" class="newbest hidden">New best time!</p>
+      <button class="btn big go" data-act="again">Play again</button>
+      <button class="btn ghost" data-act="menu">Menu</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
