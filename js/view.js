@@ -1,29 +1,31 @@
-// Camera, renderer and touch/mouse input.
-// The whole scene is pre-rendered once into a bitmap for fast zoomed-out viewing; once
-// you zoom past that bitmap's resolution, the visible part is redrawn from vectors every
-// frame, so it stays perfectly sharp however far in you go.
-import { drawEntry } from './scene.js';
+// Camera and touch/mouse input. The 3D world is drawn by gl.js through a fixed
+// orthographic camera; this class only decides which part of the picture is on screen
+// (centre cx, cy in picture units and zoom z = screen px per unit), and draws the 2D
+// effects (hint ring, misses, objects flying to their counter) on an overlay canvas.
+import { GL, TARGET_BASE } from './gl.js';
 
-const BG = '#2d2a3a';
-const Z_MAX = 10; // screen px per world unit at full zoom
+const BG = 0x2d2a3a;
+const SKY = 0xcfe9f7;
+const Z_MAX = 14; // screen px per cm at full zoom
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export class View {
-  constructor(canvas) {
+  constructor(canvas, fx) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.gl = new GL(canvas);
+    this.fx = fx;
+    this.fctx = fx.getContext('2d');
     this.scene = null;
     this.cx = 0; this.cy = 0; this.z = 1;
     this.pointers = new Map();
     this.pinch = null; this.tap = null; this.samples = [];
     this.vx = 0; this.vy = 0;
-    this.dirty = true; this.interacting = false;
+    this.dirty = true;
     this.fly = null; this.attract = false; this.attractT = 0;
-    this.pops = []; this.misses = []; this.hint = null;
+    this.pops = []; this.misses = []; this.flyers = []; this.hint = null;
     this.inputEnabled = false;
     this.onTap = null;
-    this.showFound = true;
     this.resize();
     addEventListener('resize', () => this.resize());
     this.bindInput();
@@ -32,42 +34,21 @@ export class View {
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.dpr = dpr;
     this.sw = this.canvas.clientWidth || innerWidth;
     this.sh = this.canvas.clientHeight || innerHeight;
-    this.canvas.width = Math.round(this.sw * dpr);
-    this.canvas.height = Math.round(this.sh * dpr);
+    this.gl.setSize(this.sw * dpr, this.sh * dpr);
+    this.fx.width = Math.round(this.sw * dpr);
+    this.fx.height = Math.round(this.sh * dpr);
     if (this.scene) this.clampView();
     this.dirty = true;
   }
 
   setScene(scene) {
     this.scene = scene;
-    this.pops = []; this.misses = []; this.hint = null; this.fly = null;
-    this.buildCache();
+    this.pops = []; this.misses = []; this.flyers = []; this.hint = null; this.fly = null;
     this.fit();
-  }
-
-  buildCache() {
-    const { W, H } = this.scene;
-    const mobile = Math.min(screen.width, screen.height) < 700 || /Mobi|Android/i.test(navigator.userAgent);
-    let cw = mobile ? 3000 : 4096;
-    const maxArea = mobile ? 6e6 : 12e6;
-    if (cw * cw * H / W > maxArea) cw = Math.floor(Math.sqrt(maxArea * W / H));
-    const ch = Math.round(cw * H / W);
-    if (!this.cache || this.cache.width !== cw || this.cache.height !== ch) {
-      this.cache = document.createElement('canvas');
-      this.cache.width = cw; this.cache.height = ch;
-    }
-    const c = this.cache.getContext('2d');
-    this.k = cw / W;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, cw, ch);
-    c.setTransform(this.k, 0, 0, this.k, 0, 0);
-    c.lineJoin = 'round'; c.lineCap = 'round';
-    for (const it of this.scene.items) drawEntry(c, it);
-    this.dirty = true;
   }
 
   get zMin() { return this.scene ? Math.min(this.sw / this.scene.W, this.sh / this.scene.H) : 1; }
@@ -87,6 +68,7 @@ export class View {
   }
 
   toWorld(sx, sy) { return [this.cx + (sx - this.sw / 2) / this.z, this.cy + (sy - this.sh / 2) / this.z]; }
+  toScreen(wx, wy) { return [(wx - this.cx) * this.z + this.sw / 2, (wy - this.cy) * this.z + this.sh / 2]; }
 
   zoomAt(sx, sy, f) {
     const [wx, wy] = this.toWorld(sx, sy);
@@ -103,13 +85,6 @@ export class View {
   }
   zoomBy(f) { this.flyTo(this.cx, this.cy, this.z * f, 250); }
   zoomFit() { this.flyTo(this.scene.W / 2, this.scene.H / 2, this.zMin, 400); }
-  zoomForSize(worldSize, px) { return clamp(px / worldSize, this.zMin, Z_MAX); }
-
-  touch() {
-    this.interacting = true;
-    clearTimeout(this.itimer);
-    this.itimer = setTimeout(() => { this.interacting = false; this.dirty = true; }, 180);
-  }
 
   // ------------------------------------------------------------------ input
   bindInput() {
@@ -119,7 +94,7 @@ export class View {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       cv.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      this.fly = null; this.vx = this.vy = 0; this.touch();
+      this.fly = null; this.vx = this.vy = 0;
       if (this.pointers.size === 1) {
         this.tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
         this.samples = [];
@@ -133,7 +108,6 @@ export class View {
       if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
-      this.touch();
       if (this.tap && Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) > 9) this.tap = null;
       if (this.pointers.size === 1) {
         this.cx -= dx / this.z; this.cy -= dy / this.z;
@@ -152,8 +126,7 @@ export class View {
       const tap = this.tap;
       if (tap && tap.id === e.pointerId && e.type === 'pointerup' && performance.now() - tap.t < 600 && this.pointers.size === 0) {
         this.tap = null;
-        const [wx, wy] = this.toWorld(e.clientX, e.clientY);
-        if (this.onTap) this.onTap(wx, wy, e.clientX, e.clientY);
+        if (this.onTap) this.onTap(e.clientX, e.clientY);
       }
       if (this.pointers.size >= 2) this.startPinch();
       else this.pinch = null;
@@ -174,7 +147,6 @@ export class View {
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
       this.fly = null; this.vx = this.vy = 0;
       this.zoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)));
-      this.touch();
     }, { passive: false });
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -196,10 +168,40 @@ export class View {
     this.clampView();
   }
 
+  // ------------------------------------------------------------------ picking
+  // Hidden object under a screen point (css px), or null. Generous when zoomed in, tight
+  // when zoomed out so you can't find things by tapping blindly.
+  pickTarget(sx, sy) {
+    if (!this.scene) return null;
+    if (this.dirty) this.render();
+    const dpr = this.dpr;
+    const rad = Math.min(12, 3 * this.z) * dpr;
+    const id = this.gl.pick(sx * dpr, sy * dpr, rad, (i) => i >= TARGET_BASE);
+    if (!id) return null;
+    const base = TARGET_BASE + ((id - TARGET_BASE) & ~63);
+    return this.scene.targets.find((t) => t.base === base && !t.found) || null;
+  }
+
   // ------------------------------------------------------------------ effects
   addPop(t) { this.pops.push({ t, age: 0 }); }
   addMiss(sx, sy, text) { this.misses.push({ sx, sy, text, age: 0 }); }
   setHint(t, secs = 4) { this.hint = { t, age: 0, life: secs }; }
+
+  // Lifts a found object out of the picture and flies it to (tx, ty) on screen.
+  flyAway(t, tx, ty, onLand) {
+    const p = this.scene.pic, dpr = this.dpr;
+    const pad = 4;
+    const u0 = p.u0 + t.box[0] - pad, u1 = p.u0 + t.box[2] + pad, v0 = p.v0 + t.box[1] - pad, v1 = p.v0 + t.box[3] + pad;
+    const wCss = Math.max(18, (u1 - u0) * this.z), hCss = Math.max(18 * (v1 - v0) / (u1 - u0), (v1 - v0) * this.z);
+    const k = Math.min(1, 520 / Math.max(wCss * dpr, hCss * dpr));
+    const img = this.gl.snapshot(u0, u1, v0, v1, wCss * dpr * k, hCss * dpr * k, {
+      objects: [t.mesh], ink: clamp(0.42 * this.z, 0.6, 2.4) * dpr * k,
+    });
+    t.mesh.visible = false;
+    this.dirty = true;
+    const [sx, sy] = this.toScreen((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2);
+    this.flyers.push({ img, sx, sy, w: wCss, h: hCss, tx, ty, age: 0, dur: 0.95, onLand, spin: (Math.random() - 0.5) * 1.2 });
+  }
 
   // ------------------------------------------------------------------ loop
   frame(t) {
@@ -207,16 +209,15 @@ export class View {
     const dt = Math.min(0.1, this.lastT ? (t - this.lastT) / 1000 : 0.016);
     this.lastT = t;
     if (!this.scene) return;
-    let active = false;
 
     if (this.attract) {
       this.attractT += dt;
       const { W, H } = this.scene, a = this.attractT;
-      this.z = Math.max(this.zMin * 1.8, Math.min(this.sw / 900, Z_MAX));
+      this.z = Math.max(this.zMin * 1.7, Math.min(this.sw / 1100, Z_MAX));
       this.cx = W / 2 + Math.sin(a * 0.045) * W * 0.32;
-      this.cy = H * 0.52 + Math.sin(a * 0.07 + 1) * H * 0.25;
+      this.cy = H * 0.5 + Math.sin(a * 0.07 + 1) * H * 0.25;
       this.clampView();
-      active = true;
+      this.dirty = true;
     }
     if (this.fly) {
       const f = this.fly;
@@ -226,88 +227,61 @@ export class View {
       this.cx = f.x0 + (f.x1 - f.x0) * e;
       this.cy = f.y0 + (f.y1 - f.y0) * e;
       this.clampView();
-      if (f.t >= f.d) { this.fly = null; this.dirty = true; }
-      active = true;
+      if (f.t >= f.d) this.fly = null;
+      this.dirty = true;
     }
     if (this.vx || this.vy) {
       this.cx -= this.vx * dt / this.z; this.cy -= this.vy * dt / this.z;
       const k = Math.exp(-dt * 5);
       this.vx *= k; this.vy *= k;
-      if (Math.hypot(this.vx, this.vy) < 15) { this.vx = this.vy = 0; this.dirty = true; }
+      if (Math.hypot(this.vx, this.vy) < 15) this.vx = this.vy = 0;
       this.clampView();
-      active = true;
+      this.dirty = true;
     }
     for (const p of this.pops) p.age += dt;
     for (const m of this.misses) m.age += dt;
+    for (const f of this.flyers) {
+      f.age += dt;
+      if (f.age >= f.dur && !f.landed) { f.landed = true; if (f.onLand) f.onLand(); }
+    }
     this.pops = this.pops.filter((p) => p.age < 0.7);
     this.misses = this.misses.filter((m) => m.age < 0.9);
-    if (this.hint) { this.hint.age += dt; if (this.hint.age > this.hint.life) { this.hint = null; this.dirty = true; } }
-    if (this.pops.length || this.misses.length || this.hint) active = true;
+    this.flyers = this.flyers.filter((f) => !f.landed);
+    if (this.hint) { this.hint.age += dt; if (this.hint.age > this.hint.life) this.hint = null; }
+    const fx = this.pops.length || this.misses.length || this.hint || this.flyers.length || this.fxShown;
 
-    if (active || this.dirty) { this.render(active); this.dirty = false; }
+    const moved = this.dirty;
+    if (this.dirty) this.render();
+    if (fx || moved) this.drawFx();
   }
 
-  render(moving) {
-    const c = this.ctx, sc = this.scene, dpr = this.dpr;
-    const cw = this.canvas.width, ch = this.canvas.height;
-    const dz = this.z * dpr;
-    const ox = cw / 2 - this.cx * dz, oy = ch / 2 - this.cy * dz;
-    const vx0 = this.cx - this.sw / 2 / this.z, vx1 = this.cx + this.sw / 2 / this.z;
-    const vy0 = this.cy - this.sh / 2 / this.z, vy1 = this.cy + this.sh / 2 / this.z;
+  render() {
+    const { pic, W, H } = this.scene, dpr = this.dpr, z = this.z;
+    const hw = this.sw / 2 / z, hh = this.sh / 2 / z;
+    const u0 = pic.u0 + this.cx - hw, u1 = pic.u0 + this.cx + hw;
+    const v0 = pic.v0 + this.cy - hh, v1 = pic.v0 + this.cy + hh;
+    const [px, py] = this.toScreen(0, 0);
+    const clip = [px * dpr, py * dpr, W * z * dpr, H * z * dpr];
+    const raw = 0.42 * z * dpr;
+    const ink = { rad: clamp(raw, 1, 2.4 * dpr), alpha: clamp(0.3 + raw * 0.9, 0.3, 1) };
+    this.gl.draw(u0, u1, v0, v1, clip, ink, BG, SKY);
+    this.dirty = false;
+  }
 
+  drawFx() {
+    const c = this.fctx, dpr = this.dpr;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = BG; c.fillRect(0, 0, cw, ch);
+    c.clearRect(0, 0, this.fx.width, this.fx.height);
+    this.fxShown = false;
+    if (!this.scene) return;
+    const z = this.z;
+    const centre = (t) => this.toScreen((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2).map((v) => v * dpr);
+    const ringR = (t) => Math.max(((t.box[2] - t.box[0]) + (t.box[3] - t.box[1])) * 0.36 * z * dpr, 11 * dpr);
 
-    let useCache = this.attract || dz <= this.k * 1.05;
-    if (!useCache && (this.interacting || moving)) {
-      let n = 0;
-      for (const it of sc.items) { const b = it.bbox; if (b[2] >= vx0 && b[0] <= vx1 && b[3] >= vy0 && b[1] <= vy1) n++; }
-      if (n > 220) useCache = true;
-    }
-
-    if (useCache) {
-      const x0 = Math.max(0, vx0), y0 = Math.max(0, vy0);
-      const x1 = Math.min(sc.W, vx1), y1 = Math.min(sc.H, vy1, this.cache.height / this.k);
-      if (x1 > x0 && y1 > y0) {
-        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-        c.drawImage(this.cache, x0 * this.k, y0 * this.k, (x1 - x0) * this.k, (y1 - y0) * this.k,
-          ox + x0 * dz, oy + y0 * dz, (x1 - x0) * dz, (y1 - y0) * dz);
-      }
-    } else {
-      c.save();
-      c.setTransform(dz, 0, 0, dz, ox, oy);
-      c.beginPath(); c.rect(0, 0, sc.W, sc.H); c.clip();
-      c.lineJoin = 'round'; c.lineCap = 'round';
-      for (const it of sc.items) {
-        const b = it.bbox;
-        if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
-        drawEntry(c, it);
-      }
-      c.restore();
-    }
-
-    // ---- overlays (screen space)
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    const ringR = (t) => Math.max(((t.box[2] - t.box[0]) + (t.box[3] - t.box[1])) * 0.36 * dz, 11 * dpr);
-    const centre = (t) => [ox + (t.box[0] + t.box[2]) / 2 * dz, oy + (t.box[1] + t.box[3]) / 2 * dz];
-    if (this.showFound) {
-      c.lineWidth = 6 * dpr; c.strokeStyle = 'rgba(255,255,255,0.9)';
-      c.beginPath();
-      const found = [];
-      for (const t of sc.targets) {
-        if (!t.found) continue;
-        const [x, y] = centre(t), r = ringR(t);
-        if (x + r < 0 || y + r < 0 || x - r > cw || y - r > ch) continue;
-        c.moveTo(x + r, y); c.arc(x, y, r, 0, Math.PI * 2);
-        found.push(t);
-      }
-      c.stroke();
-      c.lineWidth = 3 * dpr; c.strokeStyle = '#22b05a'; c.stroke();
-    }
     for (const p of this.pops) {
-      const [x, y] = centre(p.t), k = p.age / 0.7, r = ringR(p.t) * (1 + 1.5 * (1 - ease(Math.min(1, k * 1.4))));
+      const [x, y] = centre(p.t), k = p.age / 0.7, r = ringR(p.t) * (1 + 1.5 * ease(Math.min(1, k * 1.4)));
       c.globalAlpha = 1 - k;
-      c.lineWidth = 4 * dpr; c.strokeStyle = '#ffd23f';
+      c.lineWidth = 4 * dpr; c.strokeStyle = '#ffd23f'; c.lineCap = 'round';
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
       c.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -316,6 +290,7 @@ export class View {
       }
       c.stroke();
       c.globalAlpha = 1;
+      this.fxShown = true;
     }
     if (this.hint) {
       const h = this.hint, [x, y] = centre(h.t);
@@ -327,6 +302,7 @@ export class View {
       c.lineWidth = 4 * dpr; c.strokeStyle = '#ff8a1f'; c.setLineDash([10 * dpr, 7 * dpr]); c.lineDashOffset = -h.age * 40 * dpr;
       c.stroke(); c.setLineDash([]);
       c.globalAlpha = 1;
+      this.fxShown = true;
     }
     for (const m of this.misses) {
       const k = m.age / 0.9, x = m.sx * dpr, y = m.sy * dpr, s = 10 * dpr;
@@ -343,6 +319,36 @@ export class View {
         c.strokeText(m.text, x, ty); c.fillStyle = '#e8413a'; c.fillText(m.text, x, ty);
       }
       c.globalAlpha = 1;
+      this.fxShown = true;
     }
+    for (const f of this.flyers) {
+      const k = Math.min(1, f.age / f.dur);
+      // Pop up a little, then swoop down to the counter while shrinking.
+      const lift = Math.min(1, k / 0.22);
+      const m = ease(Math.max(0, (k - 0.22) / 0.78));
+      const big = Math.max(f.w, f.h);
+      const endScale = Math.min(1.2, 34 / Math.max(1, big));
+      const startScale = 1 + 0.3 * Math.sin(lift * Math.PI / 2);
+      const scale = startScale * (1 - m) + endScale * m;
+      const cxp = f.sx + (f.tx - f.sx) * 0.2, cyp = Math.min(f.sy, f.ty) - 140;
+      const sy = f.sy - 16 * lift;
+      const bx = (1 - m) * (1 - m) * f.sx + 2 * (1 - m) * m * cxp + m * m * f.tx;
+      const by = (1 - m) * (1 - m) * sy + 2 * (1 - m) * m * cyp + m * m * f.ty;
+      c.save();
+      c.translate(bx * dpr, by * dpr);
+      c.rotate(f.spin * m);
+      const w = f.w * scale * dpr, h = f.h * scale * dpr;
+      c.globalAlpha = k > 0.94 ? Math.max(0, (1 - k) / 0.06) : 1;
+      c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 10 * dpr; c.shadowOffsetY = 4 * dpr;
+      c.drawImage(f.img, -w / 2, -h / 2, w, h);
+      c.restore();
+      this.fxShown = true;
+    }
+  }
+
+  // Picture of the whole level (for menus).
+  thumbnail(w, h) {
+    const p = this.scene.pic;
+    return this.gl.snapshot(p.u0, p.u1, p.v0, p.v1, w, h, { sky: SKY, ink: 0.7 });
   }
 }

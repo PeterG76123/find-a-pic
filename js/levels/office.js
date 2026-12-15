@@ -1,297 +1,293 @@
-// Level 1: one big, busy open-plan office seen from a raised viewpoint, packed with
-// desks, animal office workers and clutter. Things lower on the page are closer and
-// drawn on top, so hidden objects can peek out from behind furniture.
-import { Scene } from '../scene.js';
-import { COL, INK, rect, line, tint, circle, fs, blob, poly, mulberry32 } from '../art.js';
+// Level 1: Busy Office.
+// A 30 m x 30 m office floor seen from above at an angle (isometric style). The camera
+// looks at the back corner, where two full-height outside walls meet (lifts, windows,
+// kitchen cupboards). Inside walls are drawn cut away at waist height, like a doll's
+// house, so you can see into every room.
+//
+// World axes: x runs down-right from the back corner, z runs down-left, y is up. Units: cm.
+import { World, pictureFor } from '../world.js';
+import { C, DECOYS, pick, rr, tint, mulberry32 } from '../kit.js';
 
-export const W = 3200, H = 2400;
-const CEIL = 80, FLOOR = 600; // ceiling strip bottom, and where the back wall meets the floor
+const L = 3000, WALL_H = 290;
+const PIC = pictureFor(L, WALL_H);
+
+const FLOOR_CLUTTER = ['box', 'bin', 'paperBall', 'box', 'paperReams', 'plantPot'];
 
 export const officeLevel = {
-  id: 'office2',
+  id: 'office3',
   name: 'Busy Office',
-  blurb: 'A packed open-plan office full of desks, critters and clutter.',
+  blurb: 'A whole office floor: lifts, kitchen, meeting room, desks and a lounge.',
   targets: ['stapler', 'pen', 'keyboard', 'scissors', 'mug'],
   perType: 20,
   build,
 };
 
-const DECOYS = ['paperCup', 'tapeDispenser', 'calculator', 'pencil', 'ruler', 'paperStack', 'book',
-  'deskPhone', 'computerMouse', 'stickyNotes', 'envelope', 'folder', 'clipboard', 'glueStick',
-  'apple', 'banana', 'smallPlant', 'paperBall'];
-const CLUTTER = ['critter', 'box', 'trashBin', 'backpack', 'plant', 'critterWave', 'umbrellaStand', 'simpleChair', 'box', 'backpack',
-  'officeChair', 'critter', 'bookStack', 'trashBin', 'pupper', 'floorLamp', 'box'];
+function build(gl, seed) {
+  const w = new World(gl, seed, PIC);
+  const lay = mulberry32(seed ^ 0x2545f491); // layout details (which desk gets what)
+  const P = Math.PI;
+  const corridor = (x0, z0, x1, z1) => w.floor(x0, z0, x1, z1, C.greyL, { tile: 50, col2: tint(C.greyL, 0.45) });
 
-// Drawing scale for something standing on the floor at y (further back = smaller).
-const D = (y) => 0.95 + 0.35 * Math.max(0, Math.min(1, (y - FLOOR) / (H - FLOOR)));
+  // ------------------------------------------------------------ floors
+  w.floor(0, 0, 800, 800, C.cream, { tile: 60, col2: C.greyL }); // lift lobby
+  corridor(800, 0, 1000, L);
+  corridor(1000, 800, L, 1000);
+  corridor(0, 800, 800, 1000);
+  corridor(2000, 0, 2200, 800);
+  corridor(2000, 1000, 2200, L);
+  corridor(1000, 2000, 2000, 2200);
+  corridor(0, 2000, 800, 2200);
+  corridor(2200, 2000, L, 2200);
+  w.floor(1000, 0, 2000, 800, C.paper, { tile: 40, col2: C.peach }); // kitchen
+  w.floor(2200, 0, L, 800, C.mint, { tile: 100, col2: tint(C.mint, -0.06) }); // meeting room
+  w.floor(0, 1000, 800, 2000, C.woodL, { tile: 50, col2: tint(C.woodL, -0.08) }); // manager
+  w.floor(1000, 1000, 2000, 2000, C.sky, { tile: 100, col2: tint(C.sky, -0.07) }); // open plan
+  w.floor(2200, 1000, L, 2000, C.lilac, { tile: 100, col2: tint(C.lilac, -0.07) }); // open plan 2
+  w.floor(0, 2200, 800, L, C.greyL, { tile: 100, col2: tint(C.slate, 0.55) }); // copy room
+  w.floor(1000, 2200, 2000, L, C.peach, { tile: 100, col2: tint(C.peach, -0.06) }); // lounge
+  w.floor(2200, 2200, L, L, C.butter, { tile: 100, col2: tint(C.butter, -0.06) });
 
-function build(seed) {
-  const sc = new Scene(W, H);
-  const at = (name, x, y, o = {}) => sc.put(name, x, y, { s: D(y) * (o.k ?? 1), ...o });
-  let wz = 0;
-  const wall = (name, x, y, o = {}) => sc.put(name, x, y, { s: 0.9 * (o.k ?? 1), z: FLOOR - 300 + (wz++) * 0.01, ...o });
-  const on = (owner, name, lx, ly, o = {}) => sc.put(name, owner.x + lx * owner.s, owner.y + ly * owner.s, { s: owner.s * (o.k ?? 1), on: owner, ...o });
+  // ------------------------------------------------------------ outside walls (full height)
+  const BW = L + 16, xc = BW / 2 - 16;
+  // Wall along x at z = 0 (faces +z). Windows given in world x.
+  w.put('backWall', xc, 0, 0, 0, {
+    w: BW, h: WALL_H, col: C.cream, force: true, kind: 'sill',
+    windows: [[1300, 1470], [2240, 2420], [2700, 2960], [2040, 2160]].map(([a, b]) => [a - xc, b - xc]),
+  });
+  // Wall along z at x = 0 (faces +x). Its local x runs toward -z.
+  w.put('backWall', 0, 0, xc, P / 2, {
+    w: BW, h: WALL_H, col: tint(C.cream, -0.03), force: true, kind: 'sill',
+    windows: [[1060, 1300], [1420, 1660], [1780, 1960], [2260, 2500]].map(([a, b]) => [xc - b, xc - a]),
+  });
+  const onWallZ = (name, x, y, o = {}) => w.put(name, x, y, 0, 0, { force: true, ...o }); // on the x-running wall
+  const onWallX = (name, z, y, o = {}) => w.put(name, 0, y, z, P / 2, { force: true, ...o }); // on the z-running wall
 
-  // ------------------------------------------------------------ back wall and ceiling
-  sc.custom([0, 0, W, FLOOR + 4], (c) => {
-    rect(c, 0, 0, W, FLOOR, '#f6ecd2', 0);
-    c.beginPath(); for (let x = 30; x < W; x += 64) c.rect(x, CEIL, 22, FLOOR - CEIL);
-    c.fillStyle = '#f1e3c1'; c.fill();
-    rect(c, 0, 0, W, CEIL, '#e4e7ec', 0);
-    c.beginPath(); for (let x = 60; x < W; x += 260) c.rect(x, 16, 150, 40);
-    fs(c, '#fffbe0', 1.4);
-    line(c, [0, CEIL, W, CEIL], 3);
-    rect(c, 0, FLOOR - 14, W, 14, COL.white, 1.6);
-    // kitchen backsplash
-    rect(c, 40, 430, 560, 140, COL.white, 1.4);
-    c.beginPath();
-    for (let x = 40; x <= 600; x += 28) { c.moveTo(x, 430); c.lineTo(x, 570); }
-    for (let y = 430; y <= 570; y += 20) { c.moveTo(40, y); c.lineTo(600, y); }
-    c.lineWidth = 1; c.strokeStyle = '#9fd0e0'; c.stroke();
-  }, -2e5);
+  // Lift lobby: two lifts on each wall
+  onWallZ('lift', 190, 0, { up: true }); onWallZ('lift', 500, 0);
+  onWallX('lift', 500, 0, { up: true }); onWallX('lift', 190, 0);
+  onWallZ('clock', 680, 245); onWallX('exitSign', 700, 240);
+  onWallX('exitSign', 900, 240); onWallZ('poster', 900, 120, { w: 70, h: 95 });
+  onWallZ('painting', 345, 240, { w: 70, h: 40 }); onWallX('painting', 345, 240, { w: 70, h: 40 });
 
-  // big windows with the city outside
-  const WX0 = 960, WX1 = 2280, WY0 = 130, WY1 = 440;
-  sc.custom([WX0 - 20, WY0 - 20, WX1 + 20, WY1 + 30], (c) => {
-    c.save(); c.beginPath(); c.rect(WX0, WY0, WX1 - WX0, WY1 - WY0); c.clip();
-    rect(c, WX0, WY0, WX1 - WX0, WY1 - WY0, COL.sky, 0);
-    const r = mulberry32(7);
-    circle(c, 2120, 200, 46, COL.yellow, 2.2);
-    for (const [x, y] of [[1120, 190], [1560, 170], [1900, 230]]) blob(c, [[x - 40, y, 26], [x, y - 14, 34], [x + 42, y, 26]], COL.white, 2);
-    const cols = ['#c9d4ea', '#d7cdea', '#cde3e0', '#f3d9c4', '#d4e6c3'];
-    let x = WX0 - 20;
-    while (x < WX1) {
-      const w = 70 + r() * 90, h = 110 + r() * 170, col = cols[Math.floor(r() * cols.length)];
-      rect(c, x, WY1 - h, w, h + 4, col, 2);
-      c.beginPath();
-      for (let yy = WY1 - h + 16; yy < WY1 - 20; yy += 26) for (let xx = x + 12; xx < x + w - 16; xx += 22) c.rect(xx, yy, 10, 14);
-      fs(c, tint(col, 0.6), 0.8);
-      if (r() < 0.3) { line(c, [x + w / 2, WY1 - h, x + w / 2, WY1 - h - 30], 2); circle(c, x + w / 2, WY1 - h - 32, 4, COL.red, 1.2); }
-      x += w + 6 + r() * 20;
+  // Kitchen wall: cupboards over the counter, window over the sink
+  onWallZ('upperCab', 1160, 150, { w: 250, cab: C.white, kind: 'upperCab' });
+  onWallZ('upperCab', 1610, 150, { w: 250, cab: C.white, kind: 'upperCab' });
+  onWallZ('clock', 1880, 235);
+  onWallZ('noticeBoard', 1880, 110, { w: 120, h: 85 });
+
+  // Meeting room wall
+  onWallZ('wallBoard', 2580, 100, { w: 200, kind: 'boardLedge' });
+
+  // Manager's office and copy room walls
+  onWallX('painting', 1360, 120, { w: 90, h: 60 });
+  onWallX('wallShelf', 1720, 190, { w: 110 });
+  onWallX('clock', 1990, 235);
+  onWallX('noticeBoard', 2120, 110, { w: 120, h: 80 });
+  onWallX('poster', 2600, 120, { w: 60, h: 80 });
+  onWallX('wallShelf', 2620, 215, { w: 120 });
+  onWallZ('wallShelf', 1890, 215, { w: 110 });
+
+  // ------------------------------------------------------------ inside walls (cut away)
+  const wallCol = C.white;
+  w.wall('z', 0, 800, 1000, { doors: [[540, 660]], col: wallCol }); // kitchen west
+  w.wall('x', 1000, 2000, 800, { doors: [[1430, 1550]], col: wallCol }); // kitchen south
+  w.wall('z', 0, 800, 2000, { doors: [[540, 660]], col: wallCol }); // kitchen east
+  w.wall('z', 0, 800, 2200, { doors: [[560, 680]], glass: true }); // meeting west
+  w.wall('x', 2200, L, 800, { doors: [[2320, 2440]], glass: true }); // meeting south
+  w.wall('x', 0, 800, 1000, { doors: [[430, 550]], col: wallCol }); // manager north
+  w.wall('z', 1000, 2000, 800, { doors: [[1720, 1840]], col: wallCol }); // manager east
+  w.wall('x', 0, 800, 2000, { col: wallCol }); // manager south
+  w.wall('x', 0, 800, 2200, { doors: [[560, 680]], col: wallCol }); // copy room north
+  w.wall('z', 2200, L, 800, { doors: [[2380, 2500]], col: wallCol }); // copy room east
+
+  // ------------------------------------------------------------ lift lobby
+  w.put('rug', 420, 0, 650, 0, { w: 300, d: 140, col: C.rose, noSolid: true });
+  w.put('receptionDesk', 420, 0, 470, 0, { kind: 'reception' });
+  w.put('officeChair', 360, 0, 380, P, {});
+  if (lay() < 0.9) w.put('critterSit', 360, 0, 380, P);
+  w.put('monitor', 330, 114, 450, P);
+  w.put('plantBig', 60, 0, 720, 0, { kind: 0 });
+  w.put('plantBig', 720, 0, 60, 0, { kind: 1 });
+  w.put('bench', 70, 0, 560, P / 2);
+  w.put('critter', 660, 0, 300, 0.6);
+  w.put('critterWave', 250, 0, 700, 0.3);
+  w.put('umbrellaStand', 750, 0, 740, 0);
+
+  // ------------------------------------------------------------ kitchen
+  w.put('counter', 1270, 0, 33, 0, { w: 500, sinkAt: 115, cab: C.teal });
+  w.put('counter', 1640, 0, 33, 0, { w: 220, cab: C.teal });
+  w.put('fridge', 1800, 0, 36, 0, { kind: 'fridge' });
+  w.put('microwave', 1090, 92, 30, 0);
+  w.put('coffeeMachine', 1190, 92, 26, 0);
+  w.put('kettle', 1560, 92, 22, 0);
+  w.put('toaster', 1660, 92, 28, 0);
+  w.put('fruitBowl', 1712, 92, 20, 0);
+  w.put('vending', 1046, 0, 300, P / 2, { kind: 'vending' });
+  w.put('waterCooler', 1030, 0, 440, P / 2);
+  w.put('recycleBins', 1100, 0, 745, P);
+  w.put('bin', 1230, 0, 760, 0);
+  for (const [tx, tz] of [[1300, 430], [1690, 450]]) {
+    w.put('roundTable', tx, 0, tz, 0, { kind: 'roundTable' });
+    const seats = [[0, -80, 0], [80, 0, -P / 2], [0, 80, P], [-80, 0, P / 2]];
+    for (const [dx, dz, r] of seats) {
+      if (lay() < 0.15) continue;
+      w.put('chair', tx + dx, 0, tz + dz, r, { col: pick(lay, [C.red, C.yellow, C.teal, C.orange]) });
+      if (lay() < 0.4) w.put('critterSit', tx + dx, 0, tz + dz, r);
     }
-    c.restore();
-    rect(c, WX0, WY0, WX1 - WX0, WY1 - WY0, null, 3);
-    c.beginPath();
-    for (let xx = WX0 + 165; xx < WX1 - 10; xx += 165) c.rect(xx - 5, WY0, 10, WY1 - WY0);
-    c.rect(WX0, (WY0 + WY1) / 2 - 4, WX1 - WX0, 8);
-    fs(c, COL.white, 1.6);
-    rect(c, WX0 - 14, WY1, WX1 - WX0 + 28, 16, COL.white, 2);
-  }, -1.9e5);
-
-  // ------------------------------------------------------------ floors (different zones)
-  sc.custom([0, FLOOR, W, H], (c) => {
-    // office carpet tiles
-    rect(c, 0, FLOOR, W, H - FLOOR, '#c6d3e6', 0);
-    c.beginPath();
-    for (let y = FLOOR + 70; y < H; y += 80 + (y - FLOOR) * 0.02) { c.moveTo(0, y); c.lineTo(W, y); }
-    for (let x = 0; x < W; x += 110) { c.moveTo(x, FLOOR); c.lineTo(x, H); }
-    c.lineWidth = 1.4; c.strokeStyle = '#b3c2d8'; c.stroke();
-    // kitchen checker tiles
-    const zone = (x0, y0, x1, y1, fill) => { c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip(); fill(); c.restore(); rect(c, x0, y0, x1 - x0, y1 - y0, null, 2.4); };
-    zone(0, FLOOR, 930, 1260, () => {
-      rect(c, 0, FLOOR, 930, 660, COL.white, 0);
-      c.beginPath();
-      for (let y = FLOOR, i = 0; y < 1260; y += 60, i++) for (let x = (i % 2) * 60; x < 930; x += 120) c.rect(x, y, 60, 60);
-      c.fillStyle = '#a9ddd4'; c.fill();
-    });
-    // meeting room carpet
-    zone(2300, FLOOR, W, 1260, () => {
-      rect(c, 2300, FLOOR, 900, 660, '#c4e3b8', 0);
-      c.beginPath();
-      for (let y = FLOOR + 20, i = 0; y < 1260; y += 34, i++) for (let x = 2310 + (i % 2) * 17; x < W; x += 34) { c.moveTo(x + 3, y); c.arc(x, y, 3, 0, Math.PI * 2); }
-      c.fillStyle = '#a9d39a'; c.fill();
-    });
-    // lounge wooden floor
-    zone(0, 1720, 1040, H, () => {
-      rect(c, 0, 1720, 1040, H - 1720, '#ebc893', 0);
-      const r = mulberry32(3);
-      c.beginPath();
-      for (let y = 1720; y < H; y += 34) { c.moveTo(0, y); c.lineTo(1040, y); for (let x = r() * 200; x < 1040; x += 160 + r() * 120) { c.moveTo(x, y); c.lineTo(x, y + 34); } }
-      c.lineWidth = 1.4; c.strokeStyle = '#c99d62'; c.stroke();
-    });
-    // copy & storage corner: concrete with hazard stripes
-    zone(2240, 1740, W, H, () => {
-      rect(c, 2240, 1740, 960, H - 1740, '#d9dde2', 0);
-      c.beginPath(); for (let x = 2200; x < W; x += 40) { c.moveTo(x, 1740); c.lineTo(x + 20, 1740); c.lineTo(x + 40, 1764); c.lineTo(x + 20, 1764); c.closePath(); }
-      c.fillStyle = COL.yellow; c.fill();
-      rect(c, 2240, 1740, 960, 24, null, 1.2);
-      const r = mulberry32(5);
-      c.beginPath(); for (let i = 0; i < 40; i++) { const x = 2260 + r() * 920, y = 1790 + r() * 600; c.moveTo(x, y); c.lineTo(x + 6 + r() * 10, y + 2); }
-      c.lineWidth = 1.2; c.strokeStyle = '#b8bec6'; c.stroke();
-    });
-  }, -1e5);
-
-  // floor areas hidden objects can be dropped on
-  sc.surface(20, W - 20, FLOOR + 14, H - 16, 0.035);
-
-  // ------------------------------------------------------------ wall decorations
-  sc.put('logoSign', 1620, 122, { s: 0.75, z: FLOOR - 400 });
-  wall('upperCabinet', 300, 400, { pi: 0 });
-  const sh1 = wall('wallShelf', 300, 300, { pi: 0, sw: 4 });
-  const sh2 = wall('wallShelf', 720, 290, { pi: 0, sw: 4 });
-  const sh3 = wall('wallShelf', 720, 400, { pi: 1, sw: 4 });
-  on(sh1, 'globe', -50, -17); on(sh1, 'bookStack', 40, -17);
-  on(sh2, 'smallPlant', 55, -17, { pi: 1 }); on(sh2, 'bookStack', -50, -17);
-  on(sh3, 'smallPlant', -60, -17, { pi: 2 });
-  wall('clock', 540, 210, { pi: 0 });
-  wall('poster', 860, 540, { pi: 1 });
-  wall('pinboard', 110, 260, { seed: 11 });
-  wall('painting', 860, 200, { pi: 2, seed: 4 });
-  const sh4 = wall('wallShelf', 2420, 290, { pi: 1, sw: 4 });
-  const sh5 = wall('wallShelf', 2420, 390, { pi: 0, sw: 4 });
-  on(sh4, 'smallPlant', -55, -17, { pi: 0 }); on(sh5, 'globe', 50, -17); on(sh5, 'bookStack', -40, -17);
-  wall('whiteboard', 2650, 470);
-  wall('tvScreen', 2970, 440);
-  wall('clock', 3120, 200, { pi: 1 });
-  wall('painting', 2650, 250, { pi: 0, seed: 9 });
-  wall('poster', 3130, 330, { pi: 3 });
-  wall('pinboard', 2900, 230, { seed: 23, k: 0.85 });
-
-  // ------------------------------------------------------------ along the back wall
-  const counter = at('counterE', 300, 650, { pi: 0 });
-  on(counter, 'microwave', -105, -112);
-  on(counter, 'coffeeMachine', -35, -110);
-  on(counter, 'fruitBowl', 128, -110);
-  at('fridge', 545, 655);
-  at('vendingMachine', 700, 660, { pi: 0 });
-  at('waterCooler', 850, 650);
-  at('plant', 945, 640, { pi: 1 });
-  for (const [x, pi] of [[1020, 0], [1075, 3]]) at('filingCabinet', x, 625, { pi });
-  at('plant', 1200, 622, { pi: 3 });
-  at('bookshelf', 1300, 630, { pi: 0 });
-  at('copier', 1460, 632);
-  at('plant', 1590, 622, { pi: 4 });
-  at('bookshelf', 1690, 630, { pi: 1, seed: 77 });
-  at('bookshelf', 1790, 630, { pi: 0, seed: 78 });
-  at('plant', 1910, 622, { pi: 0 });
-  at('filingCabinet', 2010, 625, { pi: 1 });
-  const fc = at('filingCabinet', 2065, 625, { pi: 2 });
-  on(fc, 'printer', 0, -132);
-  at('waterCooler', 2160, 640);
-  at('vendingMachine', 2245, 660, { pi: 0 });
-  at('bookshelf', 2380, 660, { pi: 1, seed: 31 });
-  at('bookshelf', 2480, 660, { pi: 0, seed: 32 });
-  at('plant', 2575, 650, { pi: 2 });
-  at('coatRack', 3150, 680);
-  at('filingCabinet', 3070, 660, { pi: 3 });
-
-  // ------------------------------------------------------------ kitchen corner
-  at('critterWave', 470, 790, { pi: 4 });
-  const cafe = (x, y, pi, who, who2) => {
-    at('simpleChair', x - 66, y - 34, { pi });
-    at('simpleChair', x + 66, y - 34, { pi: pi + 1, flip: true });
-    if (who != null) at('critterSit', x + 62, y - 30, { pi: who });
-    if (who2 != null) at('critterSit', x - 62, y - 30, { pi: who2, flip: true });
-    return at('cafeTable', x, y, { pi });
-  };
-  cafe(200, 900, 0, 9, null);
-  cafe(560, 1000, 2, 26, 3);
-  cafe(220, 1120, 1, null, 45);
-  at('critter', 820, 900, { pi: 13 });
-  at('critter', 760, 1140, { pi: 38, flip: true });
-  at('trashBin', 890, 1150, { pi: 1 });
+  }
+  w.put('critter', 1470, 0, 160, P * 0.95);
+  w.put('critterWave', 1850, 0, 640, -0.4);
 
   // ------------------------------------------------------------ meeting room
-  [2560, 2680, 2800, 2920, 3040].forEach((x, i) => at('officeChair', x, 868, { pi: i + 2 }));
-  [[2560, 7], [2680, 18], [2920, 35], [3040, 46]].forEach(([x, pi]) => at('critterSit', x, 872, { pi }));
-  const mt = at('tableE', 2800, 960, { pi: 0 });
-  on(mt, 'laptopBack', -205, -100, { pi: 0 });
-  on(mt, 'laptopBack', -70, -104, { pi: 2 });
-  on(mt, 'laptopBack', 205, -100, { pi: 3 });
-  at('officeChair', 2660, 1040, { pi: 0 });
-  at('officeChair', 2940, 1040, { pi: 4 });
-  at('critterWave', 2420, 960, { pi: 22, flip: true });
-  at('plant', 3160, 1110, { pi: 4 });
-  at('floorLamp', 2360, 1150, { pi: 1 });
-  at('sofa', 2900, 1190, { pi: 2, k: 0.9 });
-  at('critterSit', 2840, 1195, { pi: 27 });
-  at('critterSit', 2990, 1195, { pi: 52, flip: true });
-  at('coffeeTableE', 2620, 1210, { pi: 1, k: 0.9 });
-  at('critter', 2500, 1180, { pi: 41 });
+  w.put('table', 2600, 0, 390, 0, { w: 320, d: 120, kind: 'table' });
+  for (const x of [2490, 2600, 2710]) {
+    for (const [z, r] of [[290, 0], [490, P]]) {
+      w.put('chair', x, 0, z, r, { col: C.blue, leg: C.greyD });
+      if (lay() < 0.55) w.put('critterSit', x, 0, z, r);
+    }
+  }
+  w.put('chair', 2400, 0, 390, P / 2, { col: C.blue });
+  w.put('critterSit', 2400, 0, 390, P / 2);
+  w.put('laptop', 2490, 75, 360, 0); w.put('laptop', 2710, 75, 420, P);
+  w.put('plantBig', 2260, 0, 80, 0, { kind: 2 });
+  w.put('filing', 2960, 0, 600, -P / 2, { n: 2 });
+  w.put('critterWave', 2300, 0, 700, 0.5);
 
-  // ------------------------------------------------------------ desk stations
-  const lr = mulberry32(42);
-  let sid = 0;
-  const station = (x, y, worker, flip) => {
-    const s = D(y), i = sid++;
-    at('panel', x, y - 98 * s, { pi: i, seed: 100 + i });
-    const cx = x + (flip ? 28 : -28) * s;
-    at('officeChair', cx, y - 54 * s, { pi: i });
-    if (worker) at(lr() < 0.15 ? 'critterWave' : 'critterSit', cx, y - 50 * s, { pi: i * 7 + 5, flip: lr() < 0.5 });
-    const d = at('deskE', x, y, { pi: i, flip });
-    const mx = flip ? -44 : 44;
-    if (i % 3 === 2) on(d, 'laptopBack', mx, -98, { pi: i });
-    else on(d, 'monitorBack', mx, -96);
-    if (i % 4 === 1) on(d, 'deskLamp', -mx * 1.5, -108, { pi: i, k: 0.9, flip });
-    return d;
+  // ------------------------------------------------------------ manager's office
+  w.put('rug', 420, 0, 1500, 0, { w: 420, d: 340, col: C.lilac, noSolid: true });
+  w.put('desk', 380, 0, 1480, -P / 2, { w: 180, d: 85, top: C.woodD, frame: C.wood, kind: 'desk' });
+  w.put('officeChair', 300, 0, 1480, P / 2, { col: C.dark });
+  w.put('critterSit', 300, 0, 1480, P / 2);
+  w.put('monitor', 410, 75, 1480, -P / 2);
+  w.put('deskLamp', 410, 75, 1400, -P / 2);
+  w.put('deskPhone', 400, 75, 1560, -P / 2);
+  w.put('chair', 510, 0, 1420, -P / 2, { col: C.red }); w.put('chair', 510, 0, 1550, -P / 2, { col: C.red });
+  w.put('bookshelf', 18, 0, 1130, P / 2, { kind: 'bookshelf' });
+  w.put('bookshelf', 18, 0, 1230, P / 2, { kind: 'bookshelf' });
+  w.put('filing', 32, 0, 1820, P / 2, { n: 3 });
+  w.put('filing', 32, 0, 1870, P / 2, { n: 2 });
+  w.put('plantBig', 80, 0, 1940, 0, { kind: 1 });
+  w.put('sofa', 640, 0, 1150, P, { w: 170, kind: 'sofa' });
+  w.put('coffeeTable', 640, 0, 1280, 0, { w: 100, d: 55, kind: 'coffeeTable' });
+  w.put('critterSit', 600, 0, 1150, P);
+
+  // ------------------------------------------------------------ copy room
+  w.put('copier', 560, 0, 2280, 0, { kind: 'copier' });
+  w.put('filing', 300, 0, 2260, 0, { n: 3 });
+  w.put('printer', 300, 106, 2262, 0, { kind: 'printer' });
+  w.put('metalShelf', 760, 0, 2560, -P / 2, { kind: 'shelf' });
+  w.put('shredder', 420, 0, 2460, 0);
+  w.put('box', 650, 0, 2700, 0.1);
+  w.put('paperReams', 520, 0, 2560, 0.2);
+  w.put('critter', 620, 0, 2420, P * 0.8);
+
+  // ------------------------------------------------------------ corridors
+  w.put('plantBig', 960, 0, 960, 0, {});
+  w.put('waterCooler', 880, 0, 1150, P / 2);
+  w.put('fireExt', 975, 0, 1950, 0);
+  w.put('bench', 960, 0, 1450, -P / 2);
+  w.put('coatRack', 880, 0, 2100, 0);
+  w.put('plantBig', 2100, 0, 960, 0, { kind: 2 });
+  w.put('vending', 2046, 0, 1250, P / 2, { kind: 'vending' });
+  w.put('recycleBins', 1350, 0, 930, P);
+  w.put('filing', 2140, 0, 1700, -P / 2, { n: 3 });
+  w.put('printer', 2140, 106, 1700, -P / 2, { kind: 'printer' });
+  w.put('plantBig', 2100, 0, 2100, 0, { kind: 0 });
+  w.put('fireExt', 1980, 0, 760, 0);
+  w.put('critter', 900, 0, 1700, 0.3);
+  w.put('critterWave', 1650, 0, 900, 1.1);
+  w.put('critter', 2100, 0, 1450, -0.2);
+  w.put('critter', 1400, 0, 2100, 0.7);
+  w.put('pupper', 1150, 0, 2090, 0.4);
+  w.put('critter', 900, 0, 2600, 1.2);
+  w.put('umbrellaStand', 2150, 0, 860, 0);
+  w.put('bin', 960, 0, 1250, 0);
+  w.put('bin', 1800, 0, 2150, 0);
+
+  // ------------------------------------------------------------ open-plan desks
+  const at3 = ([x, z], y) => [x, y, z];
+  const station = (x, z, rot) => {
+    const c = Math.cos(rot), s = Math.sin(rot);
+    const at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    const d = w.put('desk', x, 0, z, rot, { kind: 'desk', top: pick(lay, [C.woodL, C.white, C.woodL]), frame: C.greyL, flipPed: lay() < 0.5 });
+    const chairRot = rot + P + rr(lay, -0.35, 0.35);
+    if (lay() < 0.92) {
+      const [cx, cz] = at(rr(lay, -15, 15), 66);
+      w.put('officeChair', cx, 0, cz, chairRot, {});
+      if (lay() < 0.55) w.put(lay() < 0.12 ? 'critterWave' : 'critterSit', cx, 0, cz, chairRot);
+    }
+    if (!d) return;
+    const kind = lay();
+    if (kind < 0.72) {
+      const mx = rr(lay, -25, 25);
+      w.put('monitor', ...at3(at(mx, -24), 75), rot + rr(lay, -0.15, 0.15));
+      const [kx, kz] = at(mx + rr(lay, -5, 5), 12);
+      w.slot('kb', kx, 75, kz, rot);
+      if (kind < 0.12) w.put('monitor', ...at3(at(mx > 0 ? mx - 58 : mx + 58, -22), 75), rot + (mx > 0 ? 0.3 : -0.3));
+    } else {
+      w.put('laptop', ...at3(at(rr(lay, -20, 20), -2), 75), rot + rr(lay, -0.3, 0.3));
+    }
+    if (lay() < 0.4) w.put('deskLamp', ...at3(at(-58, -22), 75), rot + rr(lay, -0.5, 0.2));
+    else if (lay() < 0.5) w.put('plantPot', ...at3(at(-60, -24), 75), 0);
+    if (lay() < 0.35) w.put('deskPhone', ...at3(at(58, -20), 75), rot - 0.2);
+    else if (lay() < 0.4) w.put('photoFrame', ...at3(at(58, -24), 75), rot - 0.3);
+    if (lay() < 0.4) w.put('paperStack', ...at3(at(52, 16), 75), rot + rr(lay, -0.3, 0.3));
+    else if (lay() < 0.2) w.put('inTray', ...at3(at(-52, 10), 75), rot);
   };
-  const GAP_PROPS = ['plant', 'filingCabinet', 'plant', 'waterCooler', 'trashBin', 'plant', 'floorLamp', 'coatRack'];
-  // A row of two-desk pods between xa and xb, with something standing in each gap.
-  const row = (xa, xb, y) => {
-    const s = D(y), dw = 176 * s, gap = 70 * s + lr() * 50 * s;
-    let x = xa + dw / 2;
-    while (x + dw * 1.5 < xb) {
-      station(x, y, lr() < 0.78, false);
-      station(x + dw, y, lr() < 0.78, true);
-      const gx = x + dw * 1.5 + gap / 2;
-      if (gx < xb - 30) at(GAP_PROPS[Math.floor(lr() * GAP_PROPS.length)], gx, y + 6 * s, { pi: Math.floor(lr() * 5), seed: Math.floor(lr() * 999) });
-      x += dw * 2 + gap;
+  const pod = (px, pz) => {
+    w.put('panel', px, 75, pz, 0, { w: 300, h: 45, kind: 'panel' });
+    for (const dx of [-76, 76]) {
+      station(px + dx, pz - 40.5, P);
+      station(px + dx, pz + 40.5, 0);
     }
   };
-  row(1010, 2290, 850);
-  row(960, 2300, 1140);
-  row(30, 3190, 1440);
-  row(80, 3190, 1745);
-  row(1060, 2230, 2060);
+  for (const pz of [1170, 1500, 1830]) for (const px of [1170, 1500, 1830]) pod(px, pz);
+  for (const pz of [1170, 1500, 1830]) for (const px of [2400, 2730]) pod(px, pz);
+
+  w.put('whiteboard', 2560, 0, 1030, 0, { kind: 'board' });
+  w.put('filing', 1040, 0, 1335, P / 2, { n: 3 });
+  w.put('filing', 1040, 0, 1665, P / 2, { n: 2 });
+  w.put('printer', 1040, 72, 1665, P / 2, { kind: 'printer' });
 
   // ------------------------------------------------------------ lounge
-  at('bookshelf', 70, 2010, { pi: 1, seed: 5 });
-  at('bookshelf', 180, 2010, { pi: 0, seed: 6 });
-  at('rugE', 560, 2420, { pi: 0, z: 2000 });
-  at('sofa', 560, 2160, { pi: 0 });
-  at('critterSit', 470, 2166, { pi: 15 });
-  at('critterSit', 650, 2166, { pi: 50 });
-  at('coffeeTableE', 560, 2320, { pi: 0 });
-  at('floorLamp', 860, 2150, { pi: 0 });
-  at('critterSit', 170, 2350, { pi: 31, z: 2359 });
-  at('beanBag', 170, 2360, { pi: 1 });
-  at('plant', 960, 2300, { pi: 3 });
-  at('plant', 30, 2500, { pi: 0, k: 1.5 });
+  w.put('rug', 1450, 0, 2500, 0, { w: 520, d: 420, col: C.mint, round: true, noSolid: true });
+  w.put('sofa', 1450, 0, 2290, 0, { w: 200, col: C.orange, kind: 'sofa' });
+  w.put('sofa', 1220, 0, 2520, P / 2, { w: 160, col: C.teal, kind: 'sofa' });
+  w.put('armchair', 1700, 0, 2480, -P / 2, { col: C.purple, kind: 'sofa' });
+  w.put('coffeeTable', 1450, 0, 2480, 0, { w: 130, d: 70, kind: 'coffeeTable' });
+  w.put('critterSit', 1400, 0, 2290, 0);
+  w.put('critterSit', 1220, 0, 2560, P / 2);
+  w.put('beanBag', 1820, 0, 2300, 0);
+  w.put('critter', 1830, 0, 2370, -0.6);
+  w.put('foosball', 1150, 0, 2860, 0);
+  w.put('critter', 1150, 0, 2760, 0.2);
+  w.put('tv', 1060, 0, 2350, P / 2, { kind: 'tvStand' });
+  w.put('floorLamp', 1060, 0, 2230, 0);
+  w.put('bookshelf', 1980, 0, 2450, -P / 2, { kind: 'bookshelf', w: 100 });
+  w.put('plantBig', 1940, 0, 2240, 0, { kind: 2 });
+  w.put('bin', 1700, 0, 2700, 0);
 
-  // ------------------------------------------------------------ middle front
-  at('rugRect', 1640, 2440, { pi: 0, z: 2200 });
-  at('pupper', 1560, 2350, { pi: 0 });
-  at('critter', 1300, 2300, { pi: 20 });
-  at('critterWave', 1990, 2330, { pi: 44, flip: true });
-  at('plant', 1120, 2520, { pi: 2, k: 1.4 });
-  at('coatRack', 2190, 2290);
+  // bottom-right corner
+  w.put('beanBag', 2400, 0, 2350, 0.5);
+  w.put('plantBig', 2280, 0, 2280, 0, {});
+  w.put('table', 2600, 0, 2450, P / 2, { w: 200, d: 90, kind: 'table' });
 
-  // ------------------------------------------------------------ copy & storage corner
-  at('copier', 2420, 2010);
-  at('filingCabinet', 2565, 1990, { pi: 0 });
-  const fc2 = at('filingCabinet', 2622, 1990, { pi: 3 });
-  on(fc2, 'printer', 0, -132);
-  const shelf = at('metalShelf', 3080, 1990);
-  on(shelf, 'box', -40, -10, { pi: 0 });
-  on(shelf, 'box', 32, -10, { pi: 2 });
-  on(shelf, 'box', -30, -70, { pi: 1 });
-  on(shelf, 'box', 40, -130, { pi: 0 });
-  on(shelf, 'box', -45, -196, { pi: 2 });
-  const b1 = at('box', 2820, 2080, { pi: 0 });
-  const b2 = on(b1, 'box', 4, -42, { pi: 1 });
-  on(b2, 'box', -6, -42, { pi: 2, k: 0.9 });
-  at('box', 2890, 2100, { pi: 2 });
-  at('critterWave', 2720, 2160, { pi: 33 });
-  at('box', 3060, 2380, { pi: 1, k: 1.2 });
-  at('box', 3140, 2400, { pi: 0, k: 1.2 });
-  at('critter', 2960, 2270, { pi: 8, flip: true });
-  at('plant', 3190, 2520, { pi: 1, k: 1.5 });
+  // ------------------------------------------------------------ clutter
+  w.scatter(FLOOR_CLUTTER, 40, { floorOnly: true });
+  w.scatter(DECOYS, 380, { floorW: 0.25 });
+  w.flush();
 
-  // ------------------------------------------------------------ fill the gaps, then hide things
-  sc.scatter(seed ^ 0x5bd1e995, { decoys: CLUTTER, count: 140, depthScale: D, floorOnly: true, minVis: 0.55 });
-  sc.scatter(seed, { targets: officeLevel.targets, perType: officeLevel.perType, decoys: DECOYS, count: 420, depthScale: D });
+  w.placeTargets(officeLevel.targets, officeLevel.perType, {
+    keyboard: { slot: 'kb', slotChance: 0.7, kinds: { desk: 3, table: 1, filing: 1, box: 0.6, floor: 0.25, bookshelf: 0.5, sofa: 0.4, coffeeTable: 1, wallTop: 0.05, '*': 0.3 } },
+    mug: { kinds: { desk: 2, counter: 3, roundTable: 2, table: 2, coffeeTable: 2, sill: 1, filing: 1, floor: 0.15, wallTop: 0.15, '*': 0.6 } },
+    stapler: { kinds: { desk: 3, filing: 2, copier: 2, printer: 1.5, bookshelf: 1, reception: 2, floor: 0.25, wallTop: 0.15, '*': 0.6 } },
+    pen: { kinds: { desk: 3, reception: 2, floor: 0.4, wallTop: 0.2, '*': 1 } },
+    scissors: { kinds: { desk: 2, counter: 1.5, copier: 1.5, reception: 1.5, floor: 0.3, wallTop: 0.15, '*': 0.8 } },
+  }, 0.5);
 
-  // picture frame
-  sc.custom([0, 0, W, H], (c) => { rect(c, 0, 0, W, H, null, 8); }, 1e9);
-  return sc.finish();
+  return {
+    world: w, pic: PIC,
+    W: PIC.u1 - PIC.u0, H: PIC.v1 - PIC.v0,
+    targets: w.targets,
+  };
 }

@@ -1,5 +1,6 @@
 import { View } from './view.js';
-import { ART, drawIcon } from './art.js';
+import { TARGET_INFO } from './kit.js';
+import { modelIcon } from './world.js';
 import { officeLevel } from './levels/office.js';
 import { sfx, setSound, soundOn, unlockAudio } from './audio.js';
 
@@ -13,7 +14,30 @@ const store = {
   del(k) { try { localStorage.removeItem('fap.' + k); } catch { /* ignore */ } },
 };
 
-const view = new View($('view'));
+let view;
+try {
+  view = new View($('view'), $('fx'));
+} catch (e) {
+  document.querySelector('#s-loading .loader').textContent = 'Sorry, this game needs WebGL, which this browser has turned off.';
+  throw e;
+}
+let current = null; // the level scene currently built
+
+// Icons are rendered from the same 3D models as the objects in the picture.
+const iconCache = new Map();
+function icon(type, w, h) {
+  const key = `${type}:${w}x${h}`;
+  if (!iconCache.has(key)) iconCache.set(key, modelIcon(view.gl, type, TARGET_INFO[type].icon.rot, w, h));
+  const src = iconCache.get(key), cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(src, 0, 0);
+  return cv;
+}
+function setScene(scene) {
+  if (current && current !== scene) current.world.dispose();
+  current = scene;
+  view.setScene(scene);
+}
 let state = 'loading';
 let game = null;
 
@@ -63,7 +87,6 @@ function buildLogo() {
 function goTitle() {
   setState('title');
   view.attract = true;
-  view.showFound = false;
   refreshSoundButtons();
   show('s-title');
 }
@@ -76,9 +99,10 @@ function buildLevelList() {
     const best = store.get('best.' + lv.id, null);
     const card = document.createElement('div');
     card.className = 'level-card';
+    if (!lv.thumb) lv.thumb = view.thumbnail(560, Math.round(560 * current.H / current.W));
     const thumb = document.createElement('canvas');
-    thumb.width = 560; thumb.height = Math.round(560 * view.cache.height / view.cache.width);
-    thumb.getContext('2d').drawImage(view.cache, 0, 0, thumb.width, thumb.height);
+    thumb.width = lv.thumb.width; thumb.height = lv.thumb.height;
+    thumb.getContext('2d').drawImage(lv.thumb, 0, 0);
     card.appendChild(thumb);
     if (best) {
       const b = document.createElement('div');
@@ -123,13 +147,13 @@ function startGame(level, save) {
   setState('loading');
   setTimeout(() => {
     const seed = save ? save.seed : (Math.random() * 1e9) >>> 0;
-    const scene = level.build(seed);
+    if (current) { current.world.dispose(); current = null; }
+    const scene = level.build(view.gl, seed);
     view.attract = false;
-    view.setScene(scene);
-    view.showFound = true;
+    setScene(scene);
     const counts = Object.fromEntries(level.targets.map((t) => [t, 0]));
     game = {
-      level, seed, scene, counts,
+      level, seed, scene, counts, shown: { ...counts }, shownTotal: 0,
       found: 0, total: scene.targets.length,
       elapsed: save ? save.elapsed : 0,
       mistakes: save ? save.mistakes : 0,
@@ -138,8 +162,9 @@ function startGame(level, save) {
     };
     if (save) for (const id of save.found) {
       const t = scene.targets[id];
-      if (t && !t.found) { t.found = true; game.found++; counts[t.type]++; }
+      if (t && !t.found) { t.found = true; t.mesh.visible = false; game.found++; counts[t.type]++; game.shown[t.type]++; game.shownTotal++; }
     }
+    view.dirty = true;
     buildHud();
     buildIntro(!!save);
     show('s-intro');
@@ -156,11 +181,8 @@ function buildIntro(resuming) {
   box.innerHTML = '';
   for (const t of lv.targets) {
     const d = document.createElement('div');
-    const cv = document.createElement('canvas');
-    cv.width = 140; cv.height = 140;
-    drawIcon(cv, t);
-    d.appendChild(cv);
-    d.append(ART[t].label);
+    d.appendChild(icon(t, 140, 140));
+    d.append(TARGET_INFO[t].label);
     box.appendChild(d);
   }
 }
@@ -173,10 +195,8 @@ function buildHud() {
     const chip = document.createElement('div');
     chip.className = 'chip';
     chip.id = 'chip-' + t;
-    chip.title = ART[t].label;
-    const cv = document.createElement('canvas');
-    cv.width = 54 * dpr; cv.height = 40 * dpr;
-    drawIcon(cv, t);
+    chip.title = TARGET_INFO[t].label;
+    const cv = icon(t, Math.round(54 * dpr), Math.round(40 * dpr));
     const n = document.createElement('div');
     n.className = 'n';
     chip.append(cv, n);
@@ -189,10 +209,10 @@ function buildHud() {
 function updateHud() {
   for (const t of game.level.targets) {
     const chip = $('chip-' + t);
-    chip.querySelector('.n').textContent = `${game.counts[t]}/${game.level.perType}`;
-    chip.classList.toggle('done', game.counts[t] >= game.level.perType);
+    chip.querySelector('.n').textContent = `${game.shown[t]}/${game.level.perType}`;
+    chip.classList.toggle('done', game.shown[t] >= game.level.perType);
   }
-  $('total').textContent = game.found;
+  $('total').textContent = game.shownTotal;
   $('hintCount').textContent = game.hintsLeft;
   $('btnHint').classList.toggle('empty', game.hintsLeft <= 0);
   $('timer').textContent = fmt(game.elapsed);
@@ -207,43 +227,34 @@ function saveGame() {
   });
 }
 
-function hitTest(wx, wy, wantFound) {
-  const z = view.z;
-  let best = null, bestD = Infinity;
-  for (const t of game.scene.targets) {
-    if (t.found !== wantFound) continue;
-    const a = t.art, dx = wx - t.x, dy = wy - t.y;
-    const cs = Math.cos(-t.rot), sn = Math.sin(-t.rot);
-    const lx = (dx * cs - dy * sn) / t.s, ly = (dx * sn + dy * cs) / t.s;
-    // Generous when zoomed in, but tight when zoomed out so you can't find things by tapping blindly.
-    const tol = Math.min(12 / z, 4) / t.s;
-    const ex = Math.max(Math.abs(lx) - a.w / 2, 0);
-    const ey = Math.max(ly, -a.h - ly, 0);
-    const d = Math.hypot(ex, ey);
-    if (d <= tol && d < bestD) { best = t; bestD = d; }
-  }
-  return best;
-}
-
-view.onTap = (wx, wy, sx, sy) => {
+view.onTap = (sx, sy) => {
   if (state !== 'play') return;
-  const t = hitTest(wx, wy, false);
+  const [px, py] = view.toWorld(sx, sy);
+  if (px < 0 || py < 0 || px > game.scene.W || py > game.scene.H) return;
+  const t = view.pickTarget(sx, sy);
   if (t) {
     t.found = true;
     game.found++;
     game.counts[t.type]++;
     view.addPop(t);
     if (view.hint && view.hint.t === t) view.hint = null;
+    // The object lifts out of the picture and flies down into its counter.
     const chip = $('chip-' + t.type);
-    chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
-    updateHud();
-    if (game.found >= game.total) { sfx.win(); finish(); return; }
-    if (game.counts[t.type] === game.level.perType) { sfx.set(); toast(`All ${ART[t.type].label.toLowerCase()} found!`); }
-    else sfx.found();
+    const r = chip.getBoundingClientRect();
+    const done = game.found >= game.total;
+    const setDone = game.counts[t.type] === game.level.perType;
+    view.flyAway(t, r.left + r.width * 0.36, r.top + r.height * 0.45, () => {
+      game.shown[t.type]++;
+      game.shownTotal++;
+      chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
+      updateHud();
+      if (setDone && !done) { sfx.set(); toast(`All ${TARGET_INFO[t.type].label.toLowerCase()} found!`); }
+      if (done) { sfx.win(); finish(); }
+    });
+    sfx.found();
     saveGame();
     return;
   }
-  if (hitTest(wx, wy, true)) return; // tapped something already found: no penalty
   game.mistakes++;
   game.elapsed += PENALTY;
   view.addMiss(sx, sy, `+${PENALTY}s`);
@@ -257,7 +268,7 @@ function useHint() {
   if (!left.length) return;
   let best = left[0], bd = Infinity;
   for (const t of left) {
-    const d = Math.hypot(t.x - view.cx, t.y - view.cy);
+    const d = Math.hypot((t.box[0] + t.box[2]) / 2 - view.cx, (t.box[1] + t.box[3]) / 2 - view.cy);
     if (d < bd) { bd = d; best = t; }
   }
   game.hintsLeft--;
@@ -348,7 +359,7 @@ function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(1, (now - lastTick) / 1000);
   lastTick = now;
-  if (state === 'play' && game && !document.hidden) {
+  if (state === 'play' && game && game.found < game.total && !document.hidden) {
     const before = Math.floor(game.elapsed);
     game.elapsed += dt;
     if (Math.floor(game.elapsed) !== before) $('timer').textContent = fmt(game.elapsed);
@@ -360,6 +371,9 @@ requestAnimationFrame(tick);
 // ------------------------------------------------------------------ boot
 buildLogo();
 setTimeout(() => {
-  view.setScene(officeLevel.build(20261215));
+  setScene(officeLevel.build(view.gl, 20261216));
   goTitle();
 }, 30);
+
+// Handy for debugging from the browser console.
+window.fap = { view, get game() { return game; } };
