@@ -43,7 +43,7 @@ const TOPS = ['trailingPlant', 'archiveBox', 'smallPlant', 'photoFrame', 'cactus
 // (see kit-groups.js), each with a limit, so rooms look furnished rather than scattered.
 // Some workers are busy using one of the objects to find (sipping from a mug, cutting paper,
 // writing on a clipboard...). They stand turned towards the viewer so it is plain to see.
-const USERS = ['mug', 'scissors', 'pen', 'stapler', 'keyboard'].map((t) => ['critterUse_' + t, 0.45, { face: 0.75, max: 1 }]);
+const USERS = ['mug', 'pen', 'stapler', 'keyboard'].map((t) => ['critterUse_' + t, 0.45, { face: 0.75, max: 1 }]);
 const walkers = (n) => [['critter', 2, { jitter: P, max: n }], ['critterWave', 0.7, { jitter: P, max: 2 }], ['critterCarry', 1, { jitter: P, max: 2 }], ['critterPhone', 0.7, { jitter: P, max: 2 }], ...USERS];
 const ROOM_FILL = {
   lobby: [...walkers(6), ['seatingSet', 3, { max: 2 }], ['cafeSet', 1.5, { max: 2 }], ['plantCorner', 1.5, { max: 3 }], ['benchSet', 1, { max: 2 }],
@@ -101,7 +101,7 @@ const CAPS = {
   stackedChairs: 2, stepLadder: 2, bin: 16, mailCart: 3, suitcase: 4, easelArt: 3, sculpture: 2, fishBowlStand: 2, parcelPile: 4,
   vending: 1, sideboard: 8, displayShelf: 5, bookshelf: 4, lockers: 3, globeStand: 1, golfBag: 1, magazineRack: 2, cactusBig: 3, plantMonstera: 4,
   plantSnake: 8, plantBig: 8, waterCooler: 2, recycleBins: 3, toolbox: 2, cableCoil: 2, shoppingBag: 3, handbag: 4, backpack: 5,
-  critterUse_mug: 3, critterUse_scissors: 3, critterUse_pen: 3, critterUse_stapler: 3, critterUse_keyboard: 2,
+  critterUse_mug: 3, critterUse_pen: 3, critterUse_stapler: 3, critterUse_keyboard: 2,
   filingRow: 7, planterBox: 5, storageCorner: 5, readingNook: 2, seatingSet: 4, beanbagSet: 2, cafeSet: 6, plantCorner: 12,
 };
 
@@ -109,7 +109,7 @@ export const officeLevel = {
   // id stays the same as the picture changes, so saves and best times carry over;
   // version goes up whenever the picture changes (see loadSave in main.js).
   id: 'office',
-  version: 5,
+  version: 6,
   oldIds: ['office4'],
   name: 'Busy Office',
   blurb: 'A whole office floor: lifts, kitchen, meeting room, desks and a lounge.',
@@ -405,7 +405,7 @@ function build(gl, seed) {
       kinds: { desk: 3, reception: 2, table: 2, roundTable: 0.6, coffeeTable: 0.6, filing: 1, supplyShelf: 1, sideboard: 0.6, boardLedge: 1.5, board: 1.5, sill: 0.6, bookshelf: 0.6, shelf: 0.5, counter: 0.4, pigeonholes: 0.6, copier: 0.6, printerStand: 0.6, sideTable: 0.4, displayShelf: 0.3 },
     },
     scissors: {
-      slots: [hand('scissors')], caps: { ...ODD, supplyShelf: 3 },
+      caps: { ...ODD, supplyShelf: 3 },
       kinds: { desk: 2.5, counter: 1, reception: 1.5, copier: 1.5, printerStand: 1, supplyShelf: 1.5, filing: 1, table: 1, shelf: 0.8, bookshelf: 0.6, sill: 0.4, sideboard: 0.6, pigeonholes: 0.5, boxStack: 0.4 },
     },
   }, 0.5);
