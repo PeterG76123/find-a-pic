@@ -41,7 +41,10 @@ const TOPS = ['trailingPlant', 'archiveBox', 'smallPlant', 'photoFrame', 'cactus
 
 // Floor props by room: [name, weight, {wall, jitter, max, o, kind}]. Mostly arranged groups
 // (see kit-groups.js), each with a limit, so rooms look furnished rather than scattered.
-const walkers = (n) => [['critter', 2, { jitter: P, max: n }], ['critterWave', 0.7, { jitter: P, max: 2 }], ['critterCarry', 1, { jitter: P, max: 2 }], ['critterPhone', 0.7, { jitter: P, max: 2 }]];
+// Some workers are busy using one of the objects to find (sipping from a mug, cutting paper,
+// writing on a clipboard...). They stand turned towards the viewer so it is plain to see.
+const USERS = ['mug', 'scissors', 'pen', 'stapler', 'keyboard'].map((t) => ['critterUse_' + t, 0.45, { face: 0.75, max: 1 }]);
+const walkers = (n) => [['critter', 2, { jitter: P, max: n }], ['critterWave', 0.7, { jitter: P, max: 2 }], ['critterCarry', 1, { jitter: P, max: 2 }], ['critterPhone', 0.7, { jitter: P, max: 2 }], ...USERS];
 const ROOM_FILL = {
   lobby: [...walkers(6), ['seatingSet', 3, { max: 2 }], ['cafeSet', 1.5, { max: 2 }], ['plantCorner', 1.5, { max: 3 }], ['benchSet', 1, { max: 2 }],
     ['coatCorner', 1, { max: 1, wall: 1 }], ['waterStation', 1, { max: 1, wall: 1 }], ['magazineRack', 0.6, { wall: 1, max: 1 }], ['statue', 0.6, { max: 1 }],
@@ -98,11 +101,16 @@ const CAPS = {
   stackedChairs: 2, stepLadder: 2, bin: 16, mailCart: 3, suitcase: 4, easelArt: 3, sculpture: 2, fishBowlStand: 2, parcelPile: 4,
   vending: 1, sideboard: 8, displayShelf: 5, bookshelf: 4, lockers: 3, globeStand: 1, golfBag: 1, magazineRack: 2, cactusBig: 3, plantMonstera: 4,
   plantSnake: 8, plantBig: 8, waterCooler: 2, recycleBins: 3, toolbox: 2, cableCoil: 2, shoppingBag: 3, handbag: 4, backpack: 5,
+  critterUse_mug: 3, critterUse_scissors: 3, critterUse_pen: 3, critterUse_stapler: 3, critterUse_keyboard: 2,
   filingRow: 7, planterBox: 5, storageCorner: 5, readingNook: 2, seatingSet: 4, beanbagSet: 2, cafeSet: 6, plantCorner: 12,
 };
 
 export const officeLevel = {
-  id: 'office4',
+  // id stays the same as the picture changes, so saves and best times carry over;
+  // version goes up whenever the picture changes (see loadSave in main.js).
+  id: 'office',
+  version: 5,
+  oldIds: ['office4'],
   name: 'Busy Office',
   blurb: 'A whole office floor: lifts, kitchen, meeting room, desks and a lounge.',
   targets: ['stapler', 'pen', 'keyboard', 'scissors', 'mug'],
@@ -378,13 +386,35 @@ function build(gl, seed) {
   w.flush();
 
   // ------------------------------------------------------------ the objects to find (never on the floor)
+  // Desks are the usual place; anywhere else only a couple of each type, so no surface is full of them.
+  // About half of each type sits on desks; the rest are spread over other likely spots.
+  const ODD = { '*': 2, desk: 11 };
+  const hand = (t) => ({ name: 'hand_' + t, chance: 1 });
   w.placeTargets(officeLevel.targets, officeLevel.perType, {
-    keyboard: { slot: 'kb', slotChance: 0.85, kinds: { desk: 2, supplyShelf: 2, shelf: 1.5, boxStack: 0.5, table: 0.3 } },
-    mug: { kinds: { desk: 3, counter: 3, roundTable: 2, table: 2, coffeeTable: 2, sideTable: 1.5, sill: 1, sideboard: 1.5, reception: 1, filing: 0.5, pantry: 0.6 } },
-    stapler: { kinds: { desk: 3, reception: 2, copier: 2, printerStand: 1.5, filing: 2, supplyShelf: 2, shelf: 1, bookshelf: 0.6, table: 1, sideboard: 0.6, pigeonholes: 0.4 } },
-    pen: { kinds: { desk: 3, reception: 2, table: 2, roundTable: 0.6, coffeeTable: 0.6, filing: 1, supplyShelf: 1, sideboard: 0.6, boardLedge: 1.5, board: 1.5, sill: 0.3 } },
-    scissors: { kinds: { desk: 2.5, counter: 1, reception: 1.5, copier: 1.5, printerStand: 1, supplyShelf: 1.5, filing: 1, table: 1, shelf: 0.8 } },
+    keyboard: { slots: [hand('keyboard'), { name: 'kb', chance: 0.8 }], kinds: { desk: 2, supplyShelf: 2, shelf: 1.5, boxStack: 0.5, table: 0.3, bookshelf: 0.4 }, caps: { ...ODD, supplyShelf: 3 } },
+    mug: {
+      slots: [hand('mug')], caps: { ...ODD, counter: 5, table: 4, roundTable: 3, coffeeTable: 3 },
+      kinds: { desk: 3, counter: 3, roundTable: 2, table: 2, coffeeTable: 2, sideTable: 1.5, sill: 1, sideboard: 1.5, reception: 1, filing: 0.6, pantry: 0.6, bookshelf: 0.5, shelf: 0.4, printerStand: 0.5, copier: 0.4, boxStack: 0.4, displayShelf: 0.4, lockers: 0.3 },
+    },
+    stapler: {
+      slots: [hand('stapler')], caps: { ...ODD, copier: 3, supplyShelf: 3, filing: 3 },
+      kinds: { desk: 3, reception: 2, copier: 2, printerStand: 1.5, filing: 2, supplyShelf: 2, shelf: 1, bookshelf: 0.8, table: 1, sideboard: 0.8, pigeonholes: 0.6, sill: 0.4, boxStack: 0.4 },
+    },
+    pen: {
+      slots: [hand('pen')], caps: { ...ODD, table: 4, reception: 3 },
+      kinds: { desk: 3, reception: 2, table: 2, roundTable: 0.6, coffeeTable: 0.6, filing: 1, supplyShelf: 1, sideboard: 0.6, boardLedge: 1.5, board: 1.5, sill: 0.6, bookshelf: 0.6, shelf: 0.5, counter: 0.4, pigeonholes: 0.6, copier: 0.6, printerStand: 0.6, sideTable: 0.4, displayShelf: 0.3 },
+    },
+    scissors: {
+      slots: [hand('scissors')], caps: { ...ODD, supplyShelf: 3 },
+      kinds: { desk: 2.5, counter: 1, reception: 1.5, copier: 1.5, printerStand: 1, supplyShelf: 1.5, filing: 1, table: 1, shelf: 0.8, bookshelf: 0.6, sill: 0.4, sideboard: 0.6, pigeonholes: 0.5, boxStack: 0.4 },
+    },
   }, 0.5);
+
+  // workers whose hands got no object to find hold something else (or just their paper)
+  for (const [name, list] of Object.entries(w.slots)) {
+    if (!name.startsWith('hand_')) continue;
+    for (const sl of list) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
+  }
 
   // desks whose keyboard spot went unused get some papers there instead
   for (const sl of w.slots.kb || []) {

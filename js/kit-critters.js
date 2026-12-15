@@ -17,7 +17,18 @@ const SHIRT = [C.red, C.blue, C.green, C.yellow, C.purple, C.orange, C.teal, C.p
 const PANTS = [C.navy, C.greyD, C.dark, C.brown, C.blue, C.slate];
 const S_HI = [18, 12], S_MD = [12, 8], S_LO = [8, 5];
 
-// pose: 'stand' | 'wave' | 'sit' | 'carry' | 'phone'
+// pose: 'stand' | 'wave' | 'sit' | 'carry' | 'phone', or 'use' with o.use = the object type
+// being used (mug, scissors, pen, stapler, keyboard). A critter using something leaves a
+// 'hand_<type>' slot where that object goes, held big and clear in front of its tummy.
+// Hand spots, in the critter's own coordinates for a standing critter: [x, y, z, turn, scale].
+const PY = 34;
+export const HOLD = {
+  mug: [4, PY + 21, 23, 0, 1.35],
+  scissors: [1, PY + 22, 25, Math.PI, 1.55],
+  pen: [-2, PY + 21.7, 25, Math.PI - 0.35, 1.35],
+  stapler: [-1, PY + 20.4, 25, 0.35, 1.35],
+  keyboard: [0, PY + 19.5, 24, 0, 1],
+};
 function critter(b, rng, pose, o = {}) {
   const sp = o.sp || pick(rng, SPECIES), fur = pick(rng, FUR[sp]);
   const light = sp === 'panda' ? C.white : tint(fur, 0.5);
@@ -61,6 +72,16 @@ function critter(b, rng, pose, o = {}) {
     case 'wave': hands = [[-20, py + 6, 6], [25, py + 48, 6]]; break;
     case 'carry': hands = [[-13, py + 18, 20], [13, py + 18, 20]]; break;
     case 'phone': hands = [[-20, py + 6, 6], [13, py + 46, 15]]; break;
+    case 'use':
+      switch (o.use) {
+        case 'mug': hands = [[-6, py + 20, 22], [14.5, py + 26, 23]]; break; // left paw under the mug, right on its handle
+        case 'scissors': hands = [[-17, py + 21, 24], [14.5, py + 23, 25.5]]; break;
+        case 'pen': hands = [[-15, py + 19, 24], [13, py + 24.5, 30]]; break;
+        case 'stapler': hands = [[-13, py + 18, 24], [7.5, py + 26, 25]]; break;
+        case 'keyboard': hands = [[-24, py + 20.5, 24], [24, py + 20.5, 24]]; break;
+        default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
+      }
+      break;
     default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
   }
   hands.forEach((h, i) => {
@@ -73,6 +94,21 @@ function critter(b, rng, pose, o = {}) {
     else for (let i = 0; i < 4; i++) b.at(rr(rng, -1, 1), py + 21 + i * 2.4, 24, rr(rng, -0.15, 0.15)).box(-11, 0, -7, 11, 2.3, 7, pick(rng, [C.yellow, C.blue, C.red, C.green, C.paper])).pop();
   }
   if (pose === 'phone') b.box(10, py + 48, 14, 15, py + 58, 16, pick(rng, [C.dark, C.pink, C.white]));
+  if (pose === 'use') {
+    if (o.use === 'scissors') { // a sheet of paper being cut, with a cut line
+      b.at(-16, py + 21.2, 25, 0.15).box(-8, 0, -8, 7, 0.5, 8, C.paper).box(-1, 0.5, -0.3, 7, 0.7, 0.3, C.greyL).pop();
+    } else if (o.use === 'pen') { // a clipboard to write on
+      b.at(-4, py + 20, 25, 0.1);
+      b.box(-12, 0, -9, 12, 1.2, 9, C.wood).box(-10.5, 1.2, -8, 10.5, 1.6, 8, C.paper);
+      b.box(-4, 1.2, -9.5, 4, 2.6, -6.5, C.metal);
+      for (let i = 0; i < 4; i++) b.box(-8, 1.6, -4 + i * 3, rr(rng, 0, 7), 1.75, -3.4 + i * 3, C.greyL);
+      b.pop();
+    } else if (o.use === 'stapler') { // a stack of papers being stapled
+      b.at(-4, py + 17.5, 25, 0.2);
+      for (let i = 0; i < 4; i++) b.box(-11 + rr(rng, -0.6, 0.6), i * 0.7, -8 + rr(rng, -0.6, 0.6), 11, i * 0.7 + 0.7, 8, i % 2 ? C.paper : C.white);
+      b.pop();
+    }
+  }
 
   // ---- head
   const hy = py + 54, hz = 2, R = 23;
@@ -195,10 +231,19 @@ function critter(b, rng, pose, o = {}) {
     sph(-13, hy + 13, fz(13, 13), 1.6, C.yellow, 1.6, 1.2, S_LO);
   }
   const top = hy + R + (sp === 'bunny' ? 34 : sp === 'cat' || sp === 'fox' ? 14 : 8);
-  return { tops: [], solids: [[-24, 0, -24, 24, top, sit ? 36 : 24]] };
+  const out = { tops: [], solids: [[-24, 0, -24, 24, top, sit ? 36 : 24]] };
+  if (pose === 'use' && HOLD[o.use]) {
+    const h = HOLD[o.use];
+    out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
+    out.slots = { ['hand_' + o.use]: [[h[0], h[1], h[2], h[3], h[4]]] };
+    // if no object to find ends up in its hands, it holds this instead
+    out.fallback = { mug: 'cupcake', keyboard: 'pizzaBox' }[o.use] || null;
+  }
+  return out;
 }
 def('critter', (b, rng, o) => critter(b, rng, 'stand', o));
 def('critterWave', (b, rng, o) => critter(b, rng, 'wave', o));
 def('critterSit', (b, rng, o) => critter(b, rng, 'sit', o));
 def('critterCarry', (b, rng, o) => critter(b, rng, 'carry', o));
 def('critterPhone', (b, rng, o) => critter(b, rng, 'phone', o));
+for (const t of Object.keys(HOLD)) def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t }));

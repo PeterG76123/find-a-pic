@@ -5,7 +5,7 @@ import { officeLevel } from './levels/office.js';
 import { sfx, setSound, soundOn, unlockAudio } from './audio.js';
 
 const LEVELS = [officeLevel];
-const HINTS = 3, PENALTY = 5;
+const HINTS = 3, PENALTY = 5, AD_HINTS = 3, AD_SECONDS = 5;
 const $ = (id) => document.getElementById(id);
 
 const store = {
@@ -13,6 +13,27 @@ const store = {
   set(k, v) { try { localStorage.setItem('fap.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
   del(k) { try { localStorage.removeItem('fap.' + k); } catch { /* ignore */ } },
 };
+
+// Saved games outlive changes to the picture: a save from an older version of a level keeps
+// its time, hints and how many of each object were found; those objects are then marked
+// found again in the new picture. Saves and best times from old level ids are moved over.
+function loadSave(lv) {
+  for (const old of lv.oldIds || []) {
+    const os = store.get('save.' + old, null);
+    if (os && !store.get('save.' + lv.id, null)) {
+      // old saves only list object numbers: objects were numbered round-robin by type
+      os.byType = {};
+      for (const id of os.found) { const t = lv.targets[id % lv.targets.length]; os.byType[t] = (os.byType[t] || 0) + 1; }
+      os.v = 0;
+      store.set('save.' + lv.id, os);
+    }
+    store.del('save.' + old);
+    const ob = store.get('best.' + old, null), nb = store.get('best.' + lv.id, null);
+    if (ob && (!nb || ob.time < nb.time)) store.set('best.' + lv.id, ob);
+    store.del('best.' + old);
+  }
+  return store.get('save.' + lv.id, null);
+}
 
 let view;
 try {
@@ -25,9 +46,9 @@ let current = null; // the level scene currently built
 
 // Icons are rendered from the same 3D models as the objects in the picture.
 const iconCache = new Map();
-function icon(type, w, h) {
-  const key = `${type}:${w}x${h}`;
-  if (!iconCache.has(key)) iconCache.set(key, modelIcon(view.gl, type, TARGET_INFO[type].icon.rot, w, h));
+function icon(type, w, h, seed = 7, rot = TARGET_INFO[type].icon.rot) {
+  const key = `${type}:${w}x${h}:${seed}:${rot}`;
+  if (!iconCache.has(key)) iconCache.set(key, modelIcon(view.gl, type, rot, w, h, seed));
   const src = iconCache.get(key), cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   cv.getContext('2d').drawImage(src, 0, 0);
@@ -47,6 +68,7 @@ function show(id) {
 }
 function setState(s) {
   state = s;
+  if (s !== 'play') document.getElementById('peek')?.classList.add('hidden');
   $('hud').classList.toggle('hidden', s !== 'play');
   view.inputEnabled = s === 'play';
 }
@@ -95,7 +117,7 @@ function buildLevelList() {
   const list = $('levelList');
   list.innerHTML = '';
   for (const lv of LEVELS) {
-    const save = store.get('save.' + lv.id, null);
+    const save = loadSave(lv);
     const best = store.get('best.' + lv.id, null);
     const card = document.createElement('div');
     card.className = 'level-card';
@@ -158,11 +180,18 @@ function startGame(level, save) {
       elapsed: save ? save.elapsed : 0,
       mistakes: save ? save.mistakes : 0,
       hintsLeft: save ? save.hintsLeft : HINTS,
+      adHints: save?.adHints || 0,
       lastSave: 0,
     };
-    if (save) for (const id of save.found) {
-      const t = scene.targets[id];
-      if (t && !t.found) { t.found = true; t.mesh.visible = false; game.found++; counts[t.type]++; game.shown[t.type]++; game.shownTotal++; }
+    const markFound = (t) => { t.found = true; t.mesh.visible = false; game.found++; counts[t.type]++; game.shown[t.type]++; game.shownTotal++; };
+    if (save && save.v === level.version) {
+      for (const id of save.found) { const t = scene.targets[id]; if (t && !t.found) markFound(t); }
+    } else if (save?.byType) {
+      // the picture changed since this save: mark the same number of each type found
+      for (const [type, n] of Object.entries(save.byType)) {
+        let left = Math.min(n, level.perType);
+        for (const t of scene.targets) if (left > 0 && t.type === type && !t.found) { markFound(t); left--; }
+      }
     }
     view.dirty = true;
     buildHud();
@@ -196,15 +225,31 @@ function buildHud() {
     chip.className = 'chip';
     chip.id = 'chip-' + t;
     chip.title = TARGET_INFO[t].label;
-    const cv = icon(t, Math.round(54 * dpr), Math.round(40 * dpr));
+    const cv = icon(t, Math.round(76 * dpr), Math.round(60 * dpr));
     const n = document.createElement('div');
     n.className = 'n';
     chip.append(cv, n);
+    chip.addEventListener('click', () => { sfx.click(); showPeek(t); });
     chips.appendChild(chip);
   }
   $('totalMax').textContent = game.total;
   updateHud();
 }
+
+// A big look at one object type, with a few of the colours it comes in.
+function showPeek(type) {
+  if (state !== 'play') return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), info = TARGET_INFO[type];
+  $('peekTitle').textContent = info.label;
+  const big = $('peekBig'); big.innerHTML = '';
+  big.appendChild(icon(type, Math.round(240 * dpr), Math.round(240 * dpr)));
+  const vars = $('peekVars'); vars.innerHTML = '';
+  for (const seed of [11, 23, 42, 57]) vars.appendChild(icon(type, Math.round(70 * dpr), Math.round(70 * dpr), seed, info.icon.rot + (seed % 3 - 1) * 0.6));
+  $('peekNote').textContent = `Found ${game.shown[type]} of ${game.level.perType}. They come in different colours and can be turned any way.`;
+  $('peek').classList.remove('hidden');
+}
+function hidePeek() { $('peek').classList.add('hidden'); }
+$('peek').addEventListener('click', (e) => { if (e.target.id === 'peek' || e.target.id === 'peekClose') { sfx.click(); hidePeek(); } });
 
 function updateHud() {
   for (const t of game.level.targets) {
@@ -213,17 +258,19 @@ function updateHud() {
     chip.classList.toggle('done', game.shown[t] >= game.level.perType);
   }
   $('total').textContent = game.shownTotal;
-  $('hintCount').textContent = game.hintsLeft;
+  $('hintCount').textContent = game.hintsLeft > 0 ? game.hintsLeft : '+';
   $('btnHint').classList.toggle('empty', game.hintsLeft <= 0);
   $('timer').textContent = fmt(game.elapsed);
 }
 
 function saveGame() {
   if (!game || game.found >= game.total) return;
+  const found = game.scene.targets.filter((t) => t.found), byType = {};
+  for (const t of found) byType[t.type] = (byType[t.type] || 0) + 1;
   store.set('save.' + game.level.id, {
-    seed: game.seed,
-    found: game.scene.targets.filter((t) => t.found).map((t) => t.id),
-    elapsed: game.elapsed, mistakes: game.mistakes, hintsLeft: game.hintsLeft,
+    v: game.level.version, seed: game.seed,
+    found: found.map((t) => t.id), byType,
+    elapsed: game.elapsed, mistakes: game.mistakes, hintsLeft: game.hintsLeft, adHints: game.adHints,
   });
 }
 
@@ -263,7 +310,8 @@ view.onTap = (sx, sy) => {
 };
 
 function useHint() {
-  if (state !== 'play' || !game || game.hintsLeft <= 0) return;
+  if (state !== 'play' || !game) return;
+  if (game.hintsLeft <= 0) { offerAd(); return; }
   const left = game.scene.targets.filter((t) => !t.found);
   if (!left.length) return;
   let best = left[0], bd = Infinity;
@@ -281,6 +329,35 @@ function useHint() {
   saveGame();
 }
 
+// Out of hints: offer an ad for more. The ad itself is only a placeholder for now.
+function offerAd() {
+  setState('ad');
+  $('adAsk').classList.remove('hidden');
+  $('adPlay').classList.add('hidden');
+  show('s-ad');
+}
+function playAd() {
+  $('adAsk').classList.add('hidden');
+  $('adPlay').classList.remove('hidden');
+  const t0 = performance.now(), bar = $('adBar'), count = $('adCount');
+  const step = () => {
+    if (state !== 'ad') return;
+    const k = Math.min(1, (performance.now() - t0) / (AD_SECONDS * 1000));
+    bar.style.width = (k * 100) + '%';
+    count.textContent = Math.max(1, Math.ceil(AD_SECONDS * (1 - k)));
+    if (k < 1) { requestAnimationFrame(step); return; }
+    game.hintsLeft += AD_HINTS;
+    game.adHints = (game.adHints || 0) + AD_HINTS;
+    saveGame();
+    setState('play');
+    show(null);
+    updateHud();
+    sfx.set();
+    toast(`+${AD_HINTS} hints!`);
+  };
+  requestAnimationFrame(step);
+}
+
 function finish() {
   setState('done');
   store.del('save.' + game.level.id);
@@ -293,7 +370,7 @@ function finish() {
     $('stars').innerHTML = [1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : 'off'}">★</span>`).join('');
     $('dTime').textContent = fmt(time);
     $('dMiss').textContent = game.mistakes;
-    $('dHints').textContent = HINTS - game.hintsLeft;
+    $('dHints').textContent = HINTS + (game.adHints || 0) - game.hintsLeft;
     $('dBest').textContent = fmt(best.time);
     $('newBest').classList.toggle('hidden', !(isBest && prev));
     view.zoomFit();
@@ -322,7 +399,8 @@ document.addEventListener('click', (e) => {
     case 'back': show('s-title'); break;
     case 'sound': setSound(!soundOn()); refreshSoundButtons(); break;
     case 'start': setState('play'); show(null); updateHud(); break;
-    case 'resume': setState('play'); show(null); break;
+    case 'resume': setState('play'); show(null); updateHud(); break;
+    case 'watchAd': playAd(); break;
     case 'restart': store.del('save.' + game.level.id); startGame(game.level, null); break;
     case 'again': startGame(game.level, null); break;
     case 'menu': saveGame(); goTitle(); break;

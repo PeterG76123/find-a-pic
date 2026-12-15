@@ -172,7 +172,11 @@ export class World {
       const wb = xformBox([t[0], t[4], t[2], t[1], t[4], t[3]], x, y, z, rot, s);
       this.addTop(wb[0], wb[3], wb[2], wb[5], wb[1], (t[5] ?? 1) * (o.topWeight ?? 1), t[6] || o.kind || name);
     }
-    if (info.slots) for (const [k, list] of Object.entries(info.slots)) for (const sl of list) this.slot(k, ...xformBox([sl[0], sl[1], sl[2], sl[0], sl[1], sl[2]], x, y, z, rot, s).slice(0, 3), rot + (sl[3] || 0));
+    if (info.slots) for (const [k, list] of Object.entries(info.slots)) for (const sl of list) {
+      const made = this.slot(k, ...xformBox([sl[0], sl[1], sl[2], sl[0], sl[1], sl[2]], x, y, z, rot, s).slice(0, 3), rot + (sl[3] || 0));
+      // A hand spot: the object goes exactly there, at the given size.
+      if (k.startsWith('hand_')) { made.exact = true; made.s = (sl[4] || 1) * s; made.fallback = info.fallback; }
+    }
     return { box: baked.box, pbox: pb, info };
   }
 
@@ -254,7 +258,9 @@ export class World {
             x = wall === 'x0' ? rx0 + gap - w0[0] : rx1 - gap - w0[3];
           }
         } else {
-          rot = Math.floor(this.rng() * 4) * Math.PI / 2 + (opt.jitter ? rr(this.rng, -opt.jitter, opt.jitter) : 0);
+          // face: turned roughly towards the viewer (± that much), e.g. someone showing what they hold
+          rot = opt.face != null ? Math.PI / 4 + rr(this.rng, -opt.face, opt.face)
+            : Math.floor(this.rng() * 4) * Math.PI / 2 + (opt.jitter ? rr(this.rng, -opt.jitter, opt.jitter) : 0);
           const w0 = xformBox(lb, 0, 0, 0, rot);
           x = rr(this.rng, rx0 - w0[0], rx1 - w0[3]);
           z = rr(this.rng, rz0 - w0[2], rz1 - w0[5]);
@@ -322,20 +328,22 @@ export class World {
     const lb = [local.min.x, local.min.y, local.min.z, local.max.x, local.max.y, local.max.z];
     for (let t = 0; t < maxTries; t++) {
       let x, y, z, rot, top = null;
-      if (slot) {
+      if (slot?.exact) {
+        x = slot.x; y = slot.y; z = slot.z; rot = slot.rot;
+      } else if (slot) {
         x = slot.x + rr(this.rng, -3, 3); y = slot.y; z = slot.z + rr(this.rng, -2, 2); rot = slot.rot + rr(this.rng, -0.12, 0.12);
       } else {
         top = this.pickTop(tops);
         rot = face ? Math.PI / 4 + rr(this.rng, -0.7, 0.7) : rotAny ? this.rng() * Math.PI * 2 : 0;
         x = rr(this.rng, top.x0, top.x1); z = rr(this.rng, top.z0, top.z1); y = top.y;
       }
-      const wb = xformBox(lb, x, y, z, rot);
+      const wb = xformBox(lb, x, y, z, rot, slot?.s || 1);
       if (top && (wb[0] < top.x0 - 1 || wb[3] > top.x1 + 1 || wb[2] < top.z0 - 1 || wb[5] > top.z1 + 1)) continue;
-      if (this.solids.hits(wb, 0.05)) continue;
+      if (!slot?.exact && this.solids.hits(wb, 0.05)) continue; // a hand spot sits inside its critter's own space
       const pb = projBox(new THREE.Box3(new V3(wb[0], wb[1], wb[2]), new V3(wb[3], wb[4], wb[5])));
       if (!this.insidePic(pb, margin)) continue;
       if (avoid && avoid.some((o) => o[0] < pb[2] + 2 && o[2] > pb[0] - 2 && o[1] < pb[3] + 2 && o[3] > pb[1] - 2)) continue;
-      return { x, y, z, rot, wb, pb, on: top ? top.kind : 'slot' };
+      return { x, y, z, rot, s: slot?.s || 1, wb, pb, on: top ? top.kind : slot?.exact ? 'hand' : 'slot' };
     }
     return null;
   }
@@ -384,14 +392,14 @@ export class World {
       const res = this.gl.measure(cands.map((c) => ({ obj: c.mesh, box: c.pb, base: c.base })));
       cands.forEach((c, i) => {
         const r = res[i];
-        if (r.alone >= 30 && r.seen / r.alone >= vis) {
+        if (r.alone >= 30 && r.seen / r.alone >= (c.slot?.exact ? Math.max(vis, 0.6) : vis)) {
           accepted.push(c);
           if (c.slot) c.slot.used = true;
         } else {
           this.gl.scene.remove(c.mesh);
           c.mesh.geometry.dispose();
           this.solids.remove(c.wb);
-          if (c.slot) { slotsUsed.delete(c.slot); if (c.slot.res) this.solids.add(c.slot.res); }
+          if (c.slot) { slotsUsed.delete(c.slot); if (c.slot.res) this.solids.add(c.slot.res); if (c.slot.exact) c.slot.bad = true; }
           freeIdx.push(c.idx);
           pending.push(c.type);
         }
@@ -413,24 +421,32 @@ export class World {
     MODELS[type](b, this.rng, {});
     let tops = this.tops;
     if (pref.kinds) {
-      tops = this.tops.map((t) => ({ ...t, w: t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
+      // caps: at most that many of this type on surfaces of one kind (so no shelf full of pens)
+      const used = {};
+      for (const c of [...accepted, ...cands]) if (c.type === type) used[c.on] = (used[c.on] || 0) + 1;
+      const capOf = (k) => pref.caps?.[k] ?? pref.caps?.['*'] ?? Infinity;
+      tops = this.tops.map((t) => ({ ...t, w: (used[t.kind] || 0) >= capOf(t.kind) ? 0 : t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
     }
+    const slotList = pref.slots || (pref.slot ? [{ name: pref.slot, chance: pref.slotChance ?? 0.6 }] : []);
     for (let attempt = 0; attempt < 10; attempt++) {
       let slot = null;
-      if (pref.slot && this.rng() < (pref.slotChance ?? 0.6)) {
-        const free = (this.slots[pref.slot] || []).filter((s) => !slotsUsed.has(s));
-        if (free.length) slot = free[Math.floor(this.rng() * free.length)];
+      for (const sd of slotList) {
+        if (this.rng() >= sd.chance) continue;
+        const free = (this.slots[sd.name] || []).filter((s) => !slotsUsed.has(s) && !s.bad);
+        if (free.length) { slot = free[Math.floor(this.rng() * free.length)]; break; }
       }
+      if (!slot && !tops.length) return null;
       if (slot?.res) this.solids.remove(slot.res);
-      const spot = this.findSpot(b, tops, { maxTries: 20, margin: 20, slot });
-      if (!spot) { if (slot?.res) this.solids.add(slot.res); continue; }
+      const spot = this.findSpot(b, tops, { maxTries: slot?.exact ? 1 : 20, margin: 20, slot });
+      // a hand spot that does not work now never will: stop trying it
+      if (!spot) { if (slot?.res) this.solids.add(slot.res); if (slot?.exact) slot.bad = true; continue; }
       const pad = 3;
       const clash = (o) => o.pb[0] < spot.pb[2] + pad && o.pb[2] > spot.pb[0] - pad && o.pb[1] < spot.pb[3] + pad && o.pb[3] > spot.pb[1] - pad;
-      if (accepted.some(clash) || cands.some(clash)) { if (slot?.res) this.solids.add(slot.res); continue; }
+      if (accepted.some(clash) || cands.some(clash)) { if (slot?.res) this.solids.add(slot.res); if (slot?.exact) slot.bad = true; continue; }
       const idx = freeIdx.pop();
       if (idx === undefined) { if (slot?.res) this.solids.add(slot.res); return null; }
       const base = TARGET_BASE + idx * 64;
-      const W = new M4().compose(new V3(spot.x, spot.y, spot.z), qY(spot.rot), new V3(1, 1, 1));
+      const W = new M4().compose(new V3(spot.x, spot.y, spot.z), qY(spot.rot), new V3(spot.s, spot.s, spot.s));
       const baked = bake(b.parts, W);
       const g = new THREE.BufferGeometry();
       g.setIndex(new THREE.BufferAttribute(baked.idx, 1));

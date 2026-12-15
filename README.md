@@ -11,9 +11,10 @@ A hidden-object game. You get one giant colouring-book picture, and you zoom dee
 - Every desk has its owner's things on it: photo frames with different pictures, holiday souvenirs (Eiffel tower, snow globe, windmill, lucky cat, palm island), fish tanks, vases of flowers, bonsai, toys, lunch and more. Nothing in the clutter looks like one of the objects to find (no pencils, markers, cups or pen pots).
 - The objects to find only sit where they belong: keyboards in front of monitors, mugs on desks, counters and tables, pens and staplers on desks, reception and filing cabinets. Never on the floor.
 - Rooms are furnished by hand, then every leftover patch of floor is filled with arranged groups (sofa sets on rugs, café tables, plant corners, print stations, storage corners) and then with single props, each capped so nothing repeats too often.
-- The objects are placed in different spots every game. Wrong taps cost +5 s, and you get 3 hints.
+- The objects are placed in different spots every game: mostly on desks, the rest spread over other likely spots, and some held by workers using them. Wrong taps cost +5 s, and you get 3 hints; when they run out you can watch an ad for 3 more (a placeholder for now).
+- Tap a counter at the bottom to see that object up close, in a few of its colours.
 - Works on phones (pinch to zoom, drag to move) and desktop (mouse wheel, drag, + / − / 0, arrow keys, H for a hint, Esc to pause).
-- Progress saves automatically, and best times are kept on the device.
+- Progress saves automatically, and best times are kept on the device. Saves survive changes to the picture: if a level's `version` has gone up, the game keeps the time, hints and how many of each object were found.
 
 ## Run locally
 

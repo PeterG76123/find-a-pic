@@ -4,6 +4,7 @@
 // frame is drawn in three passes:
 //   1. an "info" pass that writes each surface's normal and a part id,
 //   2. a colour pass with flat toon shading (top faces bright, side faces darker),
+//      (the main picture draws 1 and 2 together in one pass, into two attachments)
 //   3. an ink pass that draws outlines wherever the part id or the surface direction changes.
 // Because the picture is re-rendered at screen resolution every time, it stays sharp at any zoom.
 import * as THREE from '../vendor/three.module.min.js';
@@ -53,6 +54,10 @@ void main() {
   vId = aId;
   vN = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // Faces of different parts that lie in exactly the same plane would flicker on phone GPUs
+  // (whichever wins the depth test changes pixel by pixel). A tiny per-part nudge makes the
+  // same part win everywhere.
+  gl_Position.z -= mod(aId, 16.0) * 1.5e-6 * gl_Position.w;
 }`;
 
 const FS_COLOR = /* glsl */`
@@ -97,6 +102,10 @@ void main() {
   vId = aId;
   vN = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // Faces of different parts that lie in exactly the same plane would flicker on phone GPUs
+  // (whichever wins the depth test changes pixel by pixel). A tiny per-part nudge makes the
+  // same part win everywhere.
+  gl_Position.z -= mod(aId, 16.0) * 1.5e-6 * gl_Position.w;
 }`;
 const FS_MRT = /* glsl */`
 precision highp float;
@@ -166,7 +175,8 @@ export class GL {
     r.outputColorSpace = THREE.LinearSRGBColorSpace; // colours are used exactly as written
     this.r = r;
 
-    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 100, CAM_DIST * 2);
+    // The depth range is kept tight around the building (depth precision is shared over it).
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, CAM_DIST - 5000, CAM_DIST + 1200);
     cam.position.copy(DIR).multiplyScalar(-CAM_DIST);
     cam.up.set(0, 1, 0);
     cam.lookAt(0, 0, 0);

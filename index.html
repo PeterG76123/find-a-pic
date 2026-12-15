@@ -32,6 +32,15 @@
       <button id="zFit" class="iconbtn small" aria-label="Show whole picture"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
     <div id="chips" class="chips"></div>
+    <div id="peek" class="peek hidden">
+      <div class="panel">
+        <h2 id="peekTitle"></h2>
+        <div class="big" id="peekBig"></div>
+        <div class="vars" id="peekVars"></div>
+        <p class="note" id="peekNote"></p>
+        <button class="btn go" id="peekClose">Got it</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -92,6 +101,25 @@
       <button class="btn" data-act="restart">New game</button>
       <button class="btn ghost" data-act="sound" id="btnSoundPause">Sound: On</button>
       <button class="btn ghost" data-act="menu">Save &amp; quit</button>
+    </div>
+  </div>
+
+  <div id="s-ad" class="screen hidden">
+    <div class="panel">
+      <div id="adAsk">
+        <h2>Out of hints!</h2>
+        <p class="sub">Watch a short ad to get 3 more hints?</p>
+        <button class="btn big go" data-act="watchAd">&#9654; Watch ad (+3 hints)</button>
+        <button class="btn ghost" data-act="resume">No thanks</button>
+      </div>
+      <div id="adPlay" class="hidden">
+        <div class="ad-box">
+          <p>This is where you would watch an ad.</p>
+          <p class="ad-small">(Placeholder: no real ad yet)</p>
+          <div class="ad-count" id="adCount">5</div>
+        </div>
+        <div class="ad-bar"><div id="adBar"></div></div>
+      </div>
     </div>
   </div>
 
