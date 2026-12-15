@@ -1,14 +1,16 @@
-// Level 1: a cut-away office tower. Three floors, a rooftop and the street outside.
+// Level 1: one big, busy open-plan office seen from a raised viewpoint, packed with
+// desks, animal office workers and clutter. Things lower on the page are closer and
+// drawn on top, so hidden objects can peek out from behind furniture.
 import { Scene } from '../scene.js';
-import { COL, INK, rect, line, tint, circle, fs } from '../art.js';
+import { COL, INK, rect, line, tint, circle, fs, blob, poly, mulberry32 } from '../art.js';
 
-export const W = 2800, H = 1560;
-const F0 = 1400, F1 = 1060, F2 = 720, ROOM = 320, ROOF = 370;
+export const W = 3200, H = 2400;
+const CEIL = 80, FLOOR = 600; // ceiling strip bottom, and where the back wall meets the floor
 
 export const officeLevel = {
-  id: 'office',
-  name: 'Office Tower',
-  blurb: 'Three busy floors, a rooftop and the street outside.',
+  id: 'office2',
+  name: 'Busy Office',
+  blurb: 'A packed open-plan office full of desks, critters and clutter.',
   targets: ['stapler', 'pen', 'keyboard', 'scissors', 'mug'],
   perType: 20,
   build,
@@ -16,219 +18,280 @@ export const officeLevel = {
 
 const DECOYS = ['paperCup', 'tapeDispenser', 'calculator', 'pencil', 'ruler', 'paperStack', 'book',
   'deskPhone', 'computerMouse', 'stickyNotes', 'envelope', 'folder', 'clipboard', 'glueStick',
-  'apple', 'banana', 'smallPlant'];
+  'apple', 'banana', 'smallPlant', 'paperBall'];
+const CLUTTER = ['critter', 'box', 'trashBin', 'backpack', 'plant', 'critterWave', 'umbrellaStand', 'simpleChair', 'box', 'backpack',
+  'officeChair', 'critter', 'bookStack', 'trashBin', 'pupper', 'floorLamp', 'box'];
+
+// Drawing scale for something standing on the floor at y (further back = smaller).
+const D = (y) => 0.95 + 0.35 * Math.max(0, Math.min(1, (y - FLOOR) / (H - FLOOR)));
 
 function build(seed) {
   const sc = new Scene(W, H);
+  const at = (name, x, y, o = {}) => sc.put(name, x, y, { s: D(y) * (o.k ?? 1), ...o });
+  let wz = 0;
+  const wall = (name, x, y, o = {}) => sc.put(name, x, y, { s: 0.9 * (o.k ?? 1), z: FLOOR - 300 + (wz++) * 0.01, ...o });
+  const on = (owner, name, lx, ly, o = {}) => sc.put(name, owner.x + lx * owner.s, owner.y + ly * owner.s, { s: owner.s * (o.k ?? 1), on: owner, ...o });
 
-  // ------------------------------------------------------------ sky & background
-  sc.custom([0, 0, W, H], (c) => { rect(c, 0, 0, W, H, '#bfe6ff', 0); });
-  sc.put('sun', 2610, 250);
-  [[520, 180, 3], [1180, 130, 7], [1860, 200, 11], [2330, 120, 5], [140, 320, 9], [2700, 520, 13]]
-    .forEach(([x, y, s]) => sc.put('cloud', x, y, { seed: s }));
-  sc.put('balloon', 240, 1000, { pi: 0 });
-  sc.put('balloon', 2560, 690, { pi: 1, s: 0.6 });
-  [[900, 250], [930, 230], [1500, 290], [2080, 320], [2110, 300]].forEach(([x, y]) => sc.put('bird', x, y));
-
-  const skyline = [[0, 120, 640, '#c9d4ea'], [110, 140, 840, '#d7cdea'], [240, 110, 560, '#cde3e0'],
-    [2450, 130, 720, '#d7cdea'], [2570, 120, 520, '#c9d4ea'], [2680, 120, 900, '#cde3e0']];
-  for (const [x, w, h, col] of skyline) {
-    sc.custom([x - 3, F0 - h - 3, x + w + 3, F0], (c) => {
-      rect(c, x, F0 - h, w, h, col, 2);
-      c.beginPath();
-      for (let yy = F0 - h + 20; yy < F0 - 30; yy += 34) for (let xx = x + 14; xx < x + w - 20; xx += 26) c.rect(xx, yy, 12, 18);
-      fs(c, tint(col, 0.55), 1);
-    });
-  }
-  sc.put('tree', 170, 1420, { pi: 0 });
-  sc.put('tree', 2650, 1420, { pi: 1, seed: 99 });
-
-  // ------------------------------------------------------------ rooms
-  const rooms = [
-    [380, 600, F2, '#e2e2e6', 'plain'], [620, 1450, F2, '#f7e3b5', 'wainscot'], [1470, 2420, F2, '#cfe9d9', 'stripes'],
-    [380, 600, F1, '#e2e2e6', 'plain'], [620, 1830, F1, '#d7e7f7', 'stripes'], [1850, 2420, F1, '#fde3c9', 'dots'],
-    [380, 600, F0, '#e2e2e6', 'plain'], [620, 1350, F0, '#e9e3d7', 'plain'], [1370, 2420, F0, '#f6d6de', 'dots'],
-  ];
-  for (const [x0, x1, F, col, pat] of rooms) {
-    const top = F - ROOM, w = x1 - x0;
-    sc.custom([x0, top, x1, F], (c) => {
-      rect(c, x0, top, w, ROOM, col, 0);
-      if (pat === 'stripes') {
-        c.beginPath(); for (let x = x0 + 20; x < x1; x += 44) c.rect(x, top, 16, ROOM);
-        c.fillStyle = tint(col, 0.3); c.fill();
-      } else if (pat === 'dots') {
-        c.beginPath();
-        for (let y = top + 24, row = 0; y < F - 20; y += 36, row++) for (let x = x0 + 20 + (row % 2) * 18; x < x1; x += 36) { c.moveTo(x + 3.5, y); c.arc(x, y, 3.5, 0, Math.PI * 2); }
-        c.fillStyle = tint(col, 0.45); c.fill();
-      } else if (pat === 'wainscot') {
-        rect(c, x0, F - 110, w, 100, tint(col, -0.14), 0);
-        c.beginPath(); for (let x = x0 + 14; x < x1 - 40; x += 70) c.rect(x, F - 96, 56, 76);
-        c.strokeStyle = INK; c.lineWidth = 1; c.stroke();
-        rect(c, x0, F - 116, w, 7, COL.white, 1.2);
-      }
-      rect(c, x0, F - 10, w, 10, COL.white, 1.2);
-    });
-    sc.surface(x0 + 12, x1 - 12, F, 0.55);
-  }
-  // kitchen backsplash tiles
-  sc.custom([1950, 900, 2250, 970], (c) => {
-    rect(c, 1950, 900, 300, 70, COL.white, 1.2);
+  // ------------------------------------------------------------ back wall and ceiling
+  sc.custom([0, 0, W, FLOOR + 4], (c) => {
+    rect(c, 0, 0, W, FLOOR, '#f6ecd2', 0);
+    c.beginPath(); for (let x = 30; x < W; x += 64) c.rect(x, CEIL, 22, FLOOR - CEIL);
+    c.fillStyle = '#f1e3c1'; c.fill();
+    rect(c, 0, 0, W, CEIL, '#e4e7ec', 0);
+    c.beginPath(); for (let x = 60; x < W; x += 260) c.rect(x, 16, 150, 40);
+    fs(c, '#fffbe0', 1.4);
+    line(c, [0, CEIL, W, CEIL], 3);
+    rect(c, 0, FLOOR - 14, W, 14, COL.white, 1.6);
+    // kitchen backsplash
+    rect(c, 40, 430, 560, 140, COL.white, 1.4);
     c.beginPath();
-    for (let x = 1950; x <= 2250; x += 20) { c.moveTo(x, 900); c.lineTo(x, 970); }
-    for (let y = 900; y <= 970; y += 17.5) { c.moveTo(1950, y); c.lineTo(2250, y); }
-    c.strokeStyle = '#9fd0e0'; c.lineWidth = 1; c.stroke();
-  });
+    for (let x = 40; x <= 600; x += 28) { c.moveTo(x, 430); c.lineTo(x, 570); }
+    for (let y = 430; y <= 570; y += 20) { c.moveTo(40, y); c.lineTo(600, y); }
+    c.lineWidth = 1; c.strokeStyle = '#9fd0e0'; c.stroke();
+  }, -2e5);
 
-  // ------------------------------------------------------------ building shell
-  sc.custom([330, 320, 2470, 1440], (c) => {
-    const brick = '#d9785a';
-    for (const x of [350, 2420]) {
-      rect(c, x, 340, 30, F0 - 340, brick, 2.5);
+  // big windows with the city outside
+  const WX0 = 960, WX1 = 2280, WY0 = 130, WY1 = 440;
+  sc.custom([WX0 - 20, WY0 - 20, WX1 + 20, WY1 + 30], (c) => {
+    c.save(); c.beginPath(); c.rect(WX0, WY0, WX1 - WX0, WY1 - WY0); c.clip();
+    rect(c, WX0, WY0, WX1 - WX0, WY1 - WY0, COL.sky, 0);
+    const r = mulberry32(7);
+    circle(c, 2120, 200, 46, COL.yellow, 2.2);
+    for (const [x, y] of [[1120, 190], [1560, 170], [1900, 230]]) blob(c, [[x - 40, y, 26], [x, y - 14, 34], [x + 42, y, 26]], COL.white, 2);
+    const cols = ['#c9d4ea', '#d7cdea', '#cde3e0', '#f3d9c4', '#d4e6c3'];
+    let x = WX0 - 20;
+    while (x < WX1) {
+      const w = 70 + r() * 90, h = 110 + r() * 170, col = cols[Math.floor(r() * cols.length)];
+      rect(c, x, WY1 - h, w, h + 4, col, 2);
       c.beginPath();
-      for (let y = 356, i = 0; y < F0; y += 16, i++) { c.moveTo(x, y); c.lineTo(x + 30, y); const bx = x + (i % 2 ? 10 : 20); c.moveTo(bx, y - 16); c.lineTo(bx, y); }
-      c.strokeStyle = tint(brick, -0.25); c.lineWidth = 0.9; c.stroke();
-      rect(c, x, 340, 30, F0 - 340, null, 2.5);
-      rect(c, x - 8, 330, 46, 12, COL.greyL, 2);
+      for (let yy = WY1 - h + 16; yy < WY1 - 20; yy += 26) for (let xx = x + 12; xx < x + w - 16; xx += 22) c.rect(xx, yy, 10, 14);
+      fs(c, tint(col, 0.6), 0.8);
+      if (r() < 0.3) { line(c, [x + w / 2, WY1 - h, x + w / 2, WY1 - h - 30], 2); circle(c, x + w / 2, WY1 - h - 32, 4, COL.red, 1.2); }
+      x += w + 6 + r() * 20;
     }
-    for (const y of [ROOF]) rect(c, 380, y, 2040, 30, '#b9bec6', 2.5);
-    for (const y of [F2, F1]) rect(c, 380, y, 2040, 20, '#b9bec6', 2.5);
-    for (const [x, F] of [[600, F2], [1450, F2], [600, F1], [1830, F1], [600, F0], [1350, F0]]) rect(c, x, F - ROOM, 20, ROOM, '#d8cfc2', 2);
-    rect(c, 340, F0, 2120, 28, '#9aa0a8', 2.5);
-  });
+    c.restore();
+    rect(c, WX0, WY0, WX1 - WX0, WY1 - WY0, null, 3);
+    c.beginPath();
+    for (let xx = WX0 + 165; xx < WX1 - 10; xx += 165) c.rect(xx - 5, WY0, 10, WY1 - WY0);
+    c.rect(WX0, (WY0 + WY1) / 2 - 4, WX1 - WX0, 8);
+    fs(c, COL.white, 1.6);
+    rect(c, WX0 - 14, WY1, WX1 - WX0 + 28, 16, COL.white, 2);
+  }, -1.9e5);
 
-  // ------------------------------------------------------------ top floor: boss office + meeting room
-  sc.put('stairs', 490, F2);
-  sc.put('bookshelf', 680, F2);
-  sc.put('window', 870, 600);
-  sc.put('clock', 1060, 470, { pi: 0 });
-  sc.put('painting', 1335, 560, { pi: 0 });
-  sc.put('plant', 760, F2, { pi: 0 });
-  sc.put('rug', 1080, F2 + 2, { pi: 0, noSurf: true });
-  sc.put('officeChair', 1080, F2, { pi: 6 });
-  sc.put('bigDesk', 1080, F2);
-  sc.put('globe', 985, F2 - 80);
-  sc.put('monitor', 1045, F2 - 80);
-  sc.put('deskLamp', 1170, F2 - 80, { pi: 2, flip: true });
-  sc.put('trashBin', 1212, F2, { pi: 1 });
-  sc.put('sofa', 1335, F2, { pi: 3 });
-  sc.put('ceilingLamp', 870, F2 - ROOM + 60, { pi: 1 });
-  sc.put('ceilingLamp', 1335, F2 - ROOM + 60, { pi: 1 });
+  // ------------------------------------------------------------ floors (different zones)
+  sc.custom([0, FLOOR, W, H], (c) => {
+    // office carpet tiles
+    rect(c, 0, FLOOR, W, H - FLOOR, '#c6d3e6', 0);
+    c.beginPath();
+    for (let y = FLOOR + 70; y < H; y += 80 + (y - FLOOR) * 0.02) { c.moveTo(0, y); c.lineTo(W, y); }
+    for (let x = 0; x < W; x += 110) { c.moveTo(x, FLOOR); c.lineTo(x, H); }
+    c.lineWidth = 1.4; c.strokeStyle = '#b3c2d8'; c.stroke();
+    // kitchen checker tiles
+    const zone = (x0, y0, x1, y1, fill) => { c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip(); fill(); c.restore(); rect(c, x0, y0, x1 - x0, y1 - y0, null, 2.4); };
+    zone(0, FLOOR, 930, 1260, () => {
+      rect(c, 0, FLOOR, 930, 660, COL.white, 0);
+      c.beginPath();
+      for (let y = FLOOR, i = 0; y < 1260; y += 60, i++) for (let x = (i % 2) * 60; x < 930; x += 120) c.rect(x, y, 60, 60);
+      c.fillStyle = '#a9ddd4'; c.fill();
+    });
+    // meeting room carpet
+    zone(2300, FLOOR, W, 1260, () => {
+      rect(c, 2300, FLOOR, 900, 660, '#c4e3b8', 0);
+      c.beginPath();
+      for (let y = FLOOR + 20, i = 0; y < 1260; y += 34, i++) for (let x = 2310 + (i % 2) * 17; x < W; x += 34) { c.moveTo(x + 3, y); c.arc(x, y, 3, 0, Math.PI * 2); }
+      c.fillStyle = '#a9d39a'; c.fill();
+    });
+    // lounge wooden floor
+    zone(0, 1720, 1040, H, () => {
+      rect(c, 0, 1720, 1040, H - 1720, '#ebc893', 0);
+      const r = mulberry32(3);
+      c.beginPath();
+      for (let y = 1720; y < H; y += 34) { c.moveTo(0, y); c.lineTo(1040, y); for (let x = r() * 200; x < 1040; x += 160 + r() * 120) { c.moveTo(x, y); c.lineTo(x, y + 34); } }
+      c.lineWidth = 1.4; c.strokeStyle = '#c99d62'; c.stroke();
+    });
+    // copy & storage corner: concrete with hazard stripes
+    zone(2240, 1740, W, H, () => {
+      rect(c, 2240, 1740, 960, H - 1740, '#d9dde2', 0);
+      c.beginPath(); for (let x = 2200; x < W; x += 40) { c.moveTo(x, 1740); c.lineTo(x + 20, 1740); c.lineTo(x + 40, 1764); c.lineTo(x + 20, 1764); c.closePath(); }
+      c.fillStyle = COL.yellow; c.fill();
+      rect(c, 2240, 1740, 960, 24, null, 1.2);
+      const r = mulberry32(5);
+      c.beginPath(); for (let i = 0; i < 40; i++) { const x = 2260 + r() * 920, y = 1790 + r() * 600; c.moveTo(x, y); c.lineTo(x + 6 + r() * 10, y + 2); }
+      c.lineWidth = 1.2; c.strokeStyle = '#b8bec6'; c.stroke();
+    });
+  }, -1e5);
 
-  sc.put('whiteboard', 1650, 640);
-  sc.put('window', 1985, 600);
-  sc.put('clock', 2200, 482, { pi: 1 });
-  sc.put('poster', 2340, 610, { pi: 1 });
-  sc.put('waterCooler', 1510, F2);
-  [1785, 1882, 1980, 2078, 2175].forEach((x, i) => sc.put('officeChair', x, F2, { pi: i }));
-  sc.put('meetingTable', 1980, F2);
-  sc.put('laptop', 1830, F2 - 76);
-  sc.put('laptop', 2130, F2 - 76);
-  sc.put('plant', 2385, F2, { pi: 2 });
-  sc.put('ceilingLamp', 1750, F2 - ROOM + 60, { pi: 2 });
-  sc.put('ceilingLamp', 2200, F2 - ROOM + 60, { pi: 2 });
+  // floor areas hidden objects can be dropped on
+  sc.surface(20, W - 20, FLOOR + 14, H - 16, 0.035);
 
-  // ------------------------------------------------------------ middle floor: open-plan + kitchen
-  sc.put('stairs', 490, F1);
-  for (const x of [770, 1225, 1680]) sc.put('window', x, 950, { seed: x });
-  sc.put('poster', 995, 930, { pi: 0 });
-  sc.put('clock', 1450, 830, { pi: 2 });
-  [770, 1225, 1680].forEach((x, i) => {
-    sc.put('officeChair', x, F1, { pi: i + 1 });
-    sc.put('desk', x, F1, { pi: i });
-    sc.put('monitor', x - 20, F1 - 76);
-  });
-  sc.put('smallPlant', 835, F1 - 76, { pi: 0 });
-  sc.put('deskLamp', 1292, F1 - 76, { pi: 1, flip: true });
-  sc.put('bookStack', 1745, F1 - 76);
-  sc.put('filingCabinet', 960, F1, { pi: 0 });
-  sc.put('smallPlant', 960, F1 - 132, { pi: 1, s: 1.4 });
-  sc.put('filingCabinet', 1440, F1, { pi: 1 });
-  sc.put('printer', 1440, F1 - 132);
-  sc.put('plant', 1040, F1, { pi: 4 });
-  sc.put('trashBin', 875, F1, { pi: 0 });
-  sc.put('trashBin', 1335, F1, { pi: 2 });
-  [770, 1225, 1680].forEach((x) => sc.put('ceilingLamp', x, F1 - ROOM + 60, { pi: 0 }));
+  // ------------------------------------------------------------ wall decorations
+  sc.put('logoSign', 1620, 122, { s: 0.75, z: FLOOR - 400 });
+  wall('upperCabinet', 300, 400, { pi: 0 });
+  const sh1 = wall('wallShelf', 300, 300, { pi: 0, sw: 4 });
+  const sh2 = wall('wallShelf', 720, 290, { pi: 0, sw: 4 });
+  const sh3 = wall('wallShelf', 720, 400, { pi: 1, sw: 4 });
+  on(sh1, 'globe', -50, -17); on(sh1, 'bookStack', 40, -17);
+  on(sh2, 'smallPlant', 55, -17, { pi: 1 }); on(sh2, 'bookStack', -50, -17);
+  on(sh3, 'smallPlant', -60, -17, { pi: 2 });
+  wall('clock', 540, 210, { pi: 0 });
+  wall('poster', 860, 540, { pi: 1 });
+  wall('pinboard', 110, 260, { seed: 11 });
+  wall('painting', 860, 200, { pi: 2, seed: 4 });
+  const sh4 = wall('wallShelf', 2420, 290, { pi: 1, sw: 4 });
+  const sh5 = wall('wallShelf', 2420, 390, { pi: 0, sw: 4 });
+  on(sh4, 'smallPlant', -55, -17, { pi: 0 }); on(sh5, 'globe', 50, -17); on(sh5, 'bookStack', -40, -17);
+  wall('whiteboard', 2650, 470);
+  wall('tvScreen', 2970, 440);
+  wall('clock', 3120, 200, { pi: 1 });
+  wall('painting', 2650, 250, { pi: 0, seed: 9 });
+  wall('poster', 3130, 330, { pi: 3 });
+  wall('pinboard', 2900, 230, { seed: 23, k: 0.85 });
 
-  sc.put('upperCabinet', 2100, 860, { pi: 0 });
-  sc.put('fridge', 1900, F1);
-  sc.put('kitchenCounter', 2100, F1, { pi: 0 });
-  sc.put('microwave', 2010, F1 - 92);
-  sc.put('fruitBowl', 2080, F1 - 92);
-  sc.put('coffeeMachine', 2218, F1 - 92);
-  sc.put('vendingMachine', 2340, F1);
-  sc.put('clock', 2340, 852, { pi: 3 });
-  sc.put('ceilingLamp', 1900, F1 - ROOM + 60, { pi: 3 });
+  // ------------------------------------------------------------ along the back wall
+  const counter = at('counterE', 300, 650, { pi: 0 });
+  on(counter, 'microwave', -105, -112);
+  on(counter, 'coffeeMachine', -35, -110);
+  on(counter, 'fruitBowl', 128, -110);
+  at('fridge', 545, 655);
+  at('vendingMachine', 700, 660, { pi: 0 });
+  at('waterCooler', 850, 650);
+  at('plant', 945, 640, { pi: 1 });
+  for (const [x, pi] of [[1020, 0], [1075, 3]]) at('filingCabinet', x, 625, { pi });
+  at('plant', 1200, 622, { pi: 3 });
+  at('bookshelf', 1300, 630, { pi: 0 });
+  at('copier', 1460, 632);
+  at('plant', 1590, 622, { pi: 4 });
+  at('bookshelf', 1690, 630, { pi: 1, seed: 77 });
+  at('bookshelf', 1790, 630, { pi: 0, seed: 78 });
+  at('plant', 1910, 622, { pi: 0 });
+  at('filingCabinet', 2010, 625, { pi: 1 });
+  const fc = at('filingCabinet', 2065, 625, { pi: 2 });
+  on(fc, 'printer', 0, -132);
+  at('waterCooler', 2160, 640);
+  at('vendingMachine', 2245, 660, { pi: 0 });
+  at('bookshelf', 2380, 660, { pi: 1, seed: 31 });
+  at('bookshelf', 2480, 660, { pi: 0, seed: 32 });
+  at('plant', 2575, 650, { pi: 2 });
+  at('coatRack', 3150, 680);
+  at('filingCabinet', 3070, 660, { pi: 3 });
 
-  // ------------------------------------------------------------ ground floor: storage + reception
-  sc.put('stairs', 490, F0);
-  sc.put('metalShelf', 720, F0);
-  sc.put('box', 690, F0 - 70, { pi: 0 });
-  sc.put('box', 752, F0 - 130, { pi: 1 });
-  sc.put('box', 700, F0 - 196, { pi: 2 });
-  sc.put('box', 758, F0 - 10, { pi: 1 });
-  sc.put('window', 1250, 1290, { seed: 4 });
-  sc.put('copier', 900, F0);
-  sc.put('filingCabinet', 1005, F0, { pi: 2 });
-  sc.put('filingCabinet', 1057, F0, { pi: 3 });
-  sc.put('poster', 1030, 1240, { pi: 2 });
-  sc.put('box', 1150, F0, { pi: 0 });
-  sc.put('box', 1158, F0 - 42, { pi: 2 });
-  sc.put('box', 1212, F0, { pi: 1 });
-  sc.put('trashBin', 1305, F0, { pi: 1 });
-  sc.put('ceilingLamp', 800, F0 - ROOM + 60, { pi: 0 });
-  sc.put('ceilingLamp', 1150, F0 - ROOM + 60, { pi: 0 });
+  // ------------------------------------------------------------ kitchen corner
+  at('critterWave', 470, 790, { pi: 4 });
+  const cafe = (x, y, pi, who, who2) => {
+    at('simpleChair', x - 66, y - 34, { pi });
+    at('simpleChair', x + 66, y - 34, { pi: pi + 1, flip: true });
+    if (who != null) at('critterSit', x + 62, y - 30, { pi: who });
+    if (who2 != null) at('critterSit', x - 62, y - 30, { pi: who2, flip: true });
+    return at('cafeTable', x, y, { pi });
+  };
+  cafe(200, 900, 0, 9, null);
+  cafe(560, 1000, 2, 26, 3);
+  cafe(220, 1120, 1, null, 45);
+  at('critter', 820, 900, { pi: 13 });
+  at('critter', 760, 1140, { pi: 38, flip: true });
+  at('trashBin', 890, 1150, { pi: 1 });
 
-  sc.put('logoSign', 1700, 1200);
-  sc.put('door', 2290, F0);
-  sc.put('painting', 2040, 1270, { pi: 1, seed: 21 });
-  sc.put('plant', 1420, F0, { pi: 1 });
-  sc.put('coatRack', 1492, F0);
-  sc.put('receptionDesk', 1700, F0);
-  sc.put('monitor', 1765, F0 - 110);
-  sc.put('smallPlant', 1615, F0 - 110, { pi: 2, s: 1.3 });
-  sc.put('plant', 1890, F0, { pi: 3 });
-  sc.put('rug', 2040, F0 + 2, { pi: 2, noSurf: true });
-  sc.put('sofa', 2040, F0, { pi: 1 });
-  sc.put('coffeeTable', 2040, F0);
-  sc.put('plant', 2180, F0, { pi: 0 });
-  sc.put('plant', 2388, F0, { pi: 2 });
-  sc.put('ceilingLamp', 1700, F0 - ROOM + 60, { pi: 3 });
-  sc.put('ceilingLamp', 2040, F0 - ROOM + 60, { pi: 3 });
+  // ------------------------------------------------------------ meeting room
+  [2560, 2680, 2800, 2920, 3040].forEach((x, i) => at('officeChair', x, 868, { pi: i + 2 }));
+  [[2560, 7], [2680, 18], [2920, 35], [3040, 46]].forEach(([x, pi]) => at('critterSit', x, 872, { pi }));
+  const mt = at('tableE', 2800, 960, { pi: 0 });
+  on(mt, 'laptopBack', -205, -100, { pi: 0 });
+  on(mt, 'laptopBack', -70, -104, { pi: 2 });
+  on(mt, 'laptopBack', 205, -100, { pi: 3 });
+  at('officeChair', 2660, 1040, { pi: 0 });
+  at('officeChair', 2940, 1040, { pi: 4 });
+  at('critterWave', 2420, 960, { pi: 22, flip: true });
+  at('plant', 3160, 1110, { pi: 4 });
+  at('floorLamp', 2360, 1150, { pi: 1 });
+  at('sofa', 2900, 1190, { pi: 2, k: 0.9 });
+  at('critterSit', 2840, 1195, { pi: 27 });
+  at('critterSit', 2990, 1195, { pi: 52, flip: true });
+  at('coffeeTableE', 2620, 1210, { pi: 1, k: 0.9 });
+  at('critter', 2500, 1180, { pi: 41 });
 
-  // ------------------------------------------------------------ rooftop
-  sc.surface(390, 2410, ROOF, 0.5);
-  sc.put('roofShed', 490, ROOF);
-  sc.put('acUnit', 700, ROOF);
-  sc.put('acUnit', 850, ROOF);
-  sc.put('waterTank', 1150, ROOF);
-  sc.put('roofSign', 1650, ROOF);
-  sc.put('antenna', 2050, ROOF);
-  sc.put('dish', 2200, ROOF);
-  sc.put('acUnit', 2340, ROOF);
+  // ------------------------------------------------------------ desk stations
+  const lr = mulberry32(42);
+  let sid = 0;
+  const station = (x, y, worker, flip) => {
+    const s = D(y), i = sid++;
+    at('panel', x, y - 98 * s, { pi: i, seed: 100 + i });
+    const cx = x + (flip ? 28 : -28) * s;
+    at('officeChair', cx, y - 54 * s, { pi: i });
+    if (worker) at(lr() < 0.15 ? 'critterWave' : 'critterSit', cx, y - 50 * s, { pi: i * 7 + 5, flip: lr() < 0.5 });
+    const d = at('deskE', x, y, { pi: i, flip });
+    const mx = flip ? -44 : 44;
+    if (i % 3 === 2) on(d, 'laptopBack', mx, -98, { pi: i });
+    else on(d, 'monitorBack', mx, -96);
+    if (i % 4 === 1) on(d, 'deskLamp', -mx * 1.5, -108, { pi: i, k: 0.9, flip });
+    return d;
+  };
+  const GAP_PROPS = ['plant', 'filingCabinet', 'plant', 'waterCooler', 'trashBin', 'plant', 'floorLamp', 'coatRack'];
+  // A row of two-desk pods between xa and xb, with something standing in each gap.
+  const row = (xa, xb, y) => {
+    const s = D(y), dw = 176 * s, gap = 70 * s + lr() * 50 * s;
+    let x = xa + dw / 2;
+    while (x + dw * 1.5 < xb) {
+      station(x, y, lr() < 0.78, false);
+      station(x + dw, y, lr() < 0.78, true);
+      const gx = x + dw * 1.5 + gap / 2;
+      if (gx < xb - 30) at(GAP_PROPS[Math.floor(lr() * GAP_PROPS.length)], gx, y + 6 * s, { pi: Math.floor(lr() * 5), seed: Math.floor(lr() * 999) });
+      x += dw * 2 + gap;
+    }
+  };
+  row(1010, 2290, 850);
+  row(960, 2300, 1140);
+  row(30, 3190, 1440);
+  row(80, 3190, 1745);
+  row(1060, 2230, 2060);
 
-  // ------------------------------------------------------------ street (in front of the building)
-  sc.custom([0, F0, W, H], (c) => {
-    rect(c, 0, F0 + 4, W, 34, '#7cc66e', 0);
-    line(c, [0, F0 + 4, 340, F0 + 4], 2); line(c, [2460, F0 + 4, W, F0 + 4], 2);
-    rect(c, 0, 1438, W, 18, '#d9d6cf', 2);
-    rect(c, 0, 1456, W, H - 1456, '#6e7480', 2);
-    c.beginPath(); for (let x = 30; x < W; x += 140) c.rect(x, 1506, 70, 7);
-    fs(c, COL.white, 1.2);
-  });
-  sc.surface(10, 340, 1424, 0.4);
-  sc.surface(2460, 2790, 1424, 0.4);
-  sc.surface(10, 2790, 1452, 0.25);
-  sc.surface(10, 2790, 1546, 0.2);
-  sc.put('streetLamp', 60, 1438);
-  sc.put('bush', 300, 1440, { pi: 0 });
-  sc.put('hydrant', 2478, 1440);
-  sc.put('bench', 2560, 1440, { pi: 1 });
-  sc.put('mailbox', 2765, 1440);
-  sc.put('bush', 2520, 1440, { pi: 1, s: 0.6, seed: 7 });
-  sc.put('car', 880, 1546, { pi: 0 });
-  sc.put('car', 1960, 1546, { pi: 2, flip: true });
+  // ------------------------------------------------------------ lounge
+  at('bookshelf', 70, 2010, { pi: 1, seed: 5 });
+  at('bookshelf', 180, 2010, { pi: 0, seed: 6 });
+  at('rugE', 560, 2420, { pi: 0, z: 2000 });
+  at('sofa', 560, 2160, { pi: 0 });
+  at('critterSit', 470, 2166, { pi: 15 });
+  at('critterSit', 650, 2166, { pi: 50 });
+  at('coffeeTableE', 560, 2320, { pi: 0 });
+  at('floorLamp', 860, 2150, { pi: 0 });
+  at('critterSit', 170, 2350, { pi: 31, z: 2359 });
+  at('beanBag', 170, 2360, { pi: 1 });
+  at('plant', 960, 2300, { pi: 3 });
+  at('plant', 30, 2500, { pi: 0, k: 1.5 });
 
-  // ------------------------------------------------------------ hidden objects
-  sc.scatter(seed, officeLevel.targets, officeLevel.perType, DECOYS, 170);
-  return sc;
+  // ------------------------------------------------------------ middle front
+  at('rugRect', 1640, 2440, { pi: 0, z: 2200 });
+  at('pupper', 1560, 2350, { pi: 0 });
+  at('critter', 1300, 2300, { pi: 20 });
+  at('critterWave', 1990, 2330, { pi: 44, flip: true });
+  at('plant', 1120, 2520, { pi: 2, k: 1.4 });
+  at('coatRack', 2190, 2290);
+
+  // ------------------------------------------------------------ copy & storage corner
+  at('copier', 2420, 2010);
+  at('filingCabinet', 2565, 1990, { pi: 0 });
+  const fc2 = at('filingCabinet', 2622, 1990, { pi: 3 });
+  on(fc2, 'printer', 0, -132);
+  const shelf = at('metalShelf', 3080, 1990);
+  on(shelf, 'box', -40, -10, { pi: 0 });
+  on(shelf, 'box', 32, -10, { pi: 2 });
+  on(shelf, 'box', -30, -70, { pi: 1 });
+  on(shelf, 'box', 40, -130, { pi: 0 });
+  on(shelf, 'box', -45, -196, { pi: 2 });
+  const b1 = at('box', 2820, 2080, { pi: 0 });
+  const b2 = on(b1, 'box', 4, -42, { pi: 1 });
+  on(b2, 'box', -6, -42, { pi: 2, k: 0.9 });
+  at('box', 2890, 2100, { pi: 2 });
+  at('critterWave', 2720, 2160, { pi: 33 });
+  at('box', 3060, 2380, { pi: 1, k: 1.2 });
+  at('box', 3140, 2400, { pi: 0, k: 1.2 });
+  at('critter', 2960, 2270, { pi: 8, flip: true });
+  at('plant', 3190, 2520, { pi: 1, k: 1.5 });
+
+  // ------------------------------------------------------------ fill the gaps, then hide things
+  sc.scatter(seed ^ 0x5bd1e995, { decoys: CLUTTER, count: 140, depthScale: D, floorOnly: true, minVis: 0.55 });
+  sc.scatter(seed, { targets: officeLevel.targets, perType: officeLevel.perType, decoys: DECOYS, count: 420, depthScale: D });
+
+  // picture frame
+  sc.custom([0, 0, W, H], (c) => { rect(c, 0, 0, W, H, null, 8); }, 1e9);
+  return sc.finish();
 }
