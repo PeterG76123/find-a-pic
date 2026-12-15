@@ -376,4 +376,8 @@ setTimeout(() => {
 }, 30);
 
 // Handy for debugging from the browser console.
-window.fap = { view, get game() { return game; } };
+// Debug hook (console): fap.rebuild(seed) rebuilds the level picture with another seed.
+window.fap = {
+  view, get game() { return game; },
+  rebuild(seed = 1) { if (current) current.world.dispose(); const t = performance.now(); setScene(officeLevel.build(view.gl, seed)); view.dirty = true; return Math.round(performance.now() - t); },
+};

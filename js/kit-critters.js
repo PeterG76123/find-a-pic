@@ -1,0 +1,204 @@
+// Cute cartoon animal office workers: big round heads, round bodies, stubby limbs, smiles
+// and rosy cheeks, built from smooth spheres and rounded rods so they read as soft and
+// curvy rather than blocky. Facing +z, origin on the floor between the feet.
+import { THREE } from './gl.js';
+import { C, def, pick, rr, tint } from './kit.js';
+
+const M4 = THREE.Matrix4;
+const P = Math.PI;
+
+const SPECIES = ['cat', 'bear', 'bunny', 'mouse', 'dog', 'pig', 'frog', 'fox', 'panda', 'cat', 'bunny', 'bear'];
+const FUR = {
+  cat: [C.orange, C.grey, C.cream, C.dark, C.tan], bear: [C.brown, C.woodD, C.tan], bunny: [C.white, C.cream, C.greyL, C.tan],
+  mouse: [C.grey, C.greyL, C.tan], dog: [C.tan, C.brown, C.white, C.wood], pig: [C.pink], frog: [C.green, C.lime],
+  fox: [C.orange], panda: [C.white],
+};
+const SHIRT = [C.red, C.blue, C.green, C.yellow, C.purple, C.orange, C.teal, C.pink, C.white, C.sky, C.lime, C.lilac, C.mint];
+const PANTS = [C.navy, C.greyD, C.dark, C.brown, C.blue, C.slate];
+const S_HI = [18, 12], S_MD = [12, 8], S_LO = [8, 5];
+
+// pose: 'stand' | 'wave' | 'sit' | 'carry' | 'phone'
+function critter(b, rng, pose, o = {}) {
+  const sp = o.sp || pick(rng, SPECIES), fur = pick(rng, FUR[sp]);
+  const light = sp === 'panda' ? C.white : tint(fur, 0.5);
+  const dark = sp === 'panda' ? C.ink : tint(fur, -0.3);
+  const shirt = pick(rng, SHIRT), pants = pick(rng, PANTS), paw = sp === 'panda' ? C.ink : fur;
+  const sit = pose === 'sit';
+  const py = sit ? 54 : 34; // pelvis
+  const sph = (x, y, z, rx, col, ry = rx, rz = rx, s = S_MD) => b.sph(x, y, z, rx, col, ry, rz, s[0], s[1]);
+
+  // ---- legs and feet
+  const shoe = pick(rng, [C.ink, C.dark, C.red, C.white, C.brown, paw]);
+  for (const s of [-1, 1]) {
+    if (sit) {
+      b.capsule([s * 7.5, py, 2], [s * 7.5, py - 1, 24], 6.5, pants);
+      b.capsule([s * 7.5, py - 1, 25], [s * 7.5, 9, 27], 5.8, pants);
+      sph(s * 7.5, 4.5, 30, 5.8, shoe, 4.2, 7.5);
+    } else {
+      b.capsule([s * 7.5, py - 2, 0], [s * 7.5, 8, 1], 6.2, pants);
+      sph(s * 7.5, 4, 4, 6, shoe, 4.2, 8);
+    }
+  }
+  // ---- body: round hips and a round tummy
+  sph(0, py + 3, 0, 15.5, pants, 11, 13.5, S_HI);
+  sph(0, py + 18, 0, 16.5, shirt, 17, 14, S_HI);
+  if (!['frog', 'pig'].includes(sp) && rng() < 0.5) sph(0, py + 16, 9.5, 9, tint(shirt, 0.35), 10, 4.5);
+  const tie = rng() < 0.3;
+  if (tie) {
+    const tc = pick(rng, [C.red, C.navy, C.yellow, C.green, C.pink]);
+    b.push(new M4().makeTranslation(0, py + 30, 12.6).multiply(new M4().makeRotationX(-0.45)));
+    b.sph(0, 0, 0, 2.2, tc, 1.8, 1.2, 8, 5);
+    b.shape('tie', [-1, 0, 1, 0, 1.6, -9, 0, -12, -1.6, -9], 0, -1.6, 1.4, 1, 0, 0.9, tc);
+    b.pop();
+  } else if (rng() < 0.5) {
+    for (const s of [-1, 1]) b.at(s * 3.4, py + 32.5, 10.5, -s * 0.5).sph(0, 0, 0, 3.6, C.white, 1.4, 2.6, 10, 6).pop();
+  }
+  // ---- arms
+  const sh = [15, py + 27, 0];
+  let hands;
+  switch (pose) {
+    case 'sit': hands = [[-11, py + 20, 25], [11, py + 20, 25]]; break;
+    case 'wave': hands = [[-20, py + 6, 6], [25, py + 48, 6]]; break;
+    case 'carry': hands = [[-13, py + 18, 20], [13, py + 18, 20]]; break;
+    case 'phone': hands = [[-20, py + 6, 6], [13, py + 46, 15]]; break;
+    default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
+  }
+  hands.forEach((h, i) => {
+    const s = i ? 1 : -1;
+    b.capsule([s * sh[0], sh[1], sh[2]], h, 5, shirt);
+    sph(...h, 5.6, paw, 5.2, 5.6);
+  });
+  if (pose === 'carry') {
+    if (rng() < 0.5) { b.box(-14, py + 14, 15, 14, py + 34, 34, C.card); b.box(-14.2, py + 33.8, 22, 14.2, py + 34.2, 26, C.cardD); }
+    else for (let i = 0; i < 4; i++) b.at(rr(rng, -1, 1), py + 21 + i * 2.4, 24, rr(rng, -0.15, 0.15)).box(-11, 0, -7, 11, 2.3, 7, pick(rng, [C.yellow, C.blue, C.red, C.green, C.paper])).pop();
+  }
+  if (pose === 'phone') b.box(10, py + 48, 14, 15, py + 58, 16, pick(rng, [C.dark, C.pink, C.white]));
+
+  // ---- head
+  const hy = py + 54, hz = 2, R = 23;
+  sph(0, hy, hz, R, fur, R * 0.94, R * 0.92, [22, 15]);
+  const fz = (x, y) => hz + Math.sqrt(Math.max(0, R * R * 0.85 - x * x - y * y)); // roughly the face surface
+  // eyes: big shiny ovals
+  const eyeY = hy + 1, eyeX = 8;
+  const sleepy = rng() < 0.08;
+  for (const s of [-1, 1]) {
+    const ez = fz(eyeX, 1) + 0.6;
+    if (sp === 'panda') sph(s * (eyeX + 0.6), eyeY - 0.5, ez - 1.3, 5.4, C.ink, 6.4, 2.4);
+    if (sleepy) b.arc(s * eyeX, eyeY + 1, ez + 0.4, 2.6, 0.55, C.ink, 2.4, P / 2 - 1.2);
+    else {
+      sph(s * eyeX, eyeY, ez, 2.9, C.ink, 3.7, 1.6);
+      sph(s * eyeX - 1, eyeY + 1.5, ez + 1.2, 1.05, C.white, 1.05, 0.5, S_LO);
+      sph(s * eyeX + 1, eyeY - 1.4, ez + 1.2, 0.5, C.white, 0.5, 0.3, S_LO);
+    }
+    // rosy cheeks
+    sph(s * 14.5, hy - 6, fz(14.5, -6) - 0.2, 3.6, C.rose, 2.4, 1.1, S_LO);
+  }
+  // muzzle, nose and smile
+  const muz = ['dog', 'bear', 'fox', 'mouse', 'panda', 'cat'].includes(sp);
+  const mz = fz(0, -7);
+  if (muz) sph(0, hy - 7, mz - 2.6, sp === 'fox' || sp === 'mouse' ? 6.5 : 8, light, 5.6, 5);
+  if (sp === 'pig') {
+    b.push(new M4().makeTranslation(0, hy - 6, mz - 1.5).multiply(new M4().makeRotationX(P / 2)));
+    b.cyl(0, 0, 0, 3.4, 6, tint(fur, -0.1), 18, 4.6);
+    b.pop();
+    for (const s of [-1, 1]) sph(s * 2, hy - 6, mz + 1.95, 0.9, tint(fur, -0.45), 1.3, 0.3, S_LO);
+    b.arc(0, hy - 12, fz(0, -12) + 0.3, 2.6, 0.5, C.ink, 2.2);
+  } else if (sp === 'frog') {
+    b.arc(0, hy - 2, fz(0, -6) + 0.2, 9, 0.7, C.ink, 2.2);
+  } else {
+    const nz = muz ? mz + 2.2 : fz(0, -3) + 0.6;
+    const ny = muz ? hy - 4.5 : hy - 3.5;
+    sph(0, ny, nz, 2.4, sp === 'bunny' || sp === 'mouse' ? C.pink : C.ink, 1.7, 1.4, S_LO);
+    b.arc(-1.6, ny - 2.6, nz - 0.6, 1.6, 0.42, C.ink, 2.4);
+    b.arc(1.6, ny - 2.6, nz - 0.6, 1.6, 0.42, C.ink, 2.4);
+    if (rng() < 0.35) sph(0, ny - 5, nz - 1, 1.6, C.pink, 1.3, 0.8, S_LO);
+  }
+  // ---- ears
+  for (const s of [-1, 1]) {
+    switch (sp) {
+      case 'cat': case 'fox':
+        b.push(new M4().makeTranslation(s * 12.5, hy + 18, 0).multiply(new M4().makeRotationZ(-s * 0.42)));
+        b.cone(0, 0, -3, 12, 7.5, 0.18, fur, 14);
+        b.sph(0, 9.6, 0, 1.4, fur, 1.4, 1.4, 8, 5);
+        b.push(new M4().makeTranslation(0, 0, 2.6)); b.cone(0, 0, -1, 9, 4.2, 0.12, sp === 'fox' ? C.white : C.pink, 12); b.pop();
+        b.pop();
+        break;
+      case 'bear': case 'panda':
+        sph(s * 15.5, hy + 16.5, -1, 7.2, dark, 7.2, 4.5);
+        sph(s * 15.2, hy + 16.2, 2.4, 4, sp === 'panda' ? C.ink : light, 4, 2);
+        break;
+      case 'bunny':
+        b.push(new M4().makeTranslation(s * 7.5, hy + 18, -2).multiply(new M4().makeRotationZ(-s * (0.12 + rng() * 0.25))));
+        sph(0, 15, 0, 6, fur, 17, 4);
+        sph(0, 15, 2.6, 3.2, C.pink, 12, 1.6);
+        b.pop();
+        break;
+      case 'mouse':
+        sph(s * 18, hy + 14, -2, 11.5, fur, 11.5, 3);
+        sph(s * 18, hy + 14, 0.4, 7.5, C.pink, 7.5, 1.2);
+        break;
+      case 'dog':
+        b.push(new M4().makeTranslation(s * 20, hy + 4, 0).multiply(new M4().makeRotationZ(s * 0.25)));
+        sph(0, -6, 0, 6.5, dark, 13, 4.5);
+        b.pop();
+        break;
+      case 'pig':
+        b.push(new M4().makeTranslation(s * 13, hy + 18, 4).multiply(new M4().makeRotationX(0.5)).multiply(new M4().makeRotationZ(-s * 0.3)));
+        sph(0, 0, 0, 5, fur, 7.5, 2.4);
+        b.pop();
+        break;
+      case 'frog':
+        sph(s * 10, hy + 17, 6, 8, fur, 7.5, 7.5, S_HI);
+        break;
+      default: break;
+    }
+  }
+  if (sp === 'frog') for (const s of [-1, 1]) {
+    sph(s * 10, hy + 18, 12.6, 4.6, C.white, 4.6, 2.2);
+    sph(s * 10, hy + 18, 14.6, 2.4, C.ink, 2.8, 1.1);
+    sph(s * 9, hy + 19.4, 15.6, 0.8, C.white, 0.8, 0.4, S_LO);
+  }
+  // ---- tails
+  const tb = sit ? -10 : -12;
+  switch (sp) {
+    case 'cat': b.at(0, py, tb).curve('ctail', [[0, 0, 0], [0, 2, -10], [4, 14, -16], [9, 26, -12], [8, 31, -6]], 2.6, fur, 18).sph(8, 31, -6, 2.6, fur, 2.6, 2.6, 8, 6).pop(); break;
+    case 'fox': b.push(new M4().makeTranslation(0, py + 4, tb - 10).multiply(new M4().makeRotationX(-0.9))); sph(0, 0, 0, 7, fur, 14, 7); sph(0, 12, 0, 4.5, C.white, 5, 4.5); b.pop(); break;
+    case 'bunny': sph(0, py + 2, tb - 2, 6, C.white, 6, 6); break;
+    case 'mouse': b.at(0, py - 2, tb).curve('mtail', [[0, 0, 0], [3, -6, -8], [-4, -10, -16], [2, -8, -24]], 1, C.pink, 14).pop(); break;
+    case 'pig': b.at(0, py + 4, tb - 2).ring(0, 0, 0, 2.4, 0.7, C.pink, 12).pop(); break;
+    case 'dog': b.capsule([0, py + 6, tb], [0, py + 16, tb - 8], 2.4, fur); break;
+    case 'bear': case 'panda': sph(0, py + 2, tb - 1, 4, sp === 'panda' ? C.ink : fur, 4, 4, S_LO); break;
+    default: break;
+  }
+  // ---- accessories
+  const acc = rng();
+  if (acc < 0.18 && sp !== 'frog') { // round glasses
+    for (const s of [-1, 1]) b.ring(s * eyeX, eyeY, fz(eyeX, 1) + 1.8, 4.6, 0.7, C.ink, 16);
+    b.box(-3.4, eyeY + 0.4, fz(0, 1) + 0.4, 3.4, eyeY + 1.4, fz(0, 1) + 1.4, C.ink);
+  } else if (acc < 0.34) { // bow
+    const col = pick(rng, [C.red, C.pink, C.yellow, C.purple, C.teal]);
+    b.push(new M4().makeTranslation(9, hy + 17, 8).multiply(new M4().makeRotationZ(-0.4)));
+    sph(-4, 0, 0, 4.4, col, 3, 2); sph(4, 0, 0, 4.4, col, 3, 2); sph(0, 0, 0.5, 2, tint(col, -0.15), 2, 2, S_LO);
+    b.pop();
+  } else if (acc < 0.44) { // beanie
+    const col = pick(rng, [C.red, C.yellow, C.teal, C.purple, C.orange]);
+    sph(0, hy + 9, hz, R * 0.96, col, R * 0.62, R * 0.94, S_HI);
+    b.ringFlat(0, hy + 9, hz, R * 0.93, 2.2, tint(col, -0.15), 24);
+    sph(0, hy + 24, hz, 4.2, C.white, 4.2, 4.2, S_LO);
+  } else if (acc < 0.52) { // headphones
+    const col = pick(rng, [C.dark, C.red, C.white, C.pink]);
+    b.arc(0, hy + 3, hz, R + 1.5, 1.4, col, P, 0);
+    for (const s of [-1, 1]) b.push(new M4().makeTranslation(s * (R + 1), hy - 1, hz).multiply(new M4().makeRotationZ(P / 2))).cyl(0, 0, -3, 3, 6, col, 16).pop();
+  } else if (acc < 0.6) { // flower
+    const col = pick(rng, [C.pink, C.yellow, C.white]);
+    for (let i = 0; i < 5; i++) { const a = i * P * 2 / 5; sph(-13 + Math.cos(a) * 2.8, hy + 13 + Math.sin(a) * 2.8, fz(13, 13) - 1, 2.2, col, 2.2, 1.2, S_LO); }
+    sph(-13, hy + 13, fz(13, 13), 1.6, C.yellow, 1.6, 1.2, S_LO);
+  }
+  const top = hy + R + (sp === 'bunny' ? 34 : sp === 'cat' || sp === 'fox' ? 14 : 8);
+  return { tops: [], solids: [[-24, 0, -24, 24, top, sit ? 36 : 24]] };
+}
+def('critter', (b, rng, o) => critter(b, rng, 'stand', o));
+def('critterWave', (b, rng, o) => critter(b, rng, 'wave', o));
+def('critterSit', (b, rng, o) => critter(b, rng, 'sit', o));
+def('critterCarry', (b, rng, o) => critter(b, rng, 'carry', o));
+def('critterPhone', (b, rng, o) => critter(b, rng, 'phone', o));

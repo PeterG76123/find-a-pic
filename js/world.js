@@ -10,15 +10,21 @@ const qY = (a) => new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), a);
 
 // Growable vertex buffers for one merged mesh.
 class Buf {
-  constructor() { this.n = 0; this.cap = 0; this.grow(4096); }
+  constructor() { this.n = 0; this.cap = 0; this.ni = 0; this.icap = 0; this.grow(4096); this.growIdx(8192); }
   grow(min) {
     let cap = Math.max(this.cap * 2, min);
     const pos = new Float32Array(cap * 3), nor = new Float32Array(cap * 3), col = new Uint8Array(cap * 3), id = new Float32Array(cap);
     if (this.n) { pos.set(this.pos.subarray(0, this.n * 3)); nor.set(this.nor.subarray(0, this.n * 3)); col.set(this.col.subarray(0, this.n * 3)); id.set(this.id.subarray(0, this.n)); }
     Object.assign(this, { pos, nor, col, id, cap });
   }
+  growIdx(min) {
+    const icap = Math.max(this.icap * 2, min), ix = new Uint32Array(icap);
+    if (this.ni) ix.set(this.ix.subarray(0, this.ni));
+    Object.assign(this, { ix, icap });
+  }
   geometry() {
     const g = new THREE.BufferGeometry();
+    g.setIndex(new THREE.BufferAttribute(this.ix.slice(0, this.ni), 1));
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, this.n * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.nor.slice(0, this.n * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.col.slice(0, this.n * 3), 3, true));
@@ -31,15 +37,23 @@ class Buf {
 // Transforms a model's parts into world space. Returns flat arrays plus the world bounding box.
 const _v = new V3(), _n = new V3(), _nm = new THREE.Matrix3(), _mm = new M4();
 function bake(parts, W) {
-  let count = 0;
-  for (const p of parts) count += p.g.n;
+  let count = 0, ni = 0;
+  for (const p of parts) { count += p.g.n; ni += p.g.idx.length; }
   const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Uint8Array(count * 3), part = new Uint16Array(count);
+  const idx = new Uint32Array(ni);
   const box = new THREE.Box3();
-  let k = 0;
+  let k = 0, j = 0;
   parts.forEach((p, pi) => {
     _mm.multiplyMatrices(W, p.m);
     _nm.getNormalMatrix(_mm);
-    const { pos: P, nor: N, n } = p.g;
+    const { pos: P, nor: N, n, idx: I } = p.g;
+    // a mirroring transform turns triangles inside out: swap their winding back
+    const flip = _mm.determinant() < 0;
+    for (let i = 0; i < I.length; i += 3) {
+      idx[j++] = I[i] + k;
+      idx[j++] = I[flip ? i + 2 : i + 1] + k;
+      idx[j++] = I[flip ? i + 1 : i + 2] + k;
+    }
     for (let i = 0; i < n; i++, k++) {
       _v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(_mm);
       _n.set(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]).applyMatrix3(_nm).normalize();
@@ -50,7 +64,7 @@ function bake(parts, W) {
       box.expandByPoint(_v);
     }
   });
-  return { pos, nor, col, part, count, box };
+  return { pos, nor, col, part, count, idx, ni, box };
 }
 
 // Axis-aligned world box of a local box [x0,y0,z0,x1,y1,z1] under translation + turn.
@@ -115,6 +129,9 @@ export class World {
     let buf = this.chunks.get(key);
     if (!buf) this.chunks.set(key, buf = new Buf());
     if (buf.n + baked.count > buf.cap) buf.grow(buf.n + baked.count);
+    if (buf.ni + baked.ni > buf.icap) buf.growIdx(buf.ni + baked.ni);
+    for (let i = 0; i < baked.ni; i++) buf.ix[buf.ni + i] = baked.idx[i] + buf.n;
+    buf.ni += baked.ni;
     buf.pos.set(baked.pos, buf.n * 3);
     buf.nor.set(baked.nor, buf.n * 3);
     buf.col.set(baked.col, buf.n * 3);
@@ -153,7 +170,7 @@ export class World {
     const square = Math.abs(Math.sin(2 * rot)) < 0.02;
     if (square && !o.noTops) for (const t of info.tops || []) {
       const wb = xformBox([t[0], t[4], t[2], t[1], t[4], t[3]], x, y, z, rot, s);
-      this.addTop(wb[0], wb[3], wb[2], wb[5], wb[1], (t[5] ?? 1) * (o.topWeight ?? 1), o.kind || name);
+      this.addTop(wb[0], wb[3], wb[2], wb[5], wb[1], (t[5] ?? 1) * (o.topWeight ?? 1), t[6] || o.kind || name);
     }
     if (info.slots) for (const [k, list] of Object.entries(info.slots)) for (const sl of list) this.slot(k, ...xformBox([sl[0], sl[1], sl[2], sl[0], sl[1], sl[2]], x, y, z, rot, s).slice(0, 3), rot + (sl[3] || 0));
     return { box: baked.box, pbox: pb, info };
@@ -163,7 +180,14 @@ export class World {
     if (x1 - x0 < 6 || z1 - z0 < 6) return;
     this.tops.push({ x0, x1, z0, z1, y, w, kind, area: (x1 - x0) * (z1 - z0) });
   }
-  slot(name, x, y, z, rot) { (this.slots[name] ||= []).push({ x, y, z, rot }); }
+  // A named spot (e.g. where a keyboard belongs). res: a box kept free until the spot is used.
+  slot(name, x, y, z, rot, res = null) {
+    const sl = { x, y, z, rot, res: res ? this.solids.add(xformBox(res, x, y, z, rot)) : null };
+    (this.slots[name] ||= []).push(sl);
+    return sl;
+  }
+  // Keeps an area of floor free of filler (walkways, doorways).
+  keepClear(x0, z0, x1, z1, h = 250) { this.solids.add([x0, 0, z0, x1, h, z1]); }
 
   // A coloured floor area; tile > 0 lays it in tiles (alternating col / col2).
   floor(x0, z0, x1, z1, col, { tile = 0, col2 = null, topW = 0.035, kind = 'floor' } = {}) {
@@ -193,6 +217,85 @@ export class World {
     }
   }
 
+  // Fills the free floor of a room with furniture and props until no more fit.
+  // region [x0, z0, x1, z1]; items [[name, weight, {wall, jitter, o, kind, max}]]:
+  //   wall: 'back' puts it with its back to one of opts.walls ('x0', 'z0', 'x1', 'z1'),
+  //   jitter: random turn in radians (0 = square to the walls).
+  // caps: {name: n} limits for the whole level, across all fill calls.
+  fill(region, items, { walls = ['x0', 'z0'], tries = 400, maxFails = 60, gap = 1, caps = {} } = {}) {
+    const all = (this.fillCounts ||= new Map());
+    const [rx0, rz0, rx1, rz1] = region;
+    const counts = new Map();
+    let tot = 0;
+    for (const it of items) tot += it[1];
+    let fails = 0, placed = 0;
+    for (let t = 0; t < tries && fails < maxFails; t++) {
+      let r = this.rng() * tot, it = items[items.length - 1];
+      for (const c of items) { r -= c[1]; if (r <= 0) { it = c; break; } }
+      const [name, , opt = {}] = it;
+      if (opt.max != null && (counts.get(name) || 0) >= opt.max) { fails++; continue; }
+      if (caps[name] != null && (all.get(name) || 0) >= caps[name]) { fails++; continue; }
+      const b = new B();
+      const info = MODELS[name](b, this.rng, opt.o || {}) || {};
+      const local = bake(b.parts, new M4()).box;
+      const lb = [local.min.x, local.min.y, local.min.z, local.max.x, local.max.y, local.max.z];
+      let ok = null;
+      for (let k = 0; k < 14 && !ok; k++) {
+        let x, z, rot;
+        if (opt.wall && walls.length) {
+          const wall = walls[Math.floor(this.rng() * walls.length)];
+          rot = { z0: 0, x0: Math.PI / 2, z1: Math.PI, x1: -Math.PI / 2 }[wall];
+          const w0 = xformBox(lb, 0, 0, 0, rot);
+          if (wall === 'z0' || wall === 'z1') {
+            x = rr(this.rng, rx0 - w0[0], rx1 - w0[3]);
+            z = wall === 'z0' ? rz0 + gap - w0[2] : rz1 - gap - w0[5];
+          } else {
+            z = rr(this.rng, rz0 - w0[2], rz1 - w0[5]);
+            x = wall === 'x0' ? rx0 + gap - w0[0] : rx1 - gap - w0[3];
+          }
+        } else {
+          rot = Math.floor(this.rng() * 4) * Math.PI / 2 + (opt.jitter ? rr(this.rng, -opt.jitter, opt.jitter) : 0);
+          const w0 = xformBox(lb, 0, 0, 0, rot);
+          x = rr(this.rng, rx0 - w0[0], rx1 - w0[3]);
+          z = rr(this.rng, rz0 - w0[2], rz1 - w0[5]);
+        }
+        if (!(x === x) || !(z === z)) continue;
+        const wb = xformBox(lb, x, 0, z, rot);
+        if (wb[0] < rx0 - 0.5 || wb[3] > rx1 + 0.5 || wb[2] < rz0 - 0.5 || wb[5] > rz1 + 0.5) continue;
+        if (this.solids.hits(wb, 0.3)) continue;
+        const pb = projBox(new THREE.Box3(new V3(wb[0], wb[1], wb[2]), new V3(wb[3], wb[4], wb[5])));
+        if (!this.inPic(pb, -15)) continue;
+        ok = { x, z, rot };
+      }
+      if (!ok) { fails++; continue; }
+      fails = 0;
+      this.putBuilt(b, info, ok.x, 0, ok.z, ok.rot, { kind: opt.kind || name }, name);
+      counts.set(name, (counts.get(name) || 0) + 1);
+      all.set(name, (all.get(name) || 0) + 1);
+      placed++;
+    }
+    return placed;
+  }
+
+  // Puts small things on every surface of the given kinds: about one per `per` cm2,
+  // at least min and at most max per surface, no repeats on the same surface.
+  // avoid: picture boxes to keep clear (so nothing new hides an object to find).
+  decorate(kinds, names, { per = 1500, min = 1, max = 6, avoid = null, maxTries = 12 } = {}) {
+    const tops = this.tops.filter((t) => kinds.includes(t.kind));
+    let placed = 0;
+    for (const t of tops) {
+      const n = Math.max(min, Math.min(max, Math.round(t.area / per)));
+      const used = new Set();
+      for (let i = 0; i < n; i++) {
+        let name = names[Math.floor(this.rng() * names.length)];
+        for (let k = 0; k < 4 && used.has(name); k++) name = names[Math.floor(this.rng() * names.length)];
+        used.add(name);
+        if (this.drop(name, [t], { maxTries, avoid })) placed++;
+      }
+    }
+    return placed;
+  }
+
   // Scatter decoy clutter on surfaces.
   scatter(names, count, { kinds = null, floorOnly = false, floorW = 1, maxTries = 30 } = {}) {
     const tops = this.tops.filter((t) => (!floorOnly || t.y < 1) && (!kinds || kinds.includes(t.kind)))
@@ -214,7 +317,7 @@ export class World {
   }
 
   // Finds a free spot for an already-built model on one of the tops.
-  findSpot(b, tops, { maxTries = 30, margin = 12, slot = null, rotAny = true } = {}) {
+  findSpot(b, tops, { maxTries = 30, margin = 12, slot = null, rotAny = true, face = false, avoid = null } = {}) {
     const local = bake(b.parts, new M4()).box;
     const lb = [local.min.x, local.min.y, local.min.z, local.max.x, local.max.y, local.max.z];
     for (let t = 0; t < maxTries; t++) {
@@ -223,7 +326,7 @@ export class World {
         x = slot.x + rr(this.rng, -3, 3); y = slot.y; z = slot.z + rr(this.rng, -2, 2); rot = slot.rot + rr(this.rng, -0.12, 0.12);
       } else {
         top = this.pickTop(tops);
-        rot = rotAny ? this.rng() * Math.PI * 2 : 0;
+        rot = face ? Math.PI / 4 + rr(this.rng, -0.7, 0.7) : rotAny ? this.rng() * Math.PI * 2 : 0;
         x = rr(this.rng, top.x0, top.x1); z = rr(this.rng, top.z0, top.z1); y = top.y;
       }
       const wb = xformBox(lb, x, y, z, rot);
@@ -231,7 +334,8 @@ export class World {
       if (this.solids.hits(wb, 0.05)) continue;
       const pb = projBox(new THREE.Box3(new V3(wb[0], wb[1], wb[2]), new V3(wb[3], wb[4], wb[5])));
       if (!this.insidePic(pb, margin)) continue;
-      return { x, y, z, rot, wb, pb };
+      if (avoid && avoid.some((o) => o[0] < pb[2] + 2 && o[2] > pb[0] - 2 && o[1] < pb[3] + 2 && o[3] > pb[1] - 2)) continue;
+      return { x, y, z, rot, wb, pb, on: top ? top.kind : 'slot' };
     }
     return null;
   }
@@ -240,9 +344,11 @@ export class World {
     if (!tops.length) return null;
     const b = new B();
     const info = MODELS[name](b, this.rng, {}) || {};
-    const spot = this.findSpot(b, tops, opts);
+    const spot = this.findSpot(b, tops, { ...opts, face: !!info.face });
     if (!spot) return null;
-    return this.putBuilt(b, { ...info, solids: null }, spot.x, spot.y, spot.z, spot.rot, { noTops: true }, name);
+    const r = this.putBuilt(b, { ...info, solids: null }, spot.x, spot.y, spot.z, spot.rot, { noTops: true }, name);
+    if (r) r.spot = spot;
+    return r;
   }
 
   // Turns the merged scenery into meshes.
@@ -280,11 +386,12 @@ export class World {
         const r = res[i];
         if (r.alone >= 30 && r.seen / r.alone >= vis) {
           accepted.push(c);
+          if (c.slot) c.slot.used = true;
         } else {
           this.gl.scene.remove(c.mesh);
           c.mesh.geometry.dispose();
           this.solids.remove(c.wb);
-          if (c.slot) slotsUsed.delete(c.slot);
+          if (c.slot) { slotsUsed.delete(c.slot); if (c.slot.res) this.solids.add(c.slot.res); }
           freeIdx.push(c.idx);
           pending.push(c.type);
         }
@@ -294,7 +401,7 @@ export class World {
     this.targets = accepted.map((c, i) => {
       const p = this.pic;
       return {
-        id: i, type: c.type, mesh: c.mesh, found: false, base: c.base,
+        id: i, type: c.type, mesh: c.mesh, found: false, base: c.base, pbAbs: c.pb, on: c.on,
         box: [c.pb[0] - p.u0, c.pb[1] - p.v0, c.pb[2] - p.u0, c.pb[3] - p.v0],
       };
     });
@@ -306,7 +413,7 @@ export class World {
     MODELS[type](b, this.rng, {});
     let tops = this.tops;
     if (pref.kinds) {
-      tops = this.tops.map((t) => ({ ...t, w: t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 1) })).filter((t) => t.w > 0);
+      tops = this.tops.map((t) => ({ ...t, w: t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
     }
     for (let attempt = 0; attempt < 10; attempt++) {
       let slot = null;
@@ -314,17 +421,19 @@ export class World {
         const free = (this.slots[pref.slot] || []).filter((s) => !slotsUsed.has(s));
         if (free.length) slot = free[Math.floor(this.rng() * free.length)];
       }
+      if (slot?.res) this.solids.remove(slot.res);
       const spot = this.findSpot(b, tops, { maxTries: 20, margin: 20, slot });
-      if (!spot) continue;
+      if (!spot) { if (slot?.res) this.solids.add(slot.res); continue; }
       const pad = 3;
       const clash = (o) => o.pb[0] < spot.pb[2] + pad && o.pb[2] > spot.pb[0] - pad && o.pb[1] < spot.pb[3] + pad && o.pb[3] > spot.pb[1] - pad;
-      if (accepted.some(clash) || cands.some(clash)) continue;
+      if (accepted.some(clash) || cands.some(clash)) { if (slot?.res) this.solids.add(slot.res); continue; }
       const idx = freeIdx.pop();
-      if (idx === undefined) return null;
+      if (idx === undefined) { if (slot?.res) this.solids.add(slot.res); return null; }
       const base = TARGET_BASE + idx * 64;
       const W = new M4().compose(new V3(spot.x, spot.y, spot.z), qY(spot.rot), new V3(1, 1, 1));
       const baked = bake(b.parts, W);
       const g = new THREE.BufferGeometry();
+      g.setIndex(new THREE.BufferAttribute(baked.idx, 1));
       g.setAttribute('position', new THREE.BufferAttribute(baked.pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(baked.nor, 3));
       g.setAttribute('color', new THREE.BufferAttribute(baked.col, 3, true));
@@ -337,7 +446,7 @@ export class World {
       this.gl.scene.add(mesh);
       this.solids.add(spot.wb);
       if (slot) slotsUsed.add(slot);
-      return { type, idx, base, mesh, pb: spot.pb, wb: spot.wb, slot };
+      return { type, idx, base, mesh, pb: spot.pb, wb: spot.wb, slot, on: spot.on };
     }
     return null;
   }
@@ -379,6 +488,7 @@ export function modelIcon(gl, name, rot, w, h, seed = 7) {
   MODELS[name](b, mulberry32(seed), {});
   const baked = bake(b.parts, new M4().makeRotationY(rot));
   const g = new THREE.BufferGeometry();
+  g.setIndex(new THREE.BufferAttribute(baked.idx, 1));
   g.setAttribute('position', new THREE.BufferAttribute(baked.pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(baked.nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(baked.col, 3, true));

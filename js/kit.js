@@ -44,9 +44,12 @@ function rgb(hex) {
 }
 
 // ---------------------------------------------------------------- unit solids
+// Unit shapes keep shared vertices (an index), so the GPU transforms each corner once.
 function prep(g) {
-  if (g.index) g = g.toNonIndexed();
-  return { pos: g.attributes.position.array, nor: g.attributes.normal.array, n: g.attributes.position.count };
+  const n = g.attributes.position.count;
+  let idx = g.index ? Uint32Array.from(g.index.array) : null;
+  if (!idx) { idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i; }
+  return { pos: g.attributes.position.array, nor: g.attributes.normal.array, n, idx };
 }
 const cache = new Map();
 function cached(key, make) {
@@ -62,6 +65,12 @@ const G = {
   torus: (k, n, m) => cached(`tor${k}_${n}_${m}`, () => new THREE.TorusGeometry(1, k, m, n)),
 };
 const qY = (a) => new Q().setFromAxisAngle(new V3(0, 1, 0), a);
+// Fewer segments for small round things: nobody can tell a 1 cm bead has 8 sides, and
+// the picture has a lot of them.
+function segs(r, n) {
+  const cap = r < 1 ? 6 : r < 2.5 ? 8 : r < 5 ? 10 : r < 10 ? 14 : r < 20 ? 18 : 24;
+  return Math.min(n, cap);
+}
 const UPV = new V3(0, 1, 0);
 
 // Collects the solids of one model.
@@ -82,10 +91,12 @@ export class B {
   }
   // Vertical cylinder (rz for an oval one).
   cyl(x, z, y0, y1, r, col, n = 16, rz = r) {
+    n = segs(Math.max(r, rz), n);
     return this.add(G.cyl(n), new M4().makeTranslation(x, y0, z).scale(new V3(r, y1 - y0, rz)), col);
   }
   // Vertical cone / frustum.
   cone(x, z, y0, y1, r0, r1, col, n = 16) {
+    if (n > 5) n = segs(Math.max(r0, r1), n);
     const k = Math.round(r1 / r0 * 20) / 20;
     return this.add(G.cone(k, n), new M4().makeTranslation(x, y0, z).scale(new V3(r0, y1 - y0, r0)), col);
   }
@@ -97,22 +108,61 @@ export class B {
     return this.add(g, new M4().compose(a, q, new V3(r, L, r)), col);
   }
   sph(x, y, z, rx, col, ry = rx, rz = rx, w = 14, h = 10) {
+    const m = Math.max(rx, ry, rz);
+    w = segs(m, w); h = Math.max(4, Math.min(h, Math.round(w * 0.7)));
     return this.add(G.sph(w, h), new M4().makeTranslation(x, y, z).scale(new V3(rx, ry, rz)), col);
   }
   // Ring standing upright in the x-y plane (rotate it for other directions).
   ring(x, y, z, R, r, col, n = 18) {
+    n = segs(R, n);
     const k = Math.round(r / R * 40) / 40;
-    return this.add(G.torus(k, n, 8), new M4().makeTranslation(x, y, z).scale(new V3(R, R, R)), col);
+    return this.add(G.torus(k, n, 6), new M4().makeTranslation(x, y, z).scale(new V3(R, R, R)), col);
   }
   // Ring lying flat.
   ringFlat(x, y, z, R, r, col, n = 18) {
+    n = segs(R, n);
     const k = Math.round(r / R * 40) / 40;
-    return this.add(G.torus(k, n, 8), new M4().makeTranslation(x, y, z).multiply(new M4().makeRotationX(Math.PI / 2)).scale(new V3(R, R, R)), col);
+    return this.add(G.torus(k, n, 6), new M4().makeTranslation(x, y, z).multiply(new M4().makeRotationX(Math.PI / 2)).scale(new V3(R, R, R)), col);
   }
   // Side profile [x, y, x, y, ...] extruded across z0..z1.
   profile(key, pts, z0, z1, col) {
     const g = cached('pr_' + key, () => new THREE.ExtrudeGeometry(shapeOf(pts), { depth: 1, bevelEnabled: false }));
     return this.add(g, new M4().makeTranslation(0, 0, z0).scale(new V3(1, 1, z1 - z0)), col);
+  }
+  // Rounded rod (capsule) between two points: one smooth part, no seams.
+  capsule(p0, p1, r, col) {
+    const a = new V3(...p0), d = new V3(...p1).sub(a), L = d.length();
+    const k = Math.round(L / r * 4) / 4;
+    const g = cached('cap' + k, () => new THREE.CapsuleGeometry(1, Math.max(0.001, k), 4, 10));
+    const q = L > 1e-6 ? new Q().setFromUnitVectors(UPV, d.clone().normalize()) : new Q();
+    return this.add(g, new M4().compose(a.addScaledVector(d, 0.5), q, new V3(r, r, r)), col);
+  }
+  // Part of a ring in the x-y plane (a smile, a handle, a rainbow). a = arc length in radians,
+  // centred on the bottom unless rotZ says otherwise.
+  arc(x, y, z, R, r, col, a = 2.2, rotZ = -Math.PI / 2 - a / 2) {
+    const k = Math.round(r / R * 40) / 40, ak = Math.round(a * 20) / 20;
+    const g = cached(`arc${k}_${ak}`, () => new THREE.TorusGeometry(1, k, 6, 14, ak));
+    return this.add(g, new M4().makeTranslation(x, y, z).multiply(new M4().makeRotationZ(rotZ)).scale(new V3(R, R, R)), col);
+  }
+  // Turned shape (vase, bowl, bottle): [r, y, r, y, ...] spun round the vertical axis.
+  lathe(key, pts, col, n = 18) {
+    const g = cached('la_' + key + n, () => {
+      const v = []; for (let i = 0; i < pts.length; i += 2) v.push(new THREE.Vector2(Math.max(0.001, pts[i]), pts[i + 1]));
+      return new THREE.LatheGeometry(v, n);
+    });
+    return this.add(g, new M4(), col);
+  }
+  // Smooth bent tube through points (tails, vines, cables). Cached by key, so the same
+  // key must always mean the same points.
+  curve(key, pts, r, col, seg = 16) {
+    const g = cached('cv_' + key, () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p))), seg, r, 8, false));
+    return this.add(g, new M4(), col);
+  }
+  // Flat shape [x, y, ...] in the x-y plane, given in unit size, scaled to sx, sy and
+  // extruded from z0 to z1 (for pictures, stars, hearts).
+  shape(key, pts, x, y, sx, sy, z0, z1, col) {
+    const g = cached('sh_' + key, () => new THREE.ExtrudeGeometry(shapeOf(pts), { depth: 1, bevelEnabled: false }));
+    return this.add(g, new M4().makeTranslation(x, y, z0).scale(new V3(sx, sy, Math.max(0.01, z1 - z0))), col);
   }
   // Footprint outline [x, z, x, z, ...] extruded up from y0 to y1.
   slab(key, pts, y0, y1, col) {
@@ -131,12 +181,26 @@ function shapeOf(pts) {
   return s;
 }
 
+// Bounding box [x0, y0, z0, x1, y1, z1] of the parts from index i0 on, in model space.
+export function partsBox(parts, i0 = 0) {
+  const v = new V3(), r = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let i = i0; i < parts.length; i++) {
+    const { g, m } = parts[i];
+    for (let k = 0; k < g.n; k++) {
+      v.set(g.pos[k * 3], g.pos[k * 3 + 1], g.pos[k * 3 + 2]).applyMatrix4(m);
+      if (v.x < r[0]) r[0] = v.x; if (v.y < r[1]) r[1] = v.y; if (v.z < r[2]) r[2] = v.z;
+      if (v.x > r[3]) r[3] = v.x; if (v.y > r[4]) r[4] = v.y; if (v.z > r[5]) r[5] = v.z;
+    }
+  }
+  return r;
+}
+
 // A model function builds into b and may return:
 //   tops:   [[x0, x1, z0, z1, y, weight?]] flat areas where small things can be put down
 //   solids: [[x0, y0, z0, x1, y1, z1]] blocking volumes (default: the whole bounding box)
 //   slots:  {name: [[x, y, z, rotY]]} special spots (e.g. where a keyboard belongs)
 export const MODELS = {};
-const def = (name, fn) => { MODELS[name] = fn; };
+export const def = (name, fn) => { MODELS[name] = fn; };
 
 // ================================================================= hidden objects
 export const TARGET_INFO = {
@@ -212,72 +276,6 @@ def('mug', (b, rng) => {
 });
 
 // ================================================================= look-alike clutter (decoys)
-def('pencil', (b, rng) => {
-  const col = pick(rng, [C.yellow, C.yellow, C.red, C.blue, C.green]);
-  const y = 0.7;
-  b.tube([-6.5, y, 0], [5, y, 0], 0.7, col, 6);
-  b.tube([5, y, 0], [7.4, y, 0], 0.7, C.woodL, 6, 0.12);
-  b.tube([-7.4, y, 0], [-6.5, y, 0], 0.72, C.metal, 8);
-  b.tube([-8.6, y, 0], [-7.4, y, 0], 0.7, C.pink, 8);
-  return {};
-});
-def('marker', (b, rng) => {
-  const col = pick(rng, [C.red, C.blue, C.green, C.dark, C.orange, C.purple]);
-  b.tube([-5.5, 1.1, 0], [3, 1.1, 0], 1.1, C.white, 12);
-  b.tube([3, 1.1, 0], [6.5, 1.1, 0], 1.2, col, 12);
-  b.tube([-6.2, 1.1, 0], [-5.5, 1.1, 0], 1.0, col, 12);
-  b.box(-3, 2.1, -0.6, 2, 2.3, 0.6, col);
-  return {};
-});
-def('highlighter', (b, rng) => {
-  const col = pick(rng, [C.yellow, C.lime, C.pink, C.orange]);
-  b.box(-5, 0, -1.3, 4, 1.8, 1.3, col);
-  b.box(4, 0.1, -1.2, 7, 1.7, 1.2, tint(col, -0.15));
-  return {};
-});
-def('ruler', (b, rng) => {
-  const col = pick(rng, [C.white, C.butter, C.sky, C.mint]);
-  b.box(-15, 0, -1.7, 15, 0.3, 1.7, col);
-  for (let i = 0; i <= 14; i++) { const x = -14 + i * 2; b.box(x - 0.15, 0.3, -1.6, x + 0.15, 0.36, i % 5 === 0 ? -0.2 : -0.9, C.dark); }
-  return {};
-});
-def('tape', (b, rng) => {
-  const col = pick(rng, [C.red, C.blue, C.dark, C.green, C.purple]);
-  b.profile('tape', [-6.5, 0, 6, 0, 6, 2, 5, 3.2, 1.5, 6.5, -4, 6.5, -6.5, 3], -1.6, 1.6, col);
-  b.push(new M4().makeTranslation(-0.5, 4, 0).multiply(new M4().makeRotationY(0)));
-  b.ring(0, 0, 0, 2.6, 1.0, C.glass, 16);
-  b.pop();
-  b.box(5, 2.4, -1.3, 7, 2.8, 1.3, C.metal);
-  return {};
-});
-def('calculator', (b, rng) => {
-  const col = pick(rng, [C.dark, C.greyD, C.navy, C.white]);
-  b.box(-4.5, 0, -7.5, 4.5, 1.3, 7.5, col);
-  b.box(-3.6, 1.3, -6.6, 3.6, 1.5, -3.4, C.mint);
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
-    const x = -3.6 + c * 1.9, z = -2.4 + r * 1.85;
-    b.box(x, 1.3, z, x + 1.4, 1.9, z + 1.35, c === 3 ? C.orange : C.greyL);
-  }
-  return {};
-});
-def('holePunch', (b, rng) => {
-  const col = pick(rng, [C.dark, C.blue, C.red, C.greyD]);
-  b.box(-6, 0, -4, 6, 1.5, 4, C.greyD);
-  b.profile('punch', [-6, 1.5, 6, 1.5, 6, 3, 2, 5.5, -6, 5.5], -3.5, 3.5, col);
-  return {};
-});
-def('paperCup', (b, rng) => {
-  const col = pick(rng, [C.white, C.cream, C.butter]);
-  b.cone(0, 0, 0, 9, 2.8, 3.9, col, 18);
-  b.cone(0, 0, 3, 6, 3.2, 3.6, pick(rng, [C.green, C.red, C.blue, C.brown]), 18);
-  b.cyl(0, 0, 9, 9.6, 4.1, col, 18);
-  return {};
-});
-def('glassCup', (b) => {
-  b.cyl(0, 0, 0, 10, 3.4, C.glass, 16);
-  b.cyl(0, 0, 10, 10.05, 3.0, C.sky, 16);
-  return {};
-});
 def('phone', (b, rng) => {
   const col = pick(rng, [C.dark, C.white, C.pink, C.blue]);
   b.box(-3.6, 0, -7.4, 3.6, 0.8, 7.4, col);
@@ -316,12 +314,6 @@ def('folder', (b, rng) => {
   b.box(-11, 1.2, -15, 10.5, 1.3, 14.5, C.paper);
   b.box(-11.5, 1.3, -15.5, 11.5, 1.6, 15.5, col);
   b.box(-5, 1.2, -16.8, 5, 1.6, -15.5, col);
-  return {};
-});
-def('glueStick', (b, rng) => {
-  const col = pick(rng, [C.purple, C.red, C.blue, C.white]);
-  b.cyl(0, 0, 0, 7.5, 1.6, col, 14);
-  b.cyl(0, 0, 7.5, 10, 1.7, tint(col, -0.25), 14);
   return {};
 });
 def('eraser', (b, rng) => {
@@ -373,14 +365,6 @@ def('smallPlant', (b, rng) => {
   for (let i = 0; i < 5; i++) { const a = i * 1.26; b.sph(Math.sin(a) * 2.5, 11 + (i % 2) * 2, Math.cos(a) * 2.5, 2.8, i % 2 ? C.leaf : C.leafD, 3.4, 2.8, 8, 6); }
   return {};
 });
-def('photoFrame', (b, rng) => {
-  b.push(new M4().makeRotationX(-0.2));
-  b.box(-7, 0, -0.8, 7, 11, 0.8, pick(rng, [C.wood, C.white, C.dark, C.pink]));
-  b.box(-5.5, 1.5, 0.8, 5.5, 9.5, 0.9, pick(rng, [C.sky, C.mint, C.butter]));
-  b.sph(0, 5, 0.9, 2.2, pick(rng, [C.tan, C.orange, C.grey]), 2.2, 0.3, 8, 6);
-  b.pop();
-  return {};
-});
 def('usb', (b, rng) => {
   b.box(-2.8, 0, -1, 2.8, 0.8, 1, pick(rng, [C.red, C.blue, C.green, C.dark]));
   b.box(2.8, 0.1, -0.7, 4.4, 0.6, 0.7, C.metal);
@@ -398,9 +382,10 @@ def('cookieJar', (b) => {
   return {};
 });
 
-export const DECOYS = ['pencil', 'marker', 'highlighter', 'ruler', 'tape', 'calculator', 'holePunch', 'paperCup',
-  'glassCup', 'phone', 'notepad', 'stickies', 'envelope', 'book', 'folder', 'glueStick', 'eraser', 'paperBall',
-  'banana', 'apple', 'donut', 'bottle', 'clipBox', 'smallPlant', 'usb', 'photoFrame'];
+// Small things that share desks and shelves with the hidden objects. Nothing here may look
+// like one of the objects to find (no pencils or markers, no cups or pots on a desk).
+export const DECOYS = ['ruler', 'phone', 'notepad', 'stickies', 'envelope', 'book', 'folder', 'eraser',
+  'banana', 'apple', 'donut', 'bottle', 'clipBox', 'smallPlant', 'photoFrame', 'tissueBox'];
 
 // ================================================================= desk things
 def('monitor', (b, rng) => {
@@ -415,7 +400,14 @@ def('monitor', (b, rng) => {
   if (kind === 0) for (let i = 0; i < 5; i++) b.box(-22, 36 - i * 4, 0.3, -22 + rr(rng, 20, 40), 37.6 - i * 4, 0.45, C.white);
   else if (kind === 1) for (let i = 0; i < 5; i++) { const h = rr(rng, 5, 20); b.box(-18 + i * 8, 18, 0.3, -13 + i * 8, 18 + h, 0.45, pick(rng, [C.red, C.blue, C.green, C.orange])); }
   else { b.box(-22, 18, 0.3, -2, 38, 0.45, C.white); b.box(2, 26, 0.3, 22, 38, 0.45, C.white); b.box(2, 18, 0.3, 22, 23, 0.45, pick(rng, [C.orange, C.pink])); }
-  return { solids: [[-27, 0, -9, 27, 46, 6]] };
+  // sticky notes on the frame, sometimes a webcam
+  const notes = Math.floor(rng() * 4);
+  for (let i = 0; i < notes; i++) {
+    const right = i % 2 === 0, x = right ? rr(rng, 18, 22) : rr(rng, -25, -20), y = rr(rng, 30, 40);
+    b.at(x, y, 0.3, 0).rot(0, 0, rr(rng, -0.25, 0.25)).box(-3.2, -3.2, 0, 3.2, 3.2, 0.25, pick(rng, [C.yellow, C.pink, C.lime, C.orange, C.sky])).pop().pop();
+  }
+  if (rng() < 0.3) { b.sph(0, 47.4, -1.6, 2.2, C.dark, 1.6, 1.6, 10, 6); b.sph(0, 47.4, 0, 0.8, C.sky, 0.8, 0.3, 6, 4); }
+  return { solids: [[-27, 0, -9, 27, 48, 6]] };
 });
 def('laptop', (b, rng) => {
   const col = pick(rng, [C.greyL, C.dark, C.metal, C.pink]);
@@ -507,7 +499,13 @@ def('officeChair', (b, rng, o = {}) => {
     b.box(s * 24 - 2, 48, -8, s * 24 + 2, 62, -4, C.greyD);
     b.box(s * 24 - 3, 62, -12, s * 24 + 3, 65, 12, C.dark);
   }
-  return { tops: [[-20, 20, -18, 20, 48, 0.4]], solids: [[-27, 0, -27, 27, 106, 27]] };
+  if (rng() < 0.22) { // a jacket over the back
+    const jc = pick(rng, [C.navy, C.tan, C.red, C.green, C.dark, C.purple]);
+    b.box(-23, 66, -29, 23, 106, -18.5, jc);
+    b.box(-6, 92, -18.5, 6, 106, -17.8, tint(jc, -0.25));
+    for (const s of [-1, 1]) b.capsule([s * 22, 100, -24], [s * 25, 58, -24], 4, jc);
+  }
+  return { tops: [[-20, 20, -18, 20, 48, 0.4]], solids: [[-27, 0, -29, 27, 106, 27]] };
 });
 
 def('chair', (b, rng, o = {}) => {
@@ -716,7 +714,7 @@ def('coffeeMachine', (b, rng) => {
   b.box(-14, 4, -16, 14, 40, -4, col);
   b.box(-14, 30, -4, 14, 40, 10, col);
   b.box(-4, 26, 2, 4, 30, 8, C.greyD);
-  b.cyl(0, 5, 4, 12, 3.4, C.white, 14);
+  b.at(0, 4, 6).lathe('jugC', [0, 0, 5.5, 0, 6, 5.5, 0, 5.5], C.coffee, 14).lathe('jug', [0, 5.5, 6, 5.5, 4, 13, 4.6, 15, 0, 15], C.glass, 14).pop();
   b.cyl(9, 12, 34, 35, 1.6, C.green, 8);
   return { tops: [[-12, 12, -14, 8, 40, 0.4]] };
 });
@@ -1006,7 +1004,7 @@ def('glassWall', (b, rng, o = {}) => {
   for (let x = -w / 2; x <= w / 2 + 0.1; x += Math.max(60, w / Math.max(1, Math.round(w / 120)))) b.box(x - 2, 40, -t / 2, x + 2, 100, t / 2, C.slate);
   for (let i = 0; i < Math.floor(w / 90); i++) b.box(-w / 2 + 30 + i * 90, 66, 1.5, -w / 2 + 50 + i * 90, 72, 1.8, C.white);
   void rng;
-  return { tops: [[-w / 2 + 1, w / 2 - 1, -3, 3, 104, 0.3]] };
+  return { tops: [] };
 });
 
 // Tall back wall with windows. Local x along the wall, front face at z = 0 (wall sits behind).
@@ -1070,12 +1068,13 @@ def('poster', (b, rng, o = {}) => {
 });
 def('clock', (b) => {
   b.push(new M4().makeRotationX(Math.PI / 2));
-  b.cyl(0, 0, -3, 0, 17, C.dark, 24);
-  b.cyl(0, 0, -3.2, -2.6, 15, C.white, 24);
+  b.cyl(0, 0, 0, 3, 17, C.dark, 24);
+  b.cyl(0, 0, 3, 3.3, 15, C.white, 24);
   b.pop();
-  b.box(-0.8, -1, 3, 0.8, 11, 3.4, C.ink);
-  b.push(new M4().makeRotationZ(-1.1)); b.box(-0.8, -1, 3.4, 0.8, 8, 3.8, C.ink); b.pop();
-  b.cyl(0, 3.8, -0.5, 0.5, 1.2, C.red, 8);
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; b.box(Math.cos(a) * 12.5 - 0.7, Math.sin(a) * 12.5 - 0.7, 3.3, Math.cos(a) * 12.5 + 0.7, Math.sin(a) * 12.5 + 0.7, 3.5, C.ink); }
+  b.box(-0.8, -1, 3.4, 0.8, 11, 3.8, C.ink);
+  b.push(new M4().makeRotationZ(-1.1)); b.box(-0.8, -1, 3.8, 0.8, 8, 4.2, C.ink); b.pop();
+  b.cyl(0, 4.2, -0.5, 0.5, 1.2, C.red, 8);
   return { tops: [], solids: [] };
 });
 def('noticeBoard', (b, rng, o = {}) => {
@@ -1128,108 +1127,3 @@ def('painting', (b, rng, o = {}) => {
   return { tops: [], solids: [] };
 });
 
-// ================================================================= office workers
-const SPECIES = ['cat', 'bear', 'bunny', 'mouse', 'dog', 'pig', 'frog', 'fox', 'panda'];
-const FUR = {
-  cat: [C.orange, C.grey, C.cream, C.dark, C.tan], bear: [C.brown, C.woodD, C.tan], bunny: [C.white, C.cream, C.greyL, C.tan],
-  mouse: [C.grey, C.greyL, C.tan], dog: [C.tan, C.brown, C.white, C.wood], pig: [C.pink], frog: [C.green, C.lime],
-  fox: [C.orange], panda: [C.white],
-};
-const SHIRT = [C.red, C.blue, C.green, C.yellow, C.purple, C.orange, C.teal, C.pink, C.white, C.sky, C.lime];
-const PANTS = [C.navy, C.greyD, C.dark, C.brown, C.blue, C.slate];
-
-function critter(b, rng, pose) {
-  const sp = pick(rng, SPECIES), fur = pick(rng, FUR[sp]);
-  const light = sp === 'panda' ? C.white : tint(fur, 0.45);
-  const shirt = pick(rng, SHIRT), pants = pick(rng, PANTS);
-  const dark = sp === 'panda' ? C.ink : tint(fur, -0.35);
-  const sit = pose === 'sit';
-  const hipY = sit ? 50 : 50, chestTop = sit ? 92 : 92;
-  // legs
-  if (sit) {
-    for (const s of [-1, 1]) {
-      b.tube([s * 8, 52, -4], [s * 8, 52, 26], 7, pants, 10);
-      b.sph(s * 8, 52, 26, 7, pants, 7, 7, 10, 6);
-      b.tube([s * 8, 52, 26], [s * 8, 8, 28], 6.5, pants, 10);
-      b.sph(s * 8, 4, 31, 6, C.ink, 4, 8, 10, 6);
-    }
-  } else {
-    for (const s of [-1, 1]) {
-      b.cyl(s * 8, 0, 6, hipY, 6.8, pants, 10);
-      b.sph(s * 8, 4, 3, 6.2, C.ink, 4, 8.5, 10, 6);
-    }
-  }
-  // body
-  b.cyl(0, 0, hipY - 4, hipY + 6, 17.5, pants, 16);
-  b.cyl(0, 0, hipY + 6, chestTop, 18, shirt, 16);
-  b.sph(0, chestTop, 0, 18, shirt, 7, 18, 14, 6);
-  if (rng() < 0.35) { b.box(-2.6, chestTop - 26, 17.6, 2.6, chestTop - 2, 18.6, pick(rng, [C.red, C.navy, C.yellow, C.green])); b.box(-3.2, chestTop - 5, 17.4, 3.2, chestTop - 1, 18.9, pick(rng, [C.red, C.navy])); }
-  // arms
-  for (const s of [-1, 1]) {
-    let hand;
-    if (pose === 'wave' && s > 0) hand = [30, chestTop + 30, 4];
-    else if (sit) hand = [s * 15, chestTop - 16, 30];
-    else hand = [s * 23, chestTop - 34, 3];
-    b.tube([s * 17, chestTop - 3, 0], hand, 5.5, shirt, 10);
-    b.sph(s * 17, chestTop - 3, 0, 5.5, shirt, 5.5, 5.5, 8, 6);
-    b.sph(...hand, 5.8, sp === 'panda' ? C.ink : fur, 5.8, 5.8, 10, 6);
-  }
-  // head
-  const hy = chestTop + 22;
-  b.sph(0, hy, 0, 21, fur, 19.5, 20, 16, 12);
-  if (sp === 'panda') for (const s of [-1, 1]) b.sph(s * 7.5, hy + 2, 15.6, 5.5, C.ink, 6.5, 3, 10, 6);
-  if (sp === 'frog') {
-    for (const s of [-1, 1]) { b.sph(s * 9, hy + 16, 6, 7.5, fur, 7.5, 7.5, 12, 8); b.sph(s * 9, hy + 17, 12.2, 3.6, C.white, 3.6, 2, 10, 6); b.sph(s * 9, hy + 17, 13.8, 2, C.ink, 2, 1.2, 8, 5); }
-    b.box(-8, hy - 7, 18, 8, hy - 6, 19.2, C.ink);
-  } else {
-    for (const s of [-1, 1]) {
-      b.sph(s * 7.5, hy + 2, 17.6, 2.6, C.ink, 3, 1.6, 10, 6);
-      b.sph(s * 6.8, hy + 3, 18.8, 0.8, C.white, 0.8, 0.5, 6, 4);
-    }
-    if (['dog', 'bear', 'fox', 'mouse', 'panda', 'cat'].includes(sp)) b.sph(0, hy - 5, 15, 8, light, 6, 6, 12, 8);
-    if (sp === 'pig') { b.push(new M4().makeTranslation(0, hy - 4, 17).multiply(new M4().makeRotationX(Math.PI / 2))); b.cyl(0, 0, 0, 4, 6, tint(fur, -0.12), 14, 4.5); b.pop(); b.sph(-2, hy - 4, 21.2, 1, C.ink, 1, 1, 6, 4); b.sph(2, hy - 4, 21.2, 1, C.ink, 1, 1, 6, 4); }
-    else b.sph(0, hy - 2.5, 20.5, 2.4, sp === 'bunny' || sp === 'mouse' ? C.pink : C.ink, 2, 1.8, 8, 6);
-    for (const s of [-1, 1]) b.sph(s * 12.5, hy - 3, 14.5, 3.4, C.rose, 2.2, 1.2, 8, 5);
-  }
-  // ears
-  for (const s of [-1, 1]) {
-    switch (sp) {
-      case 'cat': case 'fox':
-        b.tube([s * 11, hy + 13, 0], [s * 15, hy + 28, 0], 7, fur, 4, 0.05);
-        b.tube([s * 11, hy + 14, 2.2], [s * 14.5, hy + 25, 2.2], 4, sp === 'fox' ? C.ink : C.pink, 4, 0.05);
-        break;
-      case 'bear': case 'panda':
-        b.sph(s * 14, hy + 15, -2, 7, dark, 7, 4, 12, 8);
-        break;
-      case 'bunny':
-        b.push(new M4().makeTranslation(s * 7, hy + 14, -2).multiply(new M4().makeRotationZ(-s * 0.18)));
-        b.sph(0, 16, 0, 5.5, fur, 17, 3.5, 12, 8); b.sph(0, 16, 2.4, 3, C.pink, 12, 1.5, 10, 6);
-        b.pop();
-        break;
-      case 'mouse':
-        b.push(new M4().makeTranslation(s * 15, hy + 14, -2).multiply(new M4().makeRotationX(Math.PI / 2)));
-        b.cyl(0, 0, -1.5, 1.5, 11, fur, 18); b.cyl(0, 0, 1.5, 1.8, 7.5, C.pink, 18);
-        b.pop();
-        break;
-      case 'dog':
-        b.sph(s * 18.5, hy - 1, 0, 5.5, dark, 13, 7, 12, 8);
-        break;
-      case 'pig':
-        b.tube([s * 11, hy + 13, 2], [s * 16, hy + 22, 4], 5.5, fur, 4, 0.05);
-        break;
-      default: break;
-    }
-  }
-  if (rng() < 0.25 && sp !== 'frog') {
-    for (const s of [-1, 1]) b.push(new M4().makeTranslation(s * 7.5, hy + 2, 19.2)).ring(0, 0, 0, 4.3, 0.9, C.ink, 14).pop();
-    b.box(-3.5, hy + 2.6, 19.2, 3.5, hy + 3.4, 19.8, C.ink);
-  } else if (rng() < 0.2) {
-    const col = pick(rng, [C.red, C.pink, C.yellow, C.purple]);
-    b.tube([3, hy + 17, 5], [13, hy + 21, 5], 4, col, 6, 0.4);
-    b.tube([3, hy + 17, 5], [-7, hy + 21, 5], 4, col, 6, 0.4);
-  }
-  return { tops: [], solids: [[-24, 0, -24, 24, hy + 30, sit ? 36 : 24]] };
-}
-def('critter', (b, rng) => critter(b, rng, 'stand'));
-def('critterWave', (b, rng) => critter(b, rng, 'wave'));
-def('critterSit', (b, rng) => critter(b, rng, 'sit'));

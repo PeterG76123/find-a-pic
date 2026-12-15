@@ -78,6 +78,44 @@ void main() {
   gl_FragColor = vec4(vn.x * 0.5 + 0.5, vn.y * 0.5 + 0.5, lo / 255.0, hi / 255.0);
 }`;
 
+// One-pass version for the main picture: writes the part info (attachment 0, so picking
+// reads it) and the shaded colour (attachment 1) together, so the geometry is drawn once.
+const VS_MRT = /* glsl */`
+precision highp float;
+uniform mat4 modelMatrix;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+in vec3 position;
+in vec3 normal;
+in vec3 color;
+in float aId;
+out vec3 vCol;
+out vec3 vN;
+out float vId;
+void main() {
+  vCol = color;
+  vId = aId;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+const FS_MRT = /* glsl */`
+precision highp float;
+uniform mat4 viewMatrix;
+in vec3 vCol;
+in vec3 vN;
+in float vId;
+layout(location = 0) out vec4 oInfo;
+layout(location = 1) out vec4 oCol;
+void main() {
+  vec3 n = normalize(vN);
+  float s = 0.75 + 0.25 * max(n.y, 0.0) + 0.13 * max(n.z, 0.0) - 0.02 * max(n.x, 0.0) - 0.12 * max(-n.y, 0.0);
+  oCol = vec4(vCol * s, 1.0);
+  vec3 vn = normalize((viewMatrix * vec4(n, 0.0)).xyz);
+  float id = floor(vId + 0.5);
+  float hi = floor(id / 256.0);
+  oInfo = vec4(vn.x * 0.5 + 0.5, vn.y * 0.5 + 0.5, (id - hi * 256.0) / 255.0, hi / 255.0);
+}`;
+
 const VS_QUAD = /* glsl */`
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -91,22 +129,33 @@ uniform vec3 uInk;
 varying vec2 vUv;
 float gid(vec4 c) { return floor(c.b * 255.0 + 0.5) + 256.0 * floor(c.a * 255.0 + 0.5); }
 vec3 gn(vec4 c) { vec2 xy = c.rg * 2.0 - 1.0; return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy)))); }
-void main() {
-  vec4 c0 = texture2D(tInfo, vUv);
+float inkAt(vec2 uv) {
+  vec4 c0 = texture2D(tInfo, uv);
   float i0 = gid(c0);
   vec3 n0 = gn(c0);
   float e = 0.0;
   for (int k = 0; k < 8; k++) {
     float a = float(k) * 0.7853982;
     vec2 o = vec2(cos(a), sin(a)) * uRad * uTexel;
-    vec4 c1 = texture2D(tInfo, vUv + o);
+    vec4 c1 = texture2D(tInfo, uv + o);
     float i1 = gid(c1);
     if (abs(i1 - i0) > 0.5) e += 1.0;
     else if (i0 > 0.5 && dot(n0, gn(c1)) < 0.86) e += 1.0;
   }
-  float a = clamp(e / 2.5, 0.0, 1.0) * uAlpha;
-  gl_FragColor = vec4(uInk, a);
-}`;
+  return clamp(e / 2.5, 0.0, 1.0) * uAlpha;
+}
+#ifdef COMPOSE
+uniform sampler2D tCol;
+uniform vec3 uSky;
+void main() {
+  vec4 info = texture2D(tInfo, vUv);
+  vec3 col = gid(info) > 0.5 ? texture2D(tCol, vUv).rgb : uSky;
+  gl_FragColor = vec4(mix(col, uInk, inkAt(vUv)), 1.0);
+}
+#else
+void main() { gl_FragColor = vec4(uInk, inkAt(vUv)); }
+#endif
+`;
 
 export class GL {
   constructor(canvas) {
@@ -132,11 +181,17 @@ export class GL {
       vertexShader: VS_QUAD, fragmentShader: FS_INK, transparent: true, depthTest: false, depthWrite: false,
       uniforms: { tInfo: { value: null }, uTexel: { value: new THREE.Vector2() }, uRad: { value: 1 }, uAlpha: { value: 1 }, uInk: { value: INK } },
     });
+    this.mrtMat = new THREE.RawShaderMaterial({ vertexShader: VS_MRT, fragmentShader: FS_MRT, glslVersion: THREE.GLSL3 });
+    this.composeMat = new THREE.ShaderMaterial({
+      vertexShader: VS_QUAD, fragmentShader: FS_INK, depthTest: false, depthWrite: false, defines: { COMPOSE: 1 },
+      uniforms: { tInfo: { value: null }, tCol: { value: null }, uSky: { value: new THREE.Color() }, uTexel: { value: new THREE.Vector2() }, uRad: { value: 1 }, uAlpha: { value: 1 }, uInk: { value: INK } },
+    });
+    this.quadMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.inkMat);
     this.quad = new THREE.Scene();
-    this.quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.inkMat));
+    this.quad.add(this.quadMesh);
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    this.infoRT = null;
+    this.infoRT = null; // the main picture's render target: [info, colour]
     this.w = 1; this.h = 1;
   }
 
@@ -146,7 +201,7 @@ export class GL {
     this.w = w; this.h = h;
     this.r.setSize(w, h, false);
     if (this.infoRT) this.infoRT.dispose();
-    this.infoRT = makeInfoRT(w, h);
+    this.infoRT = makeInfoRT(w, h, 2);
   }
 
   setFrustum(u0, u1, v0, v1) {
@@ -160,7 +215,7 @@ export class GL {
   draw(u0, u1, v0, v1, clip, ink, bg, sky) {
     const r = this.r, { w, h } = this;
     this.setFrustum(u0, u1, v0, v1);
-    this.scene.overrideMaterial = this.infoMat;
+    this.scene.overrideMaterial = this.mrtMat;
     r.setRenderTarget(this.infoRT);
     r.setClearColor(0x000000, 0);
     r.clear(true, true, false);
@@ -175,11 +230,16 @@ export class GL {
     if (cw <= 0 || ch <= 0) return;
     r.setScissorTest(true);
     r.setScissor(cx, h - cy - ch, cw, ch);
-    r.setClearColor(sky, 1);
-    r.clear(true, true, false);
-    this.scene.overrideMaterial = this.colMat;
-    r.render(this.scene, this.cam);
-    this.drawInk(this.infoRT, w, h, ink);
+    const u = this.composeMat.uniforms;
+    u.tInfo.value = this.infoRT.textures[0];
+    u.tCol.value = this.infoRT.textures[1];
+    u.uSky.value.set(sky);
+    u.uTexel.value.set(1 / w, 1 / h);
+    u.uRad.value = ink.rad;
+    u.uAlpha.value = ink.alpha;
+    this.quadMesh.material = this.composeMat;
+    r.render(this.quad, this.quadCam);
+    this.quadMesh.material = this.inkMat;
     r.setScissorTest(false);
   }
 
@@ -325,9 +385,9 @@ export class GL {
   }
 }
 
-function makeInfoRT(w, h) {
+function makeInfoRT(w, h, count = 1) {
   const rt = new THREE.WebGLRenderTarget(w, h, {
-    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, generateMipmaps: false,
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, generateMipmaps: false, count,
   });
   return rt;
 }
