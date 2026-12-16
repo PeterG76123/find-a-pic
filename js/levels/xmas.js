@@ -86,7 +86,7 @@ const CAPS = {
 
 export const xmasLevel = {
   id: 'xmas',
-  version: 7,
+  version: 8,
   name: "Santa's Workshop",
   blurb: 'Elves making, baking and wrapping: the workshop, bakery, post room, stable and sleigh.',
   targets: TYPES,

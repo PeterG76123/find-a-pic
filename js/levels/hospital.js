@@ -54,7 +54,7 @@ const CAPS = { critterUse_clipboard: 4, critterUse_stethoscope: 3, kidUse_teddy:
 
 export const hospitalLevel = {
   id: 'hospital',
-  version: 4,
+  version: 5,
   name: 'Hospital',
   blurb: 'A round reception, wards, the nursery, X-ray, an operating theatre, and a helicopter outside.',
   targets: TYPES,

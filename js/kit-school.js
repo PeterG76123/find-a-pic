@@ -15,12 +15,14 @@ const BRIGHT = [C.red, C.blue, C.yellow, C.green, C.orange, C.purple, C.teal, C.
 TARGET_INFO.soccerBall = { label: 'Footballs', icon: { rot: 0.4 } };
 TARGET_INFO.microscope = { label: 'Microscopes', icon: { rot: 0.6 } };
 
+const ICO = (() => { const t = (1 + Math.sqrt(5)) / 2; return [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]; })();
 def('soccerBall', (b, rng) => {
   const r = 5.6;
-  b.sph(0, r, 0, r, C.white, r, r, 16, 12);
-  const pts = [[0, 1, 0], [0, 0.45, 0.89], [0.85, 0.45, 0.28], [0.53, 0.45, -0.72], [-0.53, 0.45, -0.72], [-0.85, 0.45, 0.28], [0, -0.3, 0.95], [0.9, -0.3, 0.3], [-0.9, -0.3, 0.3]];
-  for (const [x, y, z] of pts) b.sph(x * r * 0.97, r + y * r * 0.97, z * r * 0.97, 1.7, C.ink, 1.7, 1.7, 8, 6);
-  if (rng() < 0.4) b.ring(0, r, 0, r * 1.002, 0.25, pick(rng, [C.red, C.blue]), 16);
+  b.push(new M4().makeTranslation(0, r, 0).multiply(new M4().makeRotationFromEuler(new THREE.Euler(rng() * 3, rng() * 3, 0))));
+  b.sph(0, 0, 0, r, C.white, r, r, 18, 12);
+  const dark = rng() < 0.75 ? C.ink : pick(rng, [C.blue, C.red]);
+  for (const d of ICO) b.patch(0, 0, 0, r, d, 0.36, dark, 5); // pentagons painted on the ball
+  b.pop();
   return {};
 });
 def('microscope', (b, rng) => {

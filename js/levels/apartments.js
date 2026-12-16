@@ -57,7 +57,7 @@ const CAPS = { homeLounge: 14, clothesRack: 8, knittingBasket: 6, seatingSet: 14
 
 export const apartmentsLevel = {
   id: 'apartments',
-  version: 4,
+  version: 5,
   name: 'Apartments',
   blurb: 'A stepped apartment block with the roofs off: a dozen flats, each with its own tenant, and a pool.',
   targets: TYPES,

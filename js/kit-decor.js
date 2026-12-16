@@ -235,11 +235,20 @@ def('globeDesk', (b, rng) => {
   b.cyl(0, 0, 0, 1.2, 5, C.woodD, 16);
   b.tube([0, 1.2, 0], [0, 4, 0], 0.7, C.yellow, 6);
   b.push(new M4().makeTranslation(0, 12, 0).multiply(new M4().makeRotationZ(0.4)));
-  b.sph(0, 0, 0, 7.5, C.blue, 7.5, 7.5, 18, 12);
-  for (let i = 0; i < 6; i++) {
-    const a = rng() * P * 2, e = rr(rng, -0.8, 0.9);
-    b.sph(Math.cos(a) * Math.cos(e) * 6.4, Math.sin(e) * 6.4, Math.sin(a) * Math.cos(e) * 6.4, rr(rng, 2.2, 3.4), C.green, rr(rng, 1.8, 2.8), rr(rng, 2.2, 3.4), 10, 7);
+  const R = 7.5;
+  b.sph(0, 0, 0, R, C.blue, R, R, 18, 12);
+  // continents painted on: each is a few overlapping patches sharing one outline
+  const spin = rng() * P * 2;
+  const lands = [[0.3, 0.5, 0.5, 3], [1.9, 0.35, 0.42, 3], [2.4, -0.45, 0.36, 2], [4.0, 0.4, 0.55, 3], [4.6, -0.3, 0.3, 2], [5.6, -0.6, 0.28, 2], [3.2, 1.2, 0.3, 2]];
+  for (const [lon, lat, size, n] of lands) {
+    b.inkGroup();
+    for (let i = 0; i < n; i++) {
+      const lo = lon + spin + rr(rng, -size, size) * 0.8, la = Math.max(-1.3, Math.min(1.3, lat + rr(rng, -size, size) * 0.7));
+      b.patch(0, 0, 0, R * (1 + i * 0.002), [Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)], size * rr(rng, 0.55, 0.85), i === n - 1 && rng() < 0.3 ? C.tan : C.green);
+    }
+    b.inkGroup(false);
   }
+  b.patch(0, 0, 0, R, [0, 1, 0], 0.28, C.white); b.patch(0, 0, 0, R, [0, -1, 0], 0.32, C.white); // ice caps
   b.arc(0, 0, 0, 8.6, 0.5, C.yellow, P * 1.2, -P * 0.6 - P / 2);
   b.pop();
   return {};

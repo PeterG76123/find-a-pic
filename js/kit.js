@@ -63,6 +63,8 @@ const G = {
   cone: (k, n) => cached(`cone${k}_${n}`, () => new THREE.CylinderGeometry(k, 1, 1, n).translate(0, 0.5, 0)),
   sph: (w, h) => cached(`sph${w}_${h}`, () => new THREE.SphereGeometry(1, w, h)),
   torus: (k, n, m) => cached(`tor${k}_${n}_${m}`, () => new THREE.TorusGeometry(1, k, m, n)),
+  // A spherical cap around +y spanning angle a: paint that lies on a ball's surface.
+  cap: (a, n) => cached(`cap${a}_${n}`, () => new THREE.SphereGeometry(1, n, 3, 0, Math.PI * 2, 0, a)),
 };
 const qY = (a) => new Q().setFromAxisAngle(new V3(0, 1, 0), a);
 // Fewer segments for small round things: nobody can tell a 1 cm bead has 8 sides, and
@@ -114,6 +116,16 @@ export class B {
     const m = Math.max(rx, ry, rz);
     w = segs(m, w); h = Math.max(4, Math.min(h, Math.round(w * 0.7)));
     return this.add(G.sph(w, h), new M4().makeTranslation(x, y, z).scale(new V3(rx, ry, rz)), col);
+  }
+  // A patch painted on the surface of a ball centred at (x, y, z) with radius r: a cap
+  // facing direction dir, spanning angle a (radians from its middle to its edge). It sits
+  // a hair above the ball, so it reads as a pattern and not a lump. n = 5 makes a pentagon.
+  // r may be [rx, ry, rz] for a squashed ball (dir is then the direction on the unit ball).
+  patch(x, y, z, r, dir, a, col, n = 12) {
+    const d = new V3(...dir).normalize(), q = new Q().setFromUnitVectors(UPV, d);
+    const [kx, ky, kz] = (Array.isArray(r) ? r : [r, r, r]).map((v) => v * 1.012);
+    const m = new M4().makeTranslation(x, y, z).scale(new V3(kx, ky, kz)).multiply(new M4().makeRotationFromQuaternion(q));
+    return this.add(G.cap(Math.round(a * 100) / 100, n), m, col);
   }
   // Ring standing upright in the x-y plane (rotate it for other directions).
   ring(x, y, z, R, r, col, n = 18) {
@@ -339,10 +351,18 @@ def('banana', (b) => {
   b.sph(7, 3, 0, 0.9, C.brown, 0.9, 0.9, 6, 4);
   return {};
 });
+const LEAF = (() => { const p = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push(t, Math.sin(t * Math.PI) * 0.42); } for (let i = 7; i > 0; i--) { const t = i / 8; p.push(t, -Math.sin(t * Math.PI) * 0.42); } return p; })();
 def('apple', (b, rng) => {
-  b.sph(0, 3.8, 0, 4, pick(rng, [C.red, C.green, C.lime]), 3.7);
-  b.tube([0, 7, 0], [0.4, 8.6, 0], 0.35, C.brown, 6);
-  b.sph(1.4, 8, 0, 1.6, C.leaf, 0.4, 0.9, 8, 4);
+  const col = pick(rng, [C.red, C.red, C.green, C.lime]), R = [4.2, 3.9, 4.2];
+  b.inkGroup(); // the hollow and the shine are paint on the skin: no ink line round them
+  b.sph(0, 3.9, 0, R[0], col, R[1], R[2], 18, 12);
+  b.patch(0, 3.9, 0, R, [0, 1, 0], 0.4, tint(col, -0.22)); // the hollow round the stalk
+  b.patch(0, 3.9, 0, R, [-0.6, 0.55, 0.6], 0.17, tint(col, 0.55)); // shine
+  b.inkGroup(false);
+  b.curve('appleStalk', [[0, 7.3, 0], [0.2, 8.4, 0], [0.8, 9.4, 0]], 0.38, C.brown, 6);
+  b.push(new M4().makeTranslation(0.4, 8.6, 0).multiply(new M4().makeRotationFromEuler(new THREE.Euler(-1.1, rng() * Math.PI * 2, 0.35, 'YXZ'))));
+  b.shape('appleLeaf', LEAF, 0, 0, 3.6, 3.6, -0.15, 0.15, C.leaf);
+  b.pop();
   return {};
 });
 def('donut', (b, rng) => {
