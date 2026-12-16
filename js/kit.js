@@ -1012,11 +1012,23 @@ def('backWall', (b, rng, o = {}) => {
   const w = o.w, h = o.h || 290, col = o.col || C.cream;
   const T = 16;
   b.box(-w / 2, 0, -T, w / 2, h, 0, col);
-  b.box(-w / 2, h, -T, w / 2, h + 4, 2, C.slate);
+  b.box(-w / 2, h, -T, w / 2, h + 4, 2, o.winter ? C.white : C.slate);
+  if (o.winter) for (let x = -w / 2 + 20; x < w / 2 - 20; x += rr(rng, 40, 90)) b.sph(x, h + 4, -6, rr(rng, 20, 40), C.white, rr(rng, 4, 7), 9, 10, 6);
   b.box(-w / 2, 0, 0, w / 2, 10, 1.5, tint(col, -0.3));
   // windows: [x0, x1]
   for (const [x0, x1] of o.windows || []) {
-    b.box(x0, 95, 0, x1, 250, 0.4, C.sky);
+    b.box(x0, 95, 0, x1, 250, 0.4, o.winter ? '#9db9e6' : C.sky);
+    if (o.winter) { // snowy hills, little pine trees and falling snow outside
+      for (let x = x0; x < x1 - 1; x += 30) b.box(x, 95, 0.4, Math.min(x1, x + 30), 95 + rr(rng, 14, 30), 0.7, C.white);
+      for (let i = 0; i < Math.round((x1 - x0) / 45); i++) {
+        const tx = rr(rng, x0 + 8, x1 - 8), ty = 108 + rr(rng, 0, 10), th = rr(rng, 30, 55);
+        b.box(tx - 1.5, ty - 6, 0.7, tx + 1.5, ty + 2, 0.9, C.brown);
+        b.shape('tri', [-1, 0, 1, 0, 0, 1], tx, ty, th * 0.32, th, 0.8, 1.0, '#4f9a6a');
+        b.shape('tri', [-1, 0, 1, 0, 0, 1], tx, ty + th * 0.62, th * 0.16, th * 0.38, 1.0, 1.1, C.white);
+      }
+      for (let i = 0; i < Math.round((x1 - x0) / 9); i++) b.sph(rr(rng, x0 + 3, x1 - 3), rr(rng, 125, 246), 1.2, rr(rng, 1, 2), C.white, undefined, 0.3, 6, 4);
+      b.sph((x0 + x1) / 2 + rr(rng, -30, 30), 228, 0.6, 9, '#fff6cf', 9, 0.2, 14, 8);
+    }
     b.box(x0 - 4, 90, 0, x1 + 4, 95, 9, C.white); // sill
     b.box(x0 - 4, 250, 0, x1 + 4, 255, 2.5, C.white);
     b.box(x0 - 4, 95, 0, x0, 250, 2.5, C.white);
@@ -1025,7 +1037,7 @@ def('backWall', (b, rng, o = {}) => {
     for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n; b.box(x - 2, 95, 0, x + 2, 250, 2, C.white); }
     b.box(x0, 170, 0, x1, 173, 2, C.white);
     // clouds and a far skyline
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < (o.winter ? 0 : n); i++) {
       const cx = x0 + (x1 - x0) * (i + 0.5) / n;
       b.box(cx - 25, 95, 0.4, cx - 8, 95 + rr(rng, 25, 60), 0.6, C.greyL);
       b.box(cx - 4, 95, 0.4, cx + 18, 95 + rr(rng, 30, 70), 0.6, tint(C.sky, -0.12));

@@ -7,7 +7,9 @@ A hidden-object game. You get one giant colouring-book picture, and you zoom dee
 - Every picture is a real 3D scene built in code from simple shapes (`js/kit.js`) and drawn with WebGL in a cartoon colouring-book style: flat colours with ink outlines. The camera has no perspective (isometric style), so things at the back are the same size as things at the front. The picture is redrawn at screen resolution every frame, so it stays sharp at any zoom.
 - The objects you search for are built and drawn exactly like the furniture around them, so they sit properly in the scene: a keyboard can be half hidden behind a monitor. Every hidden object is checked to be at least half visible.
 - Find an object and it lifts out of the picture and flies down into its counter.
-- Level 1, **Busy Office**: a whole office floor with lifts, a reception desk, corridors, a kitchen, a meeting room, the manager's office, desk pods, a copy room and a lounge, packed with furniture and lots of cute animal office workers. Find 20 each of staplers, pens, keyboards, scissors and mugs (100 total).
+- Each picture has **8 sets** of things to find, 3 on your list at a time. Finish a set (with fireworks) and the next one takes its place. The first 5 sets have 20 each, then 15, 12 and 10. Tapping something from a later set costs nothing, but it doesn't count yet.
+- **Santa's Workshop**: the Great Hall with the big tree and fireplace, a gingerbread bakery, the post room, Santa's office, the toy workshop, a paint and test room, the reindeer stable and the sleigh loading bay, full of elves. Find candy canes, bells, gingerbread, cocoa mugs, snowmen, drums, rubber ducks and jack-in-the-boxes.
+- **Busy Office**: a whole office floor with lifts, a reception desk, corridors, a kitchen, a meeting room, the manager's office, desk pods, a copy room and a lounge, packed with furniture and lots of cute animal office workers. Find mugs, staplers, pens, keyboards, scissors, puzzle cubes, rubber ducks and lava lamps.
 - Every desk has its owner's things on it: photo frames with different pictures, holiday souvenirs (Eiffel tower, snow globe, windmill, lucky cat, palm island), fish tanks, vases of flowers, bonsai, toys, lunch and more. Nothing in the clutter looks like one of the objects to find (no pencils, markers, cups or pen pots).
 - The objects to find only sit where they belong: keyboards in front of monitors, mugs on desks, counters and tables, pens and staplers on desks, reception and filing cabinets. Never on the floor.
 - Rooms are furnished by hand, then every leftover patch of floor is filled with arranged groups (sofa sets on rugs, café tables, plant corners, print stations, storage corners) and then with single props, each capped so nothing repeats too often.
@@ -39,5 +41,7 @@ npx serve -p 5180
 | `js/world.js` | Builds a level: placing models, filling rooms, surfaces and clutter, hiding the objects fairly |
 | `js/levels/office.js` | Busy Office floor plan and furniture |
 | `js/view.js` | Camera, touch and mouse input, effects (hints, misses, objects flying to their counter) |
-| `js/main.js` | Menus, HUD, game rules, hints, saving |
+| `js/main.js` | Menus, HUD, game rules (sets on the list, hints), saving |
+| `js/kit-xmas.js` | Santa's Workshop: objects to find, toys, bakery, sleigh, reindeer, tree, fireplace |
+| `js/levels/xmas.js` | Santa's Workshop floor plan |
 | `js/audio.js` | Synthesised sound effects |

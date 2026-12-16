@@ -37,7 +37,7 @@ export function projBox(b) {
 
 export const INK = new THREE.Color('#26232a');
 // Ids at or above this belong to hidden objects: (id - TARGET_BASE) >> 6 is the object index.
-export const TARGET_BASE = 0xe000;
+export const TARGET_BASE = 0xc000; // room for 256 objects to find (64 part ids each)
 
 // ---------------------------------------------------------------- shaders
 const VS = /* glsl */`

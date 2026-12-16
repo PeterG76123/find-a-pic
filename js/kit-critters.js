@@ -17,6 +17,12 @@ const SHIRT = [C.red, C.blue, C.green, C.yellow, C.purple, C.orange, C.teal, C.p
 const PANTS = [C.navy, C.greyD, C.dark, C.brown, C.blue, C.slate];
 const S_HI = [18, 12], S_MD = [12, 8], S_LO = [8, 5];
 
+// Dress code for the level being built: null (office clothes) or 'elf' (Santa's workshop).
+let THEME = null;
+export function setCritterTheme(t) { THEME = t; }
+const ELF_SHIRT = [C.green, C.red, '#2f8a4e', C.green, '#c8423c'];
+const ELF_PANTS = [C.red, C.green, C.brown, '#2f8a4e', C.dark];
+
 // pose: 'stand' | 'wave' | 'sit' | 'carry' | 'phone', or 'use' with o.use = the object type
 // being used (mug, scissors, pen, stapler, keyboard). A critter using something leaves a
 // 'hand_<type>' slot where that object goes, held big and clear in front of its tummy.
@@ -28,12 +34,18 @@ export const HOLD = {
   pen: [-2, PY + 21.7, 25, Math.PI - 0.35, 1.35],
   stapler: [-1, PY + 20.4, 25, 0.35, 1.35],
   keyboard: [0, PY + 19.5, 24, 0, 1],
+  bell: [21, PY + 27, 15, 0.5, 1.4], // rung up beside the head
+  cocoaMug: [4, PY + 21, 23, 0, 1.35],
 };
 function critter(b, rng, pose, o = {}) {
-  const sp = o.sp || pick(rng, SPECIES), fur = pick(rng, FUR[sp]);
+  const santa = !!o.santa, elf = THEME === 'elf' && !santa;
+  const sp = santa ? 'bear' : o.sp || pick(rng, SPECIES), fur = santa ? C.tan : pick(rng, FUR[sp]);
   const light = sp === 'panda' ? C.white : tint(fur, 0.5);
   const dark = sp === 'panda' ? C.ink : tint(fur, -0.3);
-  const shirt = pick(rng, SHIRT), pants = pick(rng, PANTS), paw = sp === 'panda' ? C.ink : fur;
+  let shirt = pick(rng, SHIRT), pants = pick(rng, PANTS);
+  const paw = sp === 'panda' ? C.ink : fur;
+  if (elf) { shirt = pick(rng, ELF_SHIRT); pants = pick(rng, ELF_PANTS.filter((c) => c !== shirt)); }
+  if (santa) { shirt = C.red; pants = C.red; }
   const sit = pose === 'sit';
   const py = sit ? 54 : 34; // pelvis
   const sph = (x, y, z, rx, col, ry = rx, rz = rx, s = S_MD) => b.sph(x, y, z, rx, col, ry, rz, s[0], s[1]);
@@ -53,8 +65,23 @@ function critter(b, rng, pose, o = {}) {
   // ---- body: round hips and a round tummy
   sph(0, py + 3, 0, 15.5, pants, 11, 13.5, S_HI);
   sph(0, py + 18, 0, 16.5, shirt, 17, 14, S_HI);
-  if (!['frog', 'pig'].includes(sp) && rng() < 0.5) sph(0, py + 16, 9.5, 9, tint(shirt, 0.35), 10, 4.5);
-  const tie = rng() < 0.3;
+  if (!elf && !santa && !['frog', 'pig'].includes(sp) && rng() < 0.5) sph(0, py + 16, 9.5, 9, tint(shirt, 0.35), 10, 4.5);
+  if (santa) { // fur trim, black belt with a buckle
+    b.cyl(0, 0, py + 4, py + 9, 17.2, C.white, 22, 14.6);
+    b.cyl(0, 0, py + 13, py + 18, 17.6, C.ink, 22, 15);
+    b.box(-4, py + 12.4, 14.4, 4, py + 18.6, 15.6, '#f2c14e');
+    b.box(-2.2, py + 18.6, 12.6, 2.2, py + 33, 14.4, C.white);
+  }
+  if (elf) { // pointed elf collar
+    const cc = shirt === C.green || shirt === '#2f8a4e' ? C.red : C.green;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * P * 2 + 0.2;
+      b.push(new M4().makeTranslation(Math.sin(a) * 10, py + 32.5, Math.cos(a) * 9).multiply(new M4().makeRotationY(a)).multiply(new M4().makeRotationX(0.9)));
+      b.cone(0, 0, 0, 8, 3.2, 0.05, i % 2 ? cc : C.white, 4);
+      b.pop();
+    }
+  }
+  const tie = !elf && !santa && rng() < 0.3;
   if (tie) {
     const tc = pick(rng, [C.red, C.navy, C.yellow, C.green, C.pink]);
     b.push(new M4().makeTranslation(0, py + 30, 12.6).multiply(new M4().makeRotationX(-0.45)));
@@ -74,11 +101,12 @@ function critter(b, rng, pose, o = {}) {
     case 'phone': hands = [[-20, py + 6, 6], [13, py + 46, 15]]; break;
     case 'use':
       switch (o.use) {
-        case 'mug': hands = [[-6, py + 20, 22], [14.5, py + 26, 23]]; break; // left paw under the mug, right on its handle
+        case 'mug': case 'cocoaMug': hands = [[-6, py + 20, 22], [14.5, py + 26, 23]]; break; // left paw under the mug, right on its handle
         case 'scissors': hands = [[-17, py + 21, 24], [14.5, py + 23, 25.5]]; break;
         case 'pen': hands = [[-15, py + 19, 24], [13, py + 24.5, 30]]; break;
         case 'stapler': hands = [[-13, py + 18, 24], [7.5, py + 26, 25]]; break;
         case 'keyboard': hands = [[-24, py + 20.5, 24], [24, py + 20.5, 24]]; break;
+        case 'bell': hands = [[-20, py + 6, 5], [22.6, py + 40.5, 15.5]]; break;
         default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
       }
       break;
@@ -207,8 +235,21 @@ function critter(b, rng, pose, o = {}) {
     default: break;
   }
   // ---- accessories
-  const acc = rng();
-  if (acc < 0.18 && sp !== 'frog') { // round glasses
+  const acc = elf || santa ? 2 : rng();
+  if (elf || santa) { // floppy pointed hat with a fur band and a pompom
+    const hc = santa ? C.red : pick(rng, shirt === C.red || shirt === '#c8423c' ? [C.green, '#2f8a4e'] : [C.red, '#c8423c']);
+    const lean = (rng() < 0.5 ? -1 : 1) * rr(rng, 0.35, 0.6);
+    b.cyl(0, 0, hy + 8, hy + 15, R * 0.97, santa ? C.white : tint(hc, 0.55), 22);
+    b.push(new M4().makeTranslation(0, hy + 14, hz).multiply(new M4().makeRotationZ(lean)));
+    b.cone(0, 0, 0, santa ? 26 : 34, R * 0.9, 0.06, hc, 16);
+    sph(0, santa ? 27 : 35, 0, 4.6, C.white, 4.6, 4.6, S_LO);
+    b.pop();
+    if (santa) { // beard and moustache
+      sph(0, hy - 13, hz + 12, 15, C.white, 12, 9, S_HI);
+      for (const s of [-1, 1]) sph(s * 5, hy - 6.5, fz(0, -6) + 1.5, 5.5, C.white, 2.8, 2.4);
+      for (const s of [-1, 1]) b.ring(s * eyeX, eyeY, fz(eyeX, 1) + 1.8, 4.2, 0.6, '#f2c14e', 16);
+    }
+  } else if (acc < 0.18 && sp !== 'frog') { // round glasses
     for (const s of [-1, 1]) b.ring(s * eyeX, eyeY, fz(eyeX, 1) + 1.8, 4.6, 0.7, C.ink, 16);
     b.box(-3.4, eyeY + 0.4, fz(0, 1) + 0.4, 3.4, eyeY + 1.4, fz(0, 1) + 1.4, C.ink);
   } else if (acc < 0.34) { // bow
@@ -230,14 +271,14 @@ function critter(b, rng, pose, o = {}) {
     for (let i = 0; i < 5; i++) { const a = i * P * 2 / 5; sph(-13 + Math.cos(a) * 2.8, hy + 13 + Math.sin(a) * 2.8, fz(13, 13) - 1, 2.2, col, 2.2, 1.2, S_LO); }
     sph(-13, hy + 13, fz(13, 13), 1.6, C.yellow, 1.6, 1.2, S_LO);
   }
-  const top = hy + R + (sp === 'bunny' ? 34 : sp === 'cat' || sp === 'fox' ? 14 : 8);
+  const top = hy + R + (elf ? 32 : sp === 'bunny' ? 34 : sp === 'cat' || sp === 'fox' ? 14 : 8);
   const out = { tops: [], solids: [[-24, 0, -24, 24, top, sit ? 36 : 24]] };
   if (pose === 'use' && HOLD[o.use]) {
     const h = HOLD[o.use];
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
     out.slots = { ['hand_' + o.use]: [[h[0], h[1], h[2], h[3], h[4]]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', keyboard: 'pizzaBox' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern' }[o.use] || null;
   }
   return out;
 }
@@ -246,4 +287,6 @@ def('critterWave', (b, rng, o) => critter(b, rng, 'wave', o));
 def('critterSit', (b, rng, o) => critter(b, rng, 'sit', o));
 def('critterCarry', (b, rng, o) => critter(b, rng, 'carry', o));
 def('critterPhone', (b, rng, o) => critter(b, rng, 'phone', o));
+def('santaSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, santa: true }));
+def('santaWave', (b, rng, o) => critter(b, rng, 'wave', { ...o, santa: true }));
 for (const t of Object.keys(HOLD)) def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t }));

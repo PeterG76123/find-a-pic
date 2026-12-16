@@ -79,9 +79,9 @@ button { font-family: inherit; }
 .level-card.locked { opacity: .55; box-shadow: none; padding: 16px; text-align: center; font-weight: 800; background: #f1eee4; border-style: dashed; }
 
 /* ---------- intro */
-.intro-targets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 8px; }
+.intro-targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 8px; }
 .intro-targets div { display: flex; flex-direction: column; align-items: center; font-size: 13px; font-weight: 800; }
-.intro-targets canvas { width: 100%; max-width: 70px; aspect-ratio: 1; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
+.intro-targets canvas { width: 100%; max-width: 96px; aspect-ratio: 1; background: #fff; border: 3px solid var(--ink); border-radius: 12px; }
 
 /* ---------- HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
@@ -133,6 +133,11 @@ button { font-family: inherit; }
 .chip canvas { width: 76px; height: 60px; }
 .chip .n { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .chip.bump { animation: bump .35s; }
+.chip.swap { animation: swapIn .6s; }
+@keyframes swapIn { 0% { transform: scale(0.2) rotate(-20deg); opacity: 0; } 70% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); } }
+.chip .empty { width: 76px; height: 60px; display: grid; place-items: center; font-size: 34px; color: var(--accent); -webkit-text-stroke: 2px var(--ink); }
+.intro-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; margin: 4px 0 2px; font-weight: 800; font-size: 15px; }
+.intro-next canvas { width: 40px; height: 40px; }
 @keyframes bump { 40% { transform: scale(1.18); } }
 .chip.done { background: #d8f5d3; }
 .chip.done::after {

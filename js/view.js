@@ -23,7 +23,7 @@ export class View {
     this.vx = 0; this.vy = 0;
     this.dirty = true;
     this.fly = null; this.attract = false; this.attractT = 0;
-    this.pops = []; this.misses = []; this.flyers = []; this.hint = null;
+    this.pops = []; this.misses = []; this.flyers = []; this.hint = null; this.sparks = []; this.bursts = [];
     this.inputEnabled = false;
     this.onTap = null;
     this.resize();
@@ -47,24 +47,50 @@ export class View {
 
   setScene(scene) {
     this.scene = scene;
-    this.pops = []; this.misses = []; this.flyers = []; this.hint = null; this.fly = null;
+    this.pops = []; this.misses = []; this.flyers = []; this.hint = null; this.fly = null; this.sparks = []; this.bursts = [];
     this.fit();
   }
 
-  get zMin() { return this.scene ? Math.min(this.sw / this.scene.W, this.sh / this.scene.H) : 1; }
+  // Screen margins (CSS px) covered by the HUD. Every part of the picture can be moved
+  // into the clear area between them, and "fit" shows the whole picture inside it.
+  setInsets(top = 0, bottom = 0) {
+    const wasFit = this.scene && this.z <= this.zMin * 1.001;
+    this.insets = { top, bottom };
+    if (!this.scene) return;
+    if (wasFit) this.fit(); else this.clampView();
+    this.dirty = true;
+  }
+  get area() {
+    const i = this.insets || { top: 0, bottom: 0 };
+    return { x0: 0, x1: this.sw, y0: i.top, y1: Math.max(i.top + 50, this.sh - i.bottom) };
+  }
+  get zMin() {
+    if (!this.scene) return 1;
+    const a = this.area;
+    return Math.min((a.x1 - a.x0) / this.scene.W, (a.y1 - a.y0) / this.scene.H);
+  }
+  // View centre that puts the middle of the picture in the middle of the clear area.
+  centreFor(z) {
+    const a = this.area;
+    return [this.scene.W / 2 - ((a.x0 + a.x1) / 2 - this.sw / 2) / z, this.scene.H / 2 - ((a.y0 + a.y1) / 2 - this.sh / 2) / z];
+  }
 
   fit() {
     this.z = this.zMin;
-    this.cx = this.scene.W / 2; this.cy = this.scene.H / 2;
+    [this.cx, this.cy] = this.centreFor(this.z);
     this.dirty = true;
   }
 
   clampView() {
-    const { W, H } = this.scene;
+    const { W, H } = this.scene, a = this.area;
     this.z = clamp(this.z, this.zMin, Z_MAX);
-    const hw = this.sw / 2 / this.z, hh = this.sh / 2 / this.z;
-    this.cx = W <= 2 * hw ? W / 2 : clamp(this.cx, hw, W - hw);
-    this.cy = H <= 2 * hh ? H / 2 : clamp(this.cy, hh, H - hh);
+    const z = this.z, [mx, my] = this.centreFor(z);
+    // the picture's edges may come as far in as the edges of the clear area
+    const lo = (s0, half) => (half - s0) / z;
+    if (W * z <= a.x1 - a.x0) this.cx = mx;
+    else this.cx = clamp(this.cx, lo(a.x0, this.sw / 2), W - (a.x1 - this.sw / 2) / z);
+    if (H * z <= a.y1 - a.y0) this.cy = my;
+    else this.cy = clamp(this.cy, lo(a.y0, this.sh / 2), H - (a.y1 - this.sh / 2) / z);
   }
 
   toWorld(sx, sy) { return [this.cx + (sx - this.sw / 2) / this.z, this.cy + (sy - this.sh / 2) / this.z]; }
@@ -84,7 +110,7 @@ export class View {
     this.fly = { x0: this.cx, y0: this.cy, z0: this.z, x1: x, y1: y, z1: clamp(z, this.zMin, Z_MAX), t: 0, d: ms / 1000 };
   }
   zoomBy(f) { this.flyTo(this.cx, this.cy, this.z * f, 250); }
-  zoomFit() { this.flyTo(this.scene.W / 2, this.scene.H / 2, this.zMin, 400); }
+  zoomFit() { const [x, y] = this.centreFor(this.zMin); this.flyTo(x, y, this.zMin, 400); }
 
   // ------------------------------------------------------------------ input
   bindInput() {
@@ -187,6 +213,22 @@ export class View {
   addMiss(sx, sy, text) { this.misses.push({ sx, sy, text, age: 0 }); }
   setHint(t, secs = 4) { this.hint = { t, age: 0, life: secs }; }
 
+  // A quick fireworks show over the picture (play carries on underneath). x, y: CSS px of
+  // the counter that was completed; the bursts go off across the top half of the screen.
+  fireworks(x, y) {
+    const spots = [[x, y - 40], [this.sw * 0.25, this.sh * 0.3], [this.sw * 0.72, this.sh * 0.22], [this.sw * 0.5, this.sh * 0.42], [this.sw * 0.15, this.sh * 0.5], [this.sw * 0.85, this.sh * 0.45]];
+    spots.forEach(([bx, by], i) => this.bursts.push({ x: bx, y: by, delay: i * 0.22 }));
+  }
+  burst(x, y) {
+    const cols = ['#ff5b5b', '#ffd23f', '#5cd05f', '#4fb3ff', '#ff8ad1', '#b78cff', '#ffffff', '#ff9f43'];
+    const c1 = cols[Math.floor(Math.random() * cols.length)], c2 = cols[Math.floor(Math.random() * cols.length)];
+    const n = 34, sp = 150 + Math.random() * 90;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2, v = sp * (0.75 + Math.random() * 0.4);
+      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.9 + Math.random() * 0.5, col: i % 2 ? c1 : c2 });
+    }
+  }
+
   // Lifts a found object out of the picture and flies it to (tx, ty) on screen.
   flyAway(t, tx, ty, onLand) {
     const p = this.scene.pic, dpr = this.dpr;
@@ -239,6 +281,13 @@ export class View {
       this.dirty = true;
     }
     for (const p of this.pops) p.age += dt;
+    for (const b of this.bursts) { b.delay -= dt; if (b.delay <= 0) this.burst(b.x, b.y); }
+    this.bursts = this.bursts.filter((b) => b.delay > 0);
+    for (const s of this.sparks) {
+      s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      s.vy += 220 * dt; const k = Math.exp(-dt * 2.2); s.vx *= k; s.vy *= k;
+    }
+    this.sparks = this.sparks.filter((s) => s.age < s.life);
     for (const m of this.misses) m.age += dt;
     for (const f of this.flyers) {
       f.age += dt;
@@ -248,7 +297,7 @@ export class View {
     this.misses = this.misses.filter((m) => m.age < 0.9);
     this.flyers = this.flyers.filter((f) => !f.landed);
     if (this.hint) { this.hint.age += dt; if (this.hint.age > this.hint.life) this.hint = null; }
-    const fx = this.pops.length || this.misses.length || this.hint || this.flyers.length || this.fxShown;
+    const fx = this.pops.length || this.misses.length || this.hint || this.flyers.length || this.sparks.length || this.bursts.length || this.fxShown;
 
     const moved = this.dirty;
     if (this.dirty) this.render();
@@ -264,7 +313,7 @@ export class View {
     const clip = [px * dpr, py * dpr, W * z * dpr, H * z * dpr];
     const raw = 0.42 * z * dpr;
     const ink = { rad: clamp(raw, 1, 2.4 * dpr), alpha: clamp(0.3 + raw * 0.9, 0.3, 1) };
-    this.gl.draw(u0, u1, v0, v1, clip, ink, BG, SKY);
+    this.gl.draw(u0, u1, v0, v1, clip, ink, BG, this.scene.sky ?? SKY);
     this.dirty = false;
   }
 
@@ -321,6 +370,15 @@ export class View {
       c.globalAlpha = 1;
       this.fxShown = true;
     }
+    for (const s of this.sparks) {
+      const k = s.age / s.life;
+      c.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+      c.strokeStyle = s.col; c.lineCap = 'round'; c.lineWidth = 3.2 * dpr * (1 - k * 0.5);
+      c.beginPath(); c.moveTo(s.x * dpr, s.y * dpr); c.lineTo((s.x - s.vx * 0.05) * dpr, (s.y - s.vy * 0.05) * dpr); c.stroke();
+      if (Math.random() < 0.3) { c.fillStyle = '#fff'; c.fillRect(s.x * dpr - dpr, s.y * dpr - dpr, 2 * dpr, 2 * dpr); }
+      c.globalAlpha = 1;
+      this.fxShown = true;
+    }
     for (const f of this.flyers) {
       const k = Math.min(1, f.age / f.dur);
       // Pop up a little, then swoop down to the counter while shrinking.
@@ -349,6 +407,6 @@ export class View {
   // Picture of the whole level (for menus).
   thumbnail(w, h) {
     const p = this.scene.pic;
-    return this.gl.snapshot(p.u0, p.u1, p.v0, p.v1, w, h, { sky: SKY, ink: 0.7 });
+    return this.gl.snapshot(p.u0, p.u1, p.v0, p.v1, w, h, { sky: this.scene.sky ?? SKY, ink: 0.7 });
   }
 }

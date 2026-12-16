@@ -2,9 +2,10 @@ import { View } from './view.js';
 import { TARGET_INFO } from './kit.js';
 import { modelIcon } from './world.js';
 import { officeLevel } from './levels/office.js';
+import { xmasLevel } from './levels/xmas.js';
 import { sfx, setSound, soundOn, unlockAudio } from './audio.js';
 
-const LEVELS = [officeLevel];
+const LEVELS = [xmasLevel, officeLevel];
 const HINTS = 3, PENALTY = 5, AD_HINTS = 3, AD_SECONDS = 5;
 const $ = (id) => document.getElementById(id);
 
@@ -66,8 +67,18 @@ let game = null;
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('hidden', s.id !== id));
 }
+// Keeps the picture clear of the HUD: its top buttons and the counter bar.
+function updateInsets() {
+  if (state !== 'play') { view.setInsets(0, 0); return; }
+  const top = $('btnPause').getBoundingClientRect().bottom + 6;
+  const bar = $('chips').getBoundingClientRect();
+  view.setInsets(top, Math.max(0, view.sh - bar.top + 6));
+}
+addEventListener('resize', () => setTimeout(updateInsets, 50));
+
 function setState(s) {
   state = s;
+  setTimeout(updateInsets, 0);
   if (s !== 'play') document.getElementById('peek')?.classList.add('hidden');
   $('hud').classList.toggle('hidden', s !== 'play');
   view.inputEnabled = s === 'play';
@@ -78,7 +89,7 @@ const fmt = (sec) => {
   const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
 };
-const starsFor = (sec) => (sec <= 15 * 60 ? 3 : sec <= 25 * 60 ? 2 : 1);
+const starsFor = (sec, lv) => { const [s3, s2] = lv.stars || [15 * 60, 25 * 60]; return sec <= s3 ? 3 : sec <= s2 ? 2 : 1; };
 
 function toast(text, ms = 1600) {
   const t = $('toast');
@@ -113,6 +124,36 @@ function goTitle() {
   show('s-title');
 }
 
+// Menu picture of each level. Making one means building that level (about a second), so
+// they are kept on the device, per level version.
+function levelThumb(lv) {
+  if (lv.thumb) return lv.thumb;
+  const key = `thumb.${lv.id}.${lv.version}`;
+  const url = store.get(key, null);
+  const img = document.createElement('canvas');
+  img.width = 560; img.height = 312;
+  if (url) {
+    const im = new Image();
+    im.onload = () => img.getContext('2d').drawImage(im, 0, 0, img.width, img.height);
+    im.src = url;
+  } else {
+    const prev = current;
+    if (!current || current.level !== lv) setScene(buildLevel(lv, 20261216));
+    const shot = view.thumbnail(560, Math.round(560 * current.H / current.W));
+    img.height = shot.height;
+    img.getContext('2d').drawImage(shot, 0, 0);
+    try { store.set(key, img.toDataURL('image/jpeg', 0.82)); } catch { /* full */ }
+    void prev;
+  }
+  lv.thumb = img;
+  return img;
+}
+function buildLevel(lv, seed) {
+  const scene = lv.build(view.gl, seed);
+  scene.level = lv;
+  return scene;
+}
+
 function buildLevelList() {
   const list = $('levelList');
   list.innerHTML = '';
@@ -121,11 +162,7 @@ function buildLevelList() {
     const best = store.get('best.' + lv.id, null);
     const card = document.createElement('div');
     card.className = 'level-card';
-    if (!lv.thumb) lv.thumb = view.thumbnail(560, Math.round(560 * current.H / current.W));
-    const thumb = document.createElement('canvas');
-    thumb.width = lv.thumb.width; thumb.height = lv.thumb.height;
-    thumb.getContext('2d').drawImage(lv.thumb, 0, 0);
-    card.appendChild(thumb);
+    card.appendChild(levelThumb(lv));
     if (best) {
       const b = document.createElement('div');
       b.className = 'best';
@@ -134,7 +171,7 @@ function buildLevelList() {
     }
     const info = document.createElement('div');
     info.className = 'info';
-    const total = lv.targets.length * lv.perType;
+    const total = lv.targets.reduce((n, t) => n + (typeof lv.perType === "number" ? lv.perType : lv.perType[t]), 0);
     info.innerHTML = `<h3>${lv.name}</h3><p>${lv.blurb} Find ${total} hidden objects.</p>`;
     const row = document.createElement('div');
     row.className = 'row';
@@ -170,12 +207,14 @@ function startGame(level, save) {
   setTimeout(() => {
     const seed = save ? save.seed : (Math.random() * 1e9) >>> 0;
     if (current) { current.world.dispose(); current = null; }
-    const scene = level.build(view.gl, seed);
+    const scene = buildLevel(level, seed);
     view.attract = false;
     setScene(scene);
     const counts = Object.fromEntries(level.targets.map((t) => [t, 0]));
+    // how many of each type there are to find (as placed in this picture)
+    const need = Object.fromEntries(level.targets.map((t) => [t, scene.targets.filter((o) => o.type === t).length]));
     game = {
-      level, seed, scene, counts, shown: { ...counts }, shownTotal: 0,
+      level, seed, scene, counts, need, shown: { ...counts }, shownTotal: 0, lineup: [],
       found: 0, total: scene.targets.length,
       elapsed: save ? save.elapsed : 0,
       mistakes: save ? save.mistakes : 0,
@@ -189,10 +228,12 @@ function startGame(level, save) {
     } else if (save?.byType) {
       // the picture changed since this save: mark the same number of each type found
       for (const [type, n] of Object.entries(save.byType)) {
-        let left = Math.min(n, level.perType);
+        let left = n;
         for (const t of scene.targets) if (left > 0 && t.type === type && !t.found) { markFound(t); left--; }
       }
     }
+    // the sets on the list: the first unfinished ones, in order
+    for (let i = 0; i < (level.active || level.targets.length); i++) game.lineup.push(nextSet());
     view.dirty = true;
     buildHud();
     buildIntro(!!save);
@@ -201,18 +242,34 @@ function startGame(level, save) {
   }, 40);
 }
 
+// Next set to put on the list: the first one not finished and not already on it.
+function nextSet() {
+  return game.level.targets.find((t) => game.shown[t] < game.need[t] && !game.lineup.includes(t)) || null;
+}
+const onList = (type) => game.lineup.includes(type) && game.counts[type] < game.need[type];
+
 function buildIntro(resuming) {
   const lv = game.level;
   $('introTitle').textContent = lv.name;
-  $('introSub').textContent = resuming ? `You've found ${game.found} of ${game.total}. Keep going!` : `Find ${lv.perType} of each:`;
+  const sets = lv.targets.length;
+  $('introSub').textContent = resuming ? `You've found ${game.found} of ${game.total}. Keep going!`
+    : `Find these first. Finish a set and the next one takes its place: ${sets} sets, ${game.total} things in all.`;
   $('btnStart').textContent = resuming ? 'Continue' : 'Start';
   const box = $('introTargets');
   box.innerHTML = '';
-  for (const t of lv.targets) {
+  for (const t of game.lineup) {
+    if (!t) continue;
     const d = document.createElement('div');
     d.appendChild(icon(t, 140, 140));
-    d.append(TARGET_INFO[t].label);
+    d.append(`${game.need[t]} ${TARGET_INFO[t].label.toLowerCase()}`);
     box.appendChild(d);
+  }
+  const later = lv.targets.filter((t) => !game.lineup.includes(t) && game.shown[t] < game.need[t]);
+  const next = $('introNext');
+  next.innerHTML = '';
+  if (later.length) {
+    next.append('Then: ');
+    for (const t of later) { const c = icon(t, 72, 72); c.title = TARGET_INFO[t].label; next.appendChild(c); }
   }
 }
 
@@ -220,21 +277,30 @@ function buildHud() {
   const chips = $('chips');
   chips.innerHTML = '';
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  for (const t of game.level.targets) {
+  game.lineup.forEach((t, i) => {
     const chip = document.createElement('div');
     chip.className = 'chip';
-    chip.id = 'chip-' + t;
-    chip.title = TARGET_INFO[t].label;
-    const cv = icon(t, Math.round(76 * dpr), Math.round(60 * dpr));
-    const n = document.createElement('div');
-    n.className = 'n';
-    chip.append(cv, n);
-    chip.addEventListener('click', () => { sfx.click(); showPeek(t); });
+    chip.id = 'chip-' + i;
+    chip.addEventListener('click', () => { if (chip.dataset.type) { sfx.click(); showPeek(chip.dataset.type); } });
     chips.appendChild(chip);
-  }
+    setChip(i, t, dpr);
+  });
   $('totalMax').textContent = game.total;
   updateHud();
 }
+// Puts object type t (or nothing) in counter slot i.
+function setChip(i, t, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
+  const chip = $('chip-' + i);
+  chip.innerHTML = '';
+  chip.dataset.type = t || '';
+  chip.title = t ? TARGET_INFO[t].label : '';
+  if (t) chip.appendChild(icon(t, Math.round(76 * dpr), Math.round(60 * dpr)));
+  else { const e = document.createElement('div'); e.className = 'empty'; e.textContent = '★'; chip.appendChild(e); }
+  const n = document.createElement('div');
+  n.className = 'n';
+  chip.appendChild(n);
+}
+const chipOf = (type) => $('chip-' + game.lineup.indexOf(type));
 
 // A big look at one object type, with a few of the colours it comes in.
 function showPeek(type) {
@@ -245,18 +311,18 @@ function showPeek(type) {
   big.appendChild(icon(type, Math.round(240 * dpr), Math.round(240 * dpr)));
   const vars = $('peekVars'); vars.innerHTML = '';
   for (const seed of [11, 23, 42, 57]) vars.appendChild(icon(type, Math.round(70 * dpr), Math.round(70 * dpr), seed, info.icon.rot + (seed % 3 - 1) * 0.6));
-  $('peekNote').textContent = `Found ${game.shown[type]} of ${game.level.perType}. They come in different colours and can be turned any way.`;
+  $('peekNote').textContent = `Found ${game.shown[type]} of ${game.need[type]}. They come in different colours and can be turned any way.`;
   $('peek').classList.remove('hidden');
 }
 function hidePeek() { $('peek').classList.add('hidden'); }
 $('peek').addEventListener('click', (e) => { if (e.target.id === 'peek' || e.target.id === 'peekClose') { sfx.click(); hidePeek(); } });
 
 function updateHud() {
-  for (const t of game.level.targets) {
-    const chip = $('chip-' + t);
-    chip.querySelector('.n').textContent = `${game.shown[t]}/${game.level.perType}`;
-    chip.classList.toggle('done', game.shown[t] >= game.level.perType);
-  }
+  game.lineup.forEach((t, i) => {
+    const chip = $('chip-' + i);
+    chip.querySelector('.n').textContent = t ? `${game.shown[t]}/${game.need[t]}` : 'Done';
+    chip.classList.toggle('done', !t || game.shown[t] >= game.need[t]);
+  });
   $('total').textContent = game.shownTotal;
   $('hintCount').textContent = game.hintsLeft > 0 ? game.hintsLeft : '+';
   $('btnHint').classList.toggle('empty', game.hintsLeft <= 0);
@@ -279,6 +345,11 @@ view.onTap = (sx, sy) => {
   const [px, py] = view.toWorld(sx, sy);
   if (px < 0 || py < 0 || px > game.scene.W || py > game.scene.H) return;
   const t = view.pickTarget(sx, sy);
+  if (t && !onList(t.type)) { // one of a later set: no penalty, but it doesn't count yet
+    sfx.click();
+    toast(`${TARGET_INFO[t.type].label}? Not on your list yet!`);
+    return;
+  }
   if (t) {
     t.found = true;
     game.found++;
@@ -286,16 +357,25 @@ view.onTap = (sx, sy) => {
     view.addPop(t);
     if (view.hint && view.hint.t === t) view.hint = null;
     // The object lifts out of the picture and flies down into its counter.
-    const chip = $('chip-' + t.type);
+    const chip = chipOf(t.type);
     const r = chip.getBoundingClientRect();
     const done = game.found >= game.total;
-    const setDone = game.counts[t.type] === game.level.perType;
+    const setDone = game.counts[t.type] === game.need[t.type];
     view.flyAway(t, r.left + r.width * 0.36, r.top + r.height * 0.45, () => {
       game.shown[t.type]++;
       game.shownTotal++;
       chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
       updateHud();
-      if (setDone && !done) { sfx.set(); toast(`All ${TARGET_INFO[t.type].label.toLowerCase()} found!`); }
+      if (setDone) {
+        // celebrate, then the next set takes this one's place (play carries on throughout)
+        const cr = chip.getBoundingClientRect();
+        view.fireworks(cr.left + cr.width / 2, cr.top);
+        if (!done) {
+          sfx.set();
+          toast(`All ${TARGET_INFO[t.type].label.toLowerCase()} found!`, 1500);
+          setTimeout(() => swapSet(t.type), 1300);
+        }
+      }
       if (done) { sfx.win(); finish(); }
     });
     sfx.found();
@@ -309,10 +389,24 @@ view.onTap = (sx, sy) => {
   updateHud();
 };
 
+function swapSet(type) {
+  if (!game) return;
+  const i = game.lineup.indexOf(type);
+  if (i < 0) return;
+  game.lineup[i] = null;
+  const nt = nextSet();
+  game.lineup[i] = nt;
+  setChip(i, nt);
+  const chip = $('chip-' + i);
+  chip.classList.remove('swap'); void chip.offsetWidth; chip.classList.add('swap');
+  updateHud();
+  if (nt) { toast(`Next up: ${game.need[nt]} ${TARGET_INFO[nt].label.toLowerCase()}!`, 1800); sfx.hint(); }
+}
+
 function useHint() {
   if (state !== 'play' || !game) return;
   if (game.hintsLeft <= 0) { offerAd(); return; }
-  const left = game.scene.targets.filter((t) => !t.found);
+  const left = game.scene.targets.filter((t) => !t.found && onList(t.type));
   if (!left.length) return;
   let best = left[0], bd = Infinity;
   for (const t of left) {
@@ -361,7 +455,7 @@ function playAd() {
 function finish() {
   setState('done');
   store.del('save.' + game.level.id);
-  const time = game.elapsed, stars = starsFor(time);
+  const time = game.elapsed, stars = starsFor(time, game.level);
   const prev = store.get('best.' + game.level.id, null);
   const isBest = !prev || time < prev.time;
   if (isBest) store.set('best.' + game.level.id, { time, stars });
@@ -394,7 +488,12 @@ document.addEventListener('click', (e) => {
   unlockAudio();
   sfx.click();
   switch (b.dataset.act) {
-    case 'play': buildLevelList(); show('s-levels'); break;
+    case 'play':
+      // a level's menu picture may need building first (about a second each, once)
+      if (LEVELS.every((lv) => lv.thumb)) { buildLevelList(); show('s-levels'); break; }
+      show('s-loading');
+      setTimeout(() => { buildLevelList(); show('s-levels'); }, 40);
+      break;
     case 'howto': show('s-howto'); break;
     case 'back': show('s-title'); break;
     case 'sound': setSound(!soundOn()); refreshSoundButtons(); break;
@@ -449,7 +548,7 @@ requestAnimationFrame(tick);
 // ------------------------------------------------------------------ boot
 buildLogo();
 setTimeout(() => {
-  setScene(officeLevel.build(view.gl, 20261216));
+  setScene(buildLevel(LEVELS[0], 20261216));
   goTitle();
 }, 30);
 
@@ -457,5 +556,6 @@ setTimeout(() => {
 // Debug hook (console): fap.rebuild(seed) rebuilds the level picture with another seed.
 window.fap = {
   view, get game() { return game; },
-  rebuild(seed = 1) { if (current) current.world.dispose(); const t = performance.now(); setScene(officeLevel.build(view.gl, seed)); view.dirty = true; return Math.round(performance.now() - t); },
+  rebuild(seed = 1, lv = current?.level || LEVELS[0]) { if (current) current.world.dispose(); current = null; const t = performance.now(); setScene(buildLevel(typeof lv === 'string' ? LEVELS.find((l) => l.id === lv) : lv, seed)); view.dirty = true; return Math.round(performance.now() - t); },
+  levels: LEVELS,
 };

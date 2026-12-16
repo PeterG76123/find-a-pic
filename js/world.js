@@ -326,6 +326,7 @@ export class World {
   findSpot(b, tops, { maxTries = 30, margin = 12, slot = null, rotAny = true, face = false, avoid = null } = {}) {
     const local = bake(b.parts, new M4()).box;
     const lb = [local.min.x, local.min.y, local.min.z, local.max.x, local.max.y, local.max.z];
+    const lift = Math.max(0, -lb[1]); // a model dipping below its base is raised to sit on the surface
     for (let t = 0; t < maxTries; t++) {
       let x, y, z, rot, top = null;
       if (slot?.exact) {
@@ -334,8 +335,11 @@ export class World {
         x = slot.x + rr(this.rng, -3, 3); y = slot.y; z = slot.z + rr(this.rng, -2, 2); rot = slot.rot + rr(this.rng, -0.12, 0.12);
       } else {
         top = this.pickTop(tops);
-        rot = face ? Math.PI / 4 + rr(this.rng, -0.7, 0.7) : rotAny ? this.rng() * Math.PI * 2 : 0;
-        x = rr(this.rng, top.x0, top.x1); z = rr(this.rng, top.z0, top.z1); y = top.y;
+        const narrow = Math.min(top.x1 - top.x0, top.z1 - top.z0) < 45; // shelf gaps: keep square to fit
+        rot = face ? Math.PI / 4 + rr(this.rng, -0.7, 0.7)
+          : narrow ? Math.floor(this.rng() * 4) * Math.PI / 2 + rr(this.rng, -0.15, 0.15)
+            : rotAny ? this.rng() * Math.PI * 2 : 0;
+        x = rr(this.rng, top.x0, top.x1); z = rr(this.rng, top.z0, top.z1); y = top.y + lift;
       }
       const wb = xformBox(lb, x, y, z, rot, slot?.s || 1);
       if (top && (wb[0] < top.x0 - 1 || wb[3] > top.x1 + 1 || wb[2] < top.z0 - 1 || wb[5] > top.z1 + 1)) continue;
@@ -372,11 +376,13 @@ export class World {
   }
 
   // Hides perType of each target type. prefs[type] = {kinds: {kind: weight}, slot: 'name', slotChance}.
+  // perType: one number for all, or {type: n}.
   placeTargets(types, perType, prefs = {}, minVis = 0.5) {
-    const total = types.length * perType;
+    const want = (t) => (typeof perType === 'number' ? perType : perType[t]);
+    const total = types.reduce((n, t) => n + want(t), 0);
     const freeIdx = Array.from({ length: total }, (_, i) => total - 1 - i);
     const pending = [];
-    for (let i = 0; i < perType; i++) for (const t of types) pending.push(t);
+    for (let i = 0; i < Math.max(...types.map(want)); i++) for (const t of types) if (i < want(t)) pending.push(t);
     const accepted = [];
     const slotsUsed = new Set();
     for (let round = 0; round < 40 && pending.length; round++) {

@@ -12,32 +12,41 @@
 // The picture only shows a diamond of the floor: |x - z| < ~1960 and x + z < ~4030.
 // World axes: x runs down-right from the back corner, z runs down-left, y is up. Units: cm.
 import { World, pictureFor } from '../world.js';
-import { C, pick, rr, tint, mulberry32 } from '../kit.js';
+import { C, TARGET_INFO, pick, rr, tint, mulberry32 } from '../kit.js';
 import '../kit-decor.js';
 import '../kit-furn.js';
 import '../kit-critters.js';
 import '../kit-groups.js';
+
+// The sets of objects to find, in the order they come up (3 on the list at a time; when one
+// set is done the next takes its place). Nothing in the scenery may be one of these.
+const SETS = [['mug', 20], ['stapler', 20], ['pen', 20], ['keyboard', 20], ['scissors', 20], ['rubiksCube', 15], ['rubberDuck', 12], ['lavaLamp', 10]];
+const TYPES = SETS.map((s) => s[0]);
+const notTarget = (list) => list.filter((n) => !TYPES.includes(n));
+TARGET_INFO.rubiksCube = { label: 'Puzzle cubes', icon: { rot: 0.6 } };
+TARGET_INFO.rubberDuck = { label: 'Rubber ducks', icon: { rot: 0.5 } };
+TARGET_INFO.lavaLamp = { label: 'Lava lamps', icon: { rot: 0.4 } };
 
 const L = 3000, WALL_H = 290;
 const PIC = pictureFor(L, WALL_H);
 const P = Math.PI;
 
 // ---------------------------------------------------------------- what goes where
-const DESK = ['photoFrame', 'photoFrame', 'vaseFlowers', 'fishTank', 'snowGlobe', 'eiffel', 'luckyCat', 'rubberDuck',
+const DESK = notTarget(['photoFrame', 'photoFrame', 'vaseFlowers', 'fishTank', 'snowGlobe', 'eiffel', 'luckyCat', 'rubberDuck',
   'cactus', 'succulent', 'globeDesk', 'rubiksCube', 'toyRobot', 'dinoToy', 'teddy', 'trophyStar', 'newtonsCradle',
   'hourglass', 'lavaLamp', 'deskFan', 'headphones', 'nameplate', 'deskCalendar', 'stressBall', 'miniFlag', 'palmIsland',
   'pyramid', 'leaningTower', 'windmill', 'piggyBank', 'toyCar', 'bonsai', 'candyBowl', 'alarmClock', 'bookEnds',
   'magazineFile', 'cupcake', 'sandwich', 'lunchbox', 'sleepyCat', 'stickies', 'stickies', 'notepad', 'book', 'folder',
-  'phone', 'envelope', 'apple', 'banana', 'donut', 'bottle', 'smallPlant', 'tissueBox', 'paperStack', 'inTray', 'plantPot', 'deskLamp'];
-const KITCHEN = ['fruitPile', 'dishRack', 'plateStack', 'cuttingBoard', 'breadLoaf', 'cerealBox', 'milkCarton', 'soapBottle',
-  'paperTowel', 'blender', 'herbPots', 'cakeStand', 'teaBox', 'donutBox', 'pizzaBox', 'banana', 'apple', 'bottle', 'plateCookies', 'toaster', 'kettle'];
-const CAFE = ['plateCookies', 'donutBox', 'sandwich', 'cupcake', 'apple', 'banana', 'magazines', 'phone', 'bottle', 'fruitPile', 'pizzaBox', 'lunchbox', 'vaseFlowers'];
-const MEETING = ['laptop', 'notepad', 'notepad', 'folder', 'conferencePhone', 'projector', 'bottle', 'plateCookies', 'phone', 'paperStack', 'donutBox'];
-const LOUNGE = ['magazines', 'boardGame', 'remote', 'candyBowl', 'plateCookies', 'donutBox', 'vaseFlowers', 'book', 'succulent', 'pizzaBox', 'sleepyCat', 'tableLamp'];
-const SHELF = ['binders', 'archiveBox', 'bookRow', 'trailingPlant', 'paperReams', 'globeDesk', 'trophyStar', 'smallPlant', 'cactus', 'magazineFile', 'tissueBox', 'toolbox', 'cableCoil', 'box'];
-const SILL = ['smallPlant', 'cactus', 'succulent', 'bonsai', 'sleepyCat', 'rubberDuck', 'photoFrame', 'book', 'vaseFlowers', 'snowGlobe', 'trailingPlant', 'luckyCat'];
-const SIDE = ['vaseFlowers', 'tableLamp', 'bookEnds', 'photoFrame', 'trophyStar', 'globeDesk', 'fruitPile', 'plateCookies', 'bonsai', 'magazines', 'candyBowl', 'snowGlobe'];
-const TOPS = ['trailingPlant', 'archiveBox', 'smallPlant', 'photoFrame', 'cactus', 'tissueBox', 'magazineFile', 'plantPot', 'binders', 'boxStack', 'teddy'];
+  'phone', 'envelope', 'apple', 'banana', 'donut', 'bottle', 'smallPlant', 'tissueBox', 'paperStack', 'inTray', 'plantPot', 'deskLamp']);
+const KITCHEN = notTarget(['fruitPile', 'dishRack', 'plateStack', 'cuttingBoard', 'breadLoaf', 'cerealBox', 'milkCarton', 'soapBottle',
+  'paperTowel', 'blender', 'herbPots', 'cakeStand', 'teaBox', 'donutBox', 'pizzaBox', 'banana', 'apple', 'bottle', 'plateCookies', 'toaster', 'kettle']);
+const CAFE = notTarget(['plateCookies', 'donutBox', 'sandwich', 'cupcake', 'apple', 'banana', 'magazines', 'phone', 'bottle', 'fruitPile', 'pizzaBox', 'lunchbox', 'vaseFlowers']);
+const MEETING = notTarget(['laptop', 'notepad', 'notepad', 'folder', 'conferencePhone', 'projector', 'bottle', 'plateCookies', 'phone', 'paperStack', 'donutBox']);
+const LOUNGE = notTarget(['magazines', 'boardGame', 'remote', 'candyBowl', 'plateCookies', 'donutBox', 'vaseFlowers', 'book', 'succulent', 'pizzaBox', 'sleepyCat', 'tableLamp']);
+const SHELF = notTarget(['binders', 'archiveBox', 'bookRow', 'trailingPlant', 'paperReams', 'globeDesk', 'trophyStar', 'smallPlant', 'cactus', 'magazineFile', 'tissueBox', 'toolbox', 'cableCoil', 'box']);
+const SILL = notTarget(['smallPlant', 'cactus', 'succulent', 'bonsai', 'sleepyCat', 'rubberDuck', 'photoFrame', 'book', 'vaseFlowers', 'snowGlobe', 'trailingPlant', 'luckyCat']);
+const SIDE = notTarget(['vaseFlowers', 'tableLamp', 'bookEnds', 'photoFrame', 'trophyStar', 'globeDesk', 'fruitPile', 'plateCookies', 'bonsai', 'magazines', 'candyBowl', 'snowGlobe']);
+const TOPS = notTarget(['trailingPlant', 'archiveBox', 'smallPlant', 'photoFrame', 'cactus', 'tissueBox', 'magazineFile', 'plantPot', 'binders', 'boxStack', 'teddy']);
 
 // Floor props by room: [name, weight, {wall, jitter, max, o, kind}]. Mostly arranged groups
 // (see kit-groups.js), each with a limit, so rooms look furnished rather than scattered.
@@ -109,12 +118,14 @@ export const officeLevel = {
   // id stays the same as the picture changes, so saves and best times carry over;
   // version goes up whenever the picture changes (see loadSave in main.js).
   id: 'office',
-  version: 6,
+  version: 8,
   oldIds: ['office4'],
   name: 'Busy Office',
   blurb: 'A whole office floor: lifts, kitchen, meeting room, desks and a lounge.',
-  targets: ['stapler', 'pen', 'keyboard', 'scissors', 'mug'],
-  perType: 20,
+  targets: TYPES,
+  perType: Object.fromEntries(SETS),
+  active: 3, // sets on the list at a time
+  stars: [25 * 60, 45 * 60], // time (s) for 3 stars, for 2 stars
   build,
 };
 
@@ -369,7 +380,7 @@ function build(gl, seed) {
   // ------------------------------------------------------------ clutter on every surface, round one
   const decorate = (avoid) => {
     const o = (per, min, max) => ({ per, min, max, avoid });
-    w.decorate(['desk'], DESK, o(avoid ? 1500 : 2000, avoid ? 2 : 3, avoid ? 5 : 5));
+    w.decorate(['desk'], DESK, o(avoid ? 1500 : 2600, 2, avoid ? 5 : 4));
     w.decorate(['counter'], KITCHEN, o(1600, 1, 5));
     w.decorate(['roundTable'], CAFE, o(1500, 1, 3));
     w.decorate(['table'], MEETING, o(2200, 2, 8));
@@ -388,10 +399,9 @@ function build(gl, seed) {
   // ------------------------------------------------------------ the objects to find (never on the floor)
   // Desks are the usual place; anywhere else only a couple of each type, so no surface is full of them.
   // About half of each type sits on desks; the rest are spread over other likely spots.
-  const ODD = { '*': 2, desk: 11 };
+  const ODD = { '*': 3, desk: 15 };
   const hand = (t) => ({ name: 'hand_' + t, chance: 1 });
-  w.placeTargets(officeLevel.targets, officeLevel.perType, {
-    keyboard: { slots: [hand('keyboard'), { name: 'kb', chance: 0.8 }], kinds: { desk: 2, supplyShelf: 2, shelf: 1.5, boxStack: 0.5, table: 0.3, bookshelf: 0.4 }, caps: { ...ODD, supplyShelf: 3 } },
+  w.placeTargets(TYPES, officeLevel.perType, {
     mug: {
       slots: [hand('mug')], caps: { ...ODD, counter: 5, table: 4, roundTable: 3, coffeeTable: 3 },
       kinds: { desk: 3, counter: 3, roundTable: 2, table: 2, coffeeTable: 2, sideTable: 1.5, sill: 1, sideboard: 1.5, reception: 1, filing: 0.6, pantry: 0.6, bookshelf: 0.5, shelf: 0.4, printerStand: 0.5, copier: 0.4, boxStack: 0.4, displayShelf: 0.4, lockers: 0.3 },
@@ -400,13 +410,17 @@ function build(gl, seed) {
       slots: [hand('stapler')], caps: { ...ODD, copier: 3, supplyShelf: 3, filing: 3 },
       kinds: { desk: 3, reception: 2, copier: 2, printerStand: 1.5, filing: 2, supplyShelf: 2, shelf: 1, bookshelf: 0.8, table: 1, sideboard: 0.8, pigeonholes: 0.6, sill: 0.4, boxStack: 0.4 },
     },
-    pen: {
-      slots: [hand('pen')], caps: { ...ODD, table: 4, reception: 3 },
-      kinds: { desk: 3, reception: 2, table: 2, roundTable: 0.6, coffeeTable: 0.6, filing: 1, supplyShelf: 1, sideboard: 0.6, boardLedge: 1.5, board: 1.5, sill: 0.6, bookshelf: 0.6, shelf: 0.5, counter: 0.4, pigeonholes: 0.6, copier: 0.6, printerStand: 0.6, sideTable: 0.4, displayShelf: 0.3 },
-    },
+    keyboard: { slots: [hand('keyboard'), { name: 'kb', chance: 0.8 }], kinds: { desk: 2, supplyShelf: 2, shelf: 1.5, boxStack: 0.5, table: 0.3, bookshelf: 0.4 }, caps: { ...ODD, supplyShelf: 3, desk: 20 } },
     scissors: {
       caps: { ...ODD, supplyShelf: 3 },
       kinds: { desk: 2.5, counter: 1, reception: 1.5, copier: 1.5, printerStand: 1, supplyShelf: 1.5, filing: 1, table: 1, shelf: 0.8, bookshelf: 0.6, sill: 0.4, sideboard: 0.6, pigeonholes: 0.5, boxStack: 0.4 },
+    },
+    rubiksCube: { caps: { ...ODD }, kinds: { desk: 3, coffeeTable: 1.5, sideTable: 1, table: 1, shelf: 1, bookshelf: 0.8, displayShelf: 1, sill: 1, reception: 1, sofa: 0.4, filing: 0.6 } },
+    rubberDuck: { caps: { ...ODD }, kinds: { desk: 3, sill: 1.5, counter: 1, shelf: 1, bookshelf: 0.8, displayShelf: 1, coffeeTable: 1, reception: 0.8, filing: 0.6, sideboard: 0.6 } },
+    lavaLamp: { caps: { ...ODD }, kinds: { desk: 3, sideTable: 1.5, sideboard: 1.2, filing: 1, sill: 1, shelf: 0.8, bookshelf: 0.8, reception: 0.8, coffeeTable: 0.6 } },
+    pen: {
+      slots: [hand('pen')], caps: { ...ODD, table: 4, reception: 3 },
+      kinds: { desk: 3, reception: 2, table: 2, roundTable: 0.6, coffeeTable: 0.6, filing: 1, supplyShelf: 1, sideboard: 0.6, boardLedge: 1.5, board: 1.5, sill: 0.6, bookshelf: 0.6, shelf: 0.5, counter: 0.4, pigeonholes: 0.6, copier: 0.6, printerStand: 0.6, sideTable: 0.4, displayShelf: 0.3 },
     },
   }, 0.5);
 
