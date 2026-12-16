@@ -24,7 +24,7 @@ TARGET_INFO.priceGun = { label: 'Price guns', icon: { rot: 0.5 } };
 
 def('carKeys', (b, rng) => {
   b.ringFlat(0, 0.4, 0, 2.4, 0.4, C.metal, 14);
-  const fob = pick(rng, [C.dark, C.red, C.blue, C.dark]);
+  const fob = pick(rng, [C.dark, C.red, C.blue]);
   b.at(-4.2, 0, 1.2, 0.5).box(-2.6, 0, -1.7, 2.6, 1.5, 1.7, fob).sph(-1, 1.5, 0, 0.6, C.greyL, 0.6, 0.2, 6, 4).sph(1, 1.5, 0, 0.6, C.greyL, 0.6, 0.2, 6, 4).pop();
   for (const [a, col] of [[0.3, C.metal], [-0.5, '#e0b84a']]) {
     b.at(2.2, 0, 0, a);
@@ -33,11 +33,11 @@ def('carKeys', (b, rng) => {
     for (let i = 0; i < 3; i++) b.box(5 + i * 1.5, 0, 0.5, 5.8 + i * 1.5, 0.6, 1.1, col);
     b.pop();
   }
-  if (rng() < 0.6) b.at(0.5, 0, -2.6, 0).sph(0, 0.9, 0, 1.6, pick(rng, [C.pink, C.yellow, C.lime, C.sky]), 1.6, 0.9).pop();
+  b.at(0.5, 0, -2.6, 0).sph(0, 0.9, 0, 1.8, pick(rng, [C.pink, C.yellow, C.lime, C.sky, C.orange]), 1.8, 0.9).pop(); // a bright key ring tag
   return {};
 });
 def('wallet', (b, rng) => {
-  const col = pick(rng, [C.brown, C.dark, '#8a3b2c', C.navy, C.red]);
+  const col = pick(rng, [C.brown, '#8a3b2c', C.red, C.teal, C.pink]);
   b.box(-5.5, 0, -4.4, 5.5, 2.2, 4.4, col);
   b.box(-5.6, 0.9, -4.5, 5.6, 1.1, 4.5, tint(col, -0.2));
   b.box(-4, 2.2, -2.8, 2.5, 2.35, 3.2, tint(col, 0.15));
@@ -46,7 +46,7 @@ def('wallet', (b, rng) => {
   return {};
 });
 def('sunglasses', (b, rng) => {
-  const fr = pick(rng, [C.dark, C.red, C.white, C.pink, C.blue, '#e0b84a']);
+  const fr = pick(rng, [C.red, C.white, C.pink, C.blue, '#e0b84a', C.lime]);
   for (const s of [-1, 1]) {
     b.cyl(s * 3.6, 0, 0.6, 1.4, 3.1, fr, 16, 2.6);
     b.cyl(s * 3.6, 0, 1.4, 1.6, 2.5, C.dark, 16, 2.0);
@@ -57,7 +57,7 @@ def('sunglasses', (b, rng) => {
   return { face: true };
 });
 def('umbrellaSmall', (b, rng) => { // a folded umbrella lying down, with a hook handle
-  const col = pick(rng, [C.red, C.blue, C.purple, C.yellow, C.green, C.pink, C.dark]);
+  const col = pick(rng, [C.red, C.blue, C.purple, C.yellow, C.green, C.pink]);
   b.push(new M4().makeTranslation(0, 2.6, 0).multiply(new M4().makeRotationZ(-P / 2)));
   b.cone(0, 0, -12, 10, 2.6, 0.6, col, 10);
   b.cyl(0, 0, 10, 13, 0.4, C.metal, 6);
@@ -84,17 +84,33 @@ function packet(b, rng, x, y, z, w, h, d, col) { // a box of something with a la
   b.box(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, col);
   b.box(x - w / 2 - 0.05, y + h * 0.35, z + d / 2, x + w / 2 + 0.05, y + h * 0.7, z + d / 2 + 0.15, tint(col, 0.55));
 }
-// A run of one product across a shelf, from x0 to x1 at height y, front at z (depth d).
+// A run of one product across a shelf, from x0 to x1 at height y, front at z, filling the
+// shelf d deep: the front row in full detail, the rows behind it simpler (only their tops
+// and a sliver of their sides ever show).
 function stock(b, rng, x0, x1, y, z, maxH, d = 30) {
   const kind = Math.floor(rng() * 6), col = pick(rng, PACK), col2 = pick(rng, PACK);
-  const w = [9, 7, 6, 8, 10, 12][kind];
+  const w = [9, 7, 6, 8, 10, 12][kind], dep = [16, 7.2, 5.8, 7.6, 12, 12][kind];
+  const rows = Math.max(1, Math.floor(d / (dep + 0.8)));
+  const short = rng() < 0.3 ? Math.floor(rng() * rows) : rows; // part of the run already sold
   for (let x = x0 + w / 2; x <= x1 - w / 2; x += w + 0.6) {
+    // front row
     if (kind === 0) packet(b, rng, x, y, z - 8, w, Math.min(maxH, 26), 16, col); // cereal boxes
-    else if (kind === 1) { b.cyl(x, z - 5, y, y + Math.min(maxH, 11), 3.4, col, 10); b.cyl(x, z - 5, y + 3, y + 8, 3.45, col2, 10); } // tins
-    else if (kind === 2) { const h = Math.min(maxH, 24); b.cyl(x, z - 5, y, y + h * 0.7, 2.8, col, 10); b.cone(x, z - 5, y + h * 0.7, y + h, 2.8, 0.35, col, 10); b.cyl(x, z - 5, y + h, y + h + 1.5, 1, C.white, 6); } // bottles
-    else if (kind === 3) { b.cyl(x, z - 5, y, y + Math.min(maxH, 10), 3.6, C.glass, 10); b.cyl(x, z - 5, y + 0.3, y + Math.min(maxH, 7), 3.3, col, 10); b.cyl(x, z - 5, y + Math.min(maxH, 10), y + Math.min(maxH, 11.5), 3.7, col2, 10); } // jars
-    else if (kind === 4) { b.box(x - w / 2, y, z - 14, x + w / 2, y + Math.min(maxH, 16), z - 2, col); b.sph(x, y + Math.min(maxH, 16), z - 8, w * 0.45, col, 1.2, 5); } // bags
+    else if (kind === 1) { b.cyl(x, z - 4, y, y + Math.min(maxH, 11), 3.4, col, 10); b.cyl(x, z - 4, y + 3, y + 8, 3.45, col2, 10); } // tins
+    else if (kind === 2) { const h = Math.min(maxH, 24); b.cyl(x, z - 3.5, y, y + h * 0.7, 2.8, col, 10); b.cone(x, z - 3.5, y + h * 0.7, y + h, 2.8, 0.35, col, 10); b.cyl(x, z - 3.5, y + h, y + h + 1.5, 1, C.white, 6); } // bottles
+    else if (kind === 3) { b.cyl(x, z - 4, y, y + Math.min(maxH, 10), 3.6, C.glass, 10); b.cyl(x, z - 4, y + 0.3, y + Math.min(maxH, 7), 3.3, col, 10); b.cyl(x, z - 4, y + Math.min(maxH, 10), y + Math.min(maxH, 11.5), 3.7, col2, 10); } // jars
+    else if (kind === 4) { b.box(x - w / 2, y, z - 13, x + w / 2, y + Math.min(maxH, 16), z - 1, col); b.sph(x, y + Math.min(maxH, 16), z - 7, w * 0.45, col, 1.2, 5); } // bags
     else { packet(b, rng, x, y, z - 6, w, Math.min(maxH, 8), 12, col); packet(b, rng, x, y + Math.min(maxH, 8), z - 6, w, Math.min(maxH, 8), 12, col2); } // stacked packs
+    // the rows behind
+    const n = (x - x0) % 23 < 11 ? short : rows;
+    for (let r = 1; r < n; r++) {
+      const zc = z - (dep + 0.8) * r - dep / 2 - (kind === 0 ? 0 : 0.5);
+      if (kind === 0) b.box(x - w / 2, y, zc - 8, x + w / 2, y + Math.min(maxH, 26), zc + 8, col);
+      else if (kind === 1) b.cyl(x, zc, y, y + Math.min(maxH, 11), 3.4, col, 8);
+      else if (kind === 2) { const h = Math.min(maxH, 24); b.cyl(x, zc, y, y + h * 0.7, 2.8, col, 8); b.cone(x, zc, y + h * 0.7, y + h, 2.8, 0.35, col, 8); }
+      else if (kind === 3) b.cyl(x, zc, y, y + Math.min(maxH, 11.5), 3.6, col2, 8);
+      else if (kind === 4) b.box(x - w / 2, y, zc - 6, x + w / 2, y + Math.min(maxH, 17), zc + 6, col);
+      else b.box(x - w / 2, y, zc - 6, x + w / 2, y + Math.min(maxH, 16), zc + 6, r % 2 ? col2 : col);
+    }
   }
 }
 
@@ -114,7 +130,7 @@ def('gondola', (b, rng, o = {}) => {
       const run = rr(rng, 40, 90), gap = rng() < 0.3;
       const x1 = Math.min(w / 2 - 3, x + run);
       if (gap && x1 - x > 26) tops.push([x + 2, x + 30, 8, d / 2 - 3, y, 1, 'shelf']);
-      else stock(b, rng, x, x1, y, d / 2 - 2, 36, 30);
+      else stock(b, rng, x, x1, y, d / 2 - 2, 36, d / 2 - 6);
       x = x1 + 1;
     }
   }
@@ -135,7 +151,7 @@ def('drinksFridge', (b, rng, o = {}) => {
   for (const x of [-w / 2, w / 2]) b.box(x - 2, 12, -d / 2, x + 2, h - 22, d / 2, S.chrome);
   for (const y of [12, 55, 98, 141]) {
     b.box(-w / 2 + 2, y, -d / 2 + 4, w / 2 - 2, y + 2, d / 2 - 6, S.chrome);
-    for (const half of [-1, 1]) stock(b, rng, half < 0 ? -w / 2 + 3 : 2, half < 0 ? -2 : w / 2 - 3, y + 2, d / 2 - 8, 38, 30);
+    for (const half of [-1, 1]) stock(b, rng, half < 0 ? -w / 2 + 3 : 2, half < 0 ? -2 : w / 2 - 3, y + 2, d / 2 - 8, 38, d - 14);
   }
   for (const x of [-12, 12]) b.box(x - 1, 70, d / 2, x + 1, 120, d / 2 + 3, S.chrome);
   return { tops: [], solids: [[-w / 2, 0, -d / 2, w / 2, h, d / 2 + 3]] };
@@ -306,27 +322,62 @@ def('basketStack', (b, rng) => {
   return {};
 });
 
-// Cartoon car (front +z).
+// Cartoon car (front +z): a curved side profile (bonnet, windscreen, roof, boot) with wheel
+// arches cut out, extruded across the car's width, then glass, lights and wheels.
+const CAR = (() => {
+  const arch = (cx, from, to) => { const p = []; for (let i = 0; i <= 8; i++) { const a = from + (to - from) * i / 8; p.push(cx + Math.cos(a) * 38, 33 + Math.sin(a) * 38); } return p; };
+  const body = [
+    -186, 26, ...arch(-122, P, 0).map((v, i) => v).slice(0, 0),
+  ];
+  void body;
+  const pts = [];
+  const add = (...v) => pts.push(...v);
+  // underside from the back to the front, with the two arches
+  add(-188, 27);
+  add(...arch(-122, P, 0).reduce((a, v, i, src) => (i % 2 ? a : a.concat([src[i], Math.max(27, src[i + 1])])), []));
+  add(...arch(122, P, 0).reduce((a, v, i, src) => (i % 2 ? a : a.concat([src[i], Math.max(27, src[i + 1])])), []));
+  // nose, bonnet, shoulder, boot, tail
+  add(188, 27, 198, 34, 203, 46, 202, 58, 196, 67, 180, 74, 150, 80, 110, 84, 80, 86, -110, 86, -150, 84, -178, 79, -196, 70, -202, 58, -201, 42, -196, 32);
+  const cabin = [-112, 86, 76, 86, 64, 96, 44, 120, 30, 128, 0, 131, -60, 131, -84, 127, -98, 116, -112, 92];
+  const side = [-100, 92, -86, 118, -62, 124, 26, 124, 40, 118, 60, 94, 52, 92];
+  const screen = [77, 86.5, 65, 96.5, 45, 121, 31, 129, 28, 127.5, 42, 119, 62, 95, 73, 86];
+  const rear = [-112.5, 91, -99, 116.5, -85, 128, -82, 126, -96, 115, -110, 90];
+  return { pts, cabin, side, screen, rear };
+})();
 def('car', (b, rng, o = {}) => {
-  const col = o.col || pick(rng, [C.red, C.blue, C.yellow, C.green, C.white, C.orange, C.purple, C.teal, C.pink]);
-  const L = 400, W = 175;
-  b.box(-W / 2, 28, -L / 2 + 10, W / 2, 85, L / 2 - 10, col);
-  b.box(-W / 2 + 6, 22, -L / 2 + 4, W / 2 - 6, 70, -L / 2 + 14, C.greyD);
-  b.box(-W / 2 + 6, 22, L / 2 - 14, W / 2 - 6, 70, L / 2 - 4, C.greyD);
-  b.box(-W / 2 + 12, 85, -L / 2 + 90, W / 2 - 12, 140, L / 2 - 120, col);
-  b.box(-W / 2 + 18, 90, L / 2 - 122, W / 2 - 18, 134, L / 2 - 119.5, C.glass);
-  b.box(-W / 2 + 18, 90, -L / 2 + 87.5, W / 2 - 18, 134, -L / 2 + 90, C.glass);
+  const col = o.col || pick(rng, [C.red, C.blue, C.yellow, C.green, C.white, C.orange, C.purple, C.teal, C.pink, C.greyL]);
+  const W = 176, hw = W / 2;
+  b.push(new M4().makeRotationY(-P / 2)); // profiles are drawn side-on: local x is the car's length
+  b.profile('carBody', CAR.pts, -hw, hw, col);
+  b.profile('carCabin', CAR.cabin, -hw + 12, hw - 12, col);
+  for (const s of [-1, 1]) b.profile('carSide', CAR.side, s > 0 ? hw - 12 : -hw + 11.4, s > 0 ? hw - 11.4 : -hw + 12, C.glass);
+  b.profile('carScreen', CAR.screen, -hw + 16, hw - 16, C.glass);
+  b.profile('carRear', CAR.rear, -hw + 16, hw - 16, C.glass);
   for (const s of [-1, 1]) {
-    b.box(s * (W / 2 - 12) - 0.6 * s, 92, -L / 2 + 100, s * (W / 2 - 12) + 0.6 * s, 134, -20, C.glass);
-    b.box(s * (W / 2 - 12) - 0.6 * s, 92, -12, s * (W / 2 - 12) + 0.6 * s, 134, L / 2 - 132, C.glass);
-    for (const z of [-L / 2 + 75, L / 2 - 80]) {
-      b.at(s * (W / 2 - 8), 32, z, 0).rot(0, 0, P / 2).cyl(0, 0, -12, 12, 32, C.dark, 18).cyl(0, 0, -12.5, 12.5, 16, C.greyL, 12).pop().pop();
-    }
-    b.sph(s * 55, 62, L / 2 - 9, 13, C.yellow, 13, 4);
-    b.sph(s * 60, 62, -L / 2 + 9, 11, C.red, 11, 4);
+    const zz = s * (hw - 11.6);
+    b.box(-14, 92, zz - 0.8, -8, 124, zz + 0.8, col); // door pillar
+    b.box(-12, 50, s * hw - 0.5 * s, -11, 84, s * hw + 0.3 * s, tint(col, -0.25)); // door line
+    b.box(-30, 74, s * hw, -20, 77, s * hw + 1.2 * s, C.greyD); // handles
+    b.box(56, 76, s * hw, 66, 79, s * hw + 1.2 * s, C.greyD);
+    b.sph(70, 92, s * (hw + 4), 6, col, 4, 5); // mirrors
   }
-  b.box(-30, 40, L / 2 - 4.5, 30, 52, L / 2 - 3.5, C.white);
-  return { tops: [[-W / 2 + 16, W / 2 - 16, -L / 2 + 94, L / 2 - 124, 140, 0.6, 'carRoof'], [-W / 2 + 6, W / 2 - 6, L / 2 - 110, L / 2 - 16, 85, 0.5, 'bonnet']], solids: [[-W / 2 - 4, 0, -L / 2, W / 2 + 4, 140, L / 2]] };
+  b.pop();
+  // wheels with hub caps
+  for (const s of [-1, 1]) for (const z of [-122, 122]) {
+    b.at(s * (hw - 14), 33, z, 0).rot(0, 0, P / 2).cyl(0, 0, -13, 13, 33, C.dark, 20).cyl(0, 0, s > 0 ? 12 : -13.5, s > 0 ? 13.5 : -12, 18, C.greyL, 14).cyl(0, 0, s > 0 ? 13.4 : -14, s > 0 ? 14 : -13.4, 6, C.metal, 10).pop().pop();
+  }
+  // lights, grille, bumpers, number plates
+  for (const s of [-1, 1]) {
+    b.sph(s * 58, 60, 199, 13, C.yellow, 10, 5);
+    b.sph(s * 58, 60, 201, 7, C.white, 6, 3);
+    b.box(s * 62 - 14, 56, -201.5, s * 62 + 14, 68, -199, C.red);
+  }
+  b.box(-34, 40, 201, 34, 54, 203.5, C.greyD);
+  for (let i = 0; i < 4; i++) b.box(-30, 42 + i * 3, 203.4, 30, 43 + i * 3, 203.8, C.dark);
+  b.capsule([-hw + 6, 32, 200], [hw - 6, 32, 200], 5, C.greyL);
+  b.capsule([-hw + 6, 34, -199], [hw - 6, 34, -199], 5, C.greyL);
+  b.box(-20, 40, -202.5, 20, 50, -201.5, C.white);
+  return { tops: [[-hw + 18, hw - 18, -56, 0, 131, 0.6, 'carRoof']], solids: [[-hw - 8, 0, -205, hw + 8, 131, 206]] };
 });
 // Parking bay lines (flat), a bay is 260 wide along x, 500 deep along z.
 def('parkingLines', (b, rng, o = {}) => {

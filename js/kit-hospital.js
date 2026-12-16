@@ -20,14 +20,14 @@ TARGET_INFO.getWellCard = { label: 'Get-well cards', icon: { rot: 0.785 } };
 TARGET_INFO.vaseFlowers = TARGET_INFO.vaseFlowers || { label: 'Flower vases', icon: { rot: 0.785 } };
 
 def('stethoscope', (b, rng) => {
-  const col = pick(rng, [C.dark, C.blue, C.red, C.purple, C.teal]);
+  const col = pick(rng, [C.blue, C.red, C.purple, C.teal, C.pink]);
   b.curve('steth', [[-5, 0.6, -6], [-6, 0.6, 0], [-3, 0.6, 5], [2, 0.6, 6], [5, 0.6, 2], [4, 0.6, -3], [1, 0.6, -6], [-2, 0.6, -9]], 0.6, col, 20);
   b.cyl(-2.5, -10.5, 0, 1.6, 2.4, C.metal, 12); b.cyl(-2.5, -10.5, 1.6, 2, 1.8, C.greyL, 12);
   for (const s of [-1, 1]) { b.tube([-5 + s * 0, 0.6, -6], [-5 + s * 3, 0.6, -11], 0.35, C.metal, 6); b.sph(-5 + s * 3, 0.8, -11.6, 0.8, C.dark); }
   return {};
 });
 def('clipboard', (b, rng) => {
-  const col = pick(rng, [C.woodL, C.blue, C.dark, C.pink]);
+  const col = pick(rng, [C.blue, C.pink, C.red, C.teal]);
   b.box(-6, 0, -9, 6, 0.6, 9, col);
   b.box(-5, 0.6, -7.5, 5, 0.8, 8, C.white);
   b.box(-2.5, 0.6, -9.4, 2.5, 1.8, -7.2, C.metal);
@@ -61,7 +61,7 @@ def('grapes', (b, rng) => {
   return {};
 });
 def('getWellCard', (b, rng) => { // a folded card standing up
-  const col = pick(rng, [C.yellow, C.pink, C.sky, C.lime, C.white]);
+  const col = pick(rng, [C.yellow, C.pink, C.sky, C.lime, C.orange]);
   b.at(0, 0, -1.5, 0).rot(-0.25, 0, 0).box(-5, 0, -0.2, 5, 13, 0.2, col).pop().pop();
   b.at(0, 0, 1.5, 0).rot(0.25, 0, 0).box(-5, 0, -0.2, 5, 13, 0.2, tint(col, -0.08)).pop().pop();
   b.at(0, 6.5, 3.2, 0).rot(0.25, 0, 0).shape('heart', SHAPES.HEART, 0, 0, 2.6, 2.6, 0, 0.3, C.red).pop().pop();

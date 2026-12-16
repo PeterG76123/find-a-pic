@@ -82,7 +82,10 @@ export class B {
   at(x, y, z, rotY = 0, s = 1) { return this.push(new M4().compose(new V3(x, y, z), qY(rotY), new V3(s, s, s))); }
   rot(ax, ay, az) { return this.push(new M4().makeRotationFromEuler(new THREE.Euler(ax, ay, az))); }
   pop() { this.stack.pop(); return this; }
-  add(g, local, col) { this.parts.push({ g, m: this.m.clone().multiply(local), c: rgb(col) }); return this; }
+  add(g, local, col) { this.parts.push({ g, m: this.m.clone().multiply(local), c: rgb(col), grp: this.grp }); return this; }
+  // Parts added between inkGroup() and inkGroup(false) share one outline (no ink lines
+  // between them): stripes on a candy cane, icing on a biscuit.
+  inkGroup(on = true) { this.grp = on ? this.parts.length : undefined; return this; }
 
   box(x0, y0, z0, x1, y1, z1, col) {
     const m = new M4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
@@ -223,7 +226,7 @@ def('stapler', (b, rng) => {
 });
 
 def('pen', (b, rng) => {
-  const body = pick(rng, [C.blue, C.red, C.dark, C.green, C.white, C.purple, C.orange]);
+  const body = pick(rng, [C.blue, C.red, C.dark, C.green, C.purple, C.orange]);
   const cap = body === C.white ? pick(rng, [C.blue, C.red, C.dark]) : tint(body, -0.25);
   const r = 0.75, y = r;
   b.tube([-6, y, 0], [5, y, 0], r, body, 10);
@@ -235,7 +238,7 @@ def('pen', (b, rng) => {
 });
 
 def('keyboard', (b, rng) => {
-  const [base, key] = pick(rng, [[C.greyD, C.greyL], [C.white, C.greyL], [C.dark, C.slate], [C.greyL, C.white], [C.navy, C.greyL]]);
+  const [base, key] = pick(rng, [[C.greyD, C.greyL], [C.dark, C.slate], [C.navy, C.greyL], [C.dark, C.white]]);
   b.box(-22.5, 0, -7.6, 22.5, 2.1, 7.6, base);
   const kw = 2.55, gap = 0.45, x0 = -21.1;
   for (let row = 0; row < 4; row++) {
@@ -265,7 +268,7 @@ def('scissors', (b, rng) => {
 });
 
 def('mug', (b, rng) => {
-  const col = pick(rng, [C.red, C.blue, C.yellow, C.white, C.green, C.pink, C.orange, C.teal, C.purple]);
+  const col = pick(rng, [C.red, C.blue, C.yellow, C.green, C.pink, C.orange, C.teal, C.purple]);
   b.cyl(0, 0, 0, 9.6, 4.3, col, 20);
   b.cyl(0, 0, 9.6, 9.65, 3.6, rng() < 0.75 ? C.coffee : C.cream, 20);
   const style = rng();
@@ -277,7 +280,7 @@ def('mug', (b, rng) => {
 
 // ================================================================= look-alike clutter (decoys)
 def('phone', (b, rng) => {
-  const col = pick(rng, [C.dark, C.white, C.pink, C.blue]);
+  const col = pick(rng, [C.red, C.pink, C.blue, C.teal, C.purple]);
   b.box(-3.6, 0, -7.4, 3.6, 0.8, 7.4, col);
   b.box(-3.1, 0.8, -6.6, 3.1, 0.85, 6.4, pick(rng, [C.sky, C.mint, C.lilac, C.butter]));
   return {};

@@ -60,7 +60,7 @@ function bake(parts, W) {
       pos[k * 3] = _v.x; pos[k * 3 + 1] = _v.y; pos[k * 3 + 2] = _v.z;
       nor[k * 3] = _n.x; nor[k * 3 + 1] = _n.y; nor[k * 3 + 2] = _n.z;
       col[k * 3] = p.c[0]; col[k * 3 + 1] = p.c[1]; col[k * 3 + 2] = p.c[2];
-      part[k] = pi;
+      part[k] = p.grp ?? pi;
       box.expandByPoint(_v);
     }
   });

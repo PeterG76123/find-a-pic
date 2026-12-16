@@ -51,7 +51,7 @@ const CAPS = { waitingSeats: 6, magazineTable: 5, wheelchairPatient: 4, gurney: 
 
 export const hospitalLevel = {
   id: 'hospital',
-  version: 1,
+  version: 2,
   name: 'Hospital',
   blurb: 'A round reception, wards, the nursery, X-ray, an operating theatre, and a helicopter outside.',
   targets: TYPES,

@@ -37,8 +37,10 @@ const CANE = (() => {
   return pts;
 })();
 def('candyCane', (b, rng) => {
-  const r = 0.95, y = r, band = rng() < 0.8 ? C.red : pick(rng, [X.pine, C.red]);
+  const r = 1.3, y = r, band = rng() < 0.5 ? C.red : '#e8303a';
+  b.inkGroup(); // one outline round the whole cane, so the stripes stay bright
   for (let i = 0; i < CANE.length - 1; i++) b.capsule([CANE[i][0], y, CANE[i][1]], [CANE[i + 1][0], y, CANE[i + 1][1]], r, i % 2 ? C.white : band);
+  b.inkGroup(false);
   return {};
 });
 
@@ -60,10 +62,11 @@ def('bell', (b, rng) => {
 const GMAN = [-1.7, -3.4, -6, -3.3, -6.9, -2.6, -6.6, -1.6, -5.6, -1.3, -2.7, -1.2, -2.9, 2.0, -4.7, 5.4, -4.5, 6.6, -3.2, 7.1, -1.9, 6.5, 0, 3.5,
   1.9, 6.5, 3.2, 7.1, 4.5, 6.6, 4.7, 5.4, 2.9, 2.0, 2.7, -1.2, 5.6, -1.3, 6.6, -1.6, 6.9, -2.6, 6, -3.3, 1.7, -3.4];
 def('gingerbread', (b, rng) => {
-  const g = rng() < 0.8 ? X.ginger : tint(X.ginger, -0.12), h = 1.5, t = h + 0.2;
+  const g = rng() < 0.5 ? '#a8582a' : '#b8622c', h = 1.5, t = h + 0.2;
+  b.inkGroup();
   b.cyl(0, -6.3, 0, h, 3.3, g, 18);
   b.slab('gman', GMAN, 0, h, g);
-  const ice = C.white, wave = (pts) => { for (let i = 0; i < pts.length - 2; i += 2) b.tube([pts[i], t, pts[i + 1]], [pts[i + 2], t, pts[i + 3]], 0.24, ice, 6); };
+  const ice = C.white, wave = (pts) => { for (let i = 0; i < pts.length - 2; i += 2) b.tube([pts[i], t, pts[i + 1]], [pts[i + 2], t, pts[i + 3]], 0.32, ice, 6); };
   for (const s of [-1, 1]) {
     wave([s * 5.0, -3.2, s * 5.6, -2.8, s * 5.0, -2.3, s * 5.6, -1.8, s * 5.0, -1.4]);
     wave([s * 4.6, 4.7, s * 3.9, 5.3, s * 3.4, 4.6, s * 2.7, 5.1]);
@@ -73,6 +76,7 @@ def('gingerbread', (b, rng) => {
   wave([-1.3, -5.2, -0.5, -4.75, 0.5, -4.75, 1.3, -5.2]);
   const bt = [C.red, X.pine, C.white, C.yellow, C.blue];
   for (const z of [-1.9, 0.2, 2.2]) b.sph(0, t, z, 0.8, pick(rng, bt), 0.45, 0.8, 8, 5);
+  b.inkGroup(false);
   return {};
 });
 
@@ -233,7 +237,7 @@ def('milkGlass', (b) => {
   return {};
 });
 def('cocoaMug', (b, rng) => {
-  const col = pick(rng, [C.red, X.pine, C.white, C.blue, C.cream]);
+  const col = pick(rng, [C.red, X.pine, C.blue, C.orange, C.purple]);
   b.cyl(0, 0, 0, 8, 3.6, col, 16);
   b.cyl(0, 0, 8, 8.2, 3.2, X.choc, 16);
   for (let i = 0; i < 3; i++) b.box(-1.6 + i * 1.1, 8.2, -1 + (i % 2), -0.6 + i * 1.1, 9.1, 0 + (i % 2), C.white);

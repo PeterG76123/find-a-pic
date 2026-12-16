@@ -279,7 +279,7 @@ def('dinoToy', (b, rng) => {
 });
 
 def('teddy', (b, rng) => {
-  const col = pick(rng, [C.brown, C.tan, C.wood, C.pink, C.white]), lt = tint(col, 0.4);
+  const col = pick(rng, [C.brown, C.pink, C.sky, C.white, C.lilac]), lt = tint(col, 0.4);
   b.sph(0, 6, 0, 5, col, 5.5, 4.4, 14, 10);
   b.sph(0, 6.5, 3.4, 3, lt, 3.4, 1.4, 10, 6);
   b.sph(0, 14, 0.6, 4.4, col, 4, 4, 14, 10);

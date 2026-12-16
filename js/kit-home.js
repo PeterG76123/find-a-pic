@@ -29,7 +29,7 @@ def('yarnBall', (b, rng) => {
   return {};
 });
 def('gameController', (b, rng) => {
-  const c = pick(rng, [C.dark, C.white, C.red, C.blue, C.purple]);
+  const c = pick(rng, [C.red, C.blue, C.purple, C.teal, C.lime]);
   b.box(-6, 0, -3.5, 6, 2.6, 3.5, c);
   for (const s of [-1, 1]) b.sph(s * 6, 1.3, 1.5, 3.2, c, 1.5, 4.2, 10, 6);
   for (const s of [-1, 1]) { b.cyl(s * 3.4, 1.6, 2.6, 3.6, 1.1, C.greyD, 8); b.cyl(s * 3.4, 1.6, 3.6, 3.9, 1.3, C.greyD, 8); }
@@ -40,7 +40,7 @@ def('gameController', (b, rng) => {
   return {};
 });
 def('slipper', (b, rng) => {
-  const c = pick(rng, [C.pink, C.sky, C.lilac, C.brown, C.red, C.grey, C.butter]);
+  const c = pick(rng, [C.pink, C.sky, C.lilac, C.red, C.teal, C.lime]);
   b.at(0, 0, 0, 0).sph(0, 1.8, 0, 5, tint(c, -0.15), 1.8, 11, 12, 6).pop();
   b.sph(0, 3.4, 4, 4.8, c, 3.8, 6, 12, 8);
   b.sph(0, 2.6, -4, 4.4, C.white, 1, 6.5, 10, 6);
@@ -57,7 +57,7 @@ def('toothbrush', (b, rng) => {
   return {};
 });
 def('specs', (b, rng) => {
-  const fr = pick(rng, [C.brown, C.dark, '#e0b84a', C.red, C.navy]);
+  const fr = pick(rng, [C.red, C.blue, C.purple, C.teal, '#e0b84a']);
   for (const s of [-1, 1]) {
     b.ringFlat(s * 3.4, 0.6, 0, 2.6, 0.4, fr, 16);
     b.cyl(s * 3.4, 0, 0.45, 0.6, 2.3, '#e6f6ff', 14);
@@ -103,7 +103,7 @@ def('wardrobe', (b, rng) => {
   return { tops: [], solids: [[-60, 0, -30, 60, 230, 33]] };
 });
 def('tvUnit', (b, rng) => { // low TV unit with a flat TV (front +z)
-  const c = pick(rng, [C.woodL, C.white, C.dark, C.wood]);
+  const c = pick(rng, [C.woodL, C.white, C.wood, C.mint]);
   b.box(-80, 0, -22, 80, 45, 22, c);
   for (const x of [-40, 40]) b.box(x - 36, 6, 22, x + 36, 40, 23, tint(c, -0.08));
   b.box(-6, 45, -10, 6, 50, 4, C.dark); b.box(-2, 50, -4, 2, 62, 0, C.dark);

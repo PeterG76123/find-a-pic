@@ -10,7 +10,7 @@ import { C, TARGET_INFO, pick, rr, tint, mulberry32 } from '../kit.js';
 import '../kit-decor.js';
 import '../kit-furn.js';
 import '../kit-groups.js';
-import '../kit-critters.js';
+import { setCritterGlasses } from '../kit-critters.js';
 import '../kit-xmas.js';
 import '../kit-school.js';
 import '../kit-hospital.js';
@@ -56,7 +56,7 @@ const CAPS = { seatingSet: 14, tvUnit: 14, piano: 2, drumKit: 2, catTree: 2, rea
 
 export const apartmentsLevel = {
   id: 'apartments',
-  version: 1,
+  version: 2,
   name: 'Apartments',
   blurb: 'A stepped apartment block with the roofs off: a dozen flats, each with its own tenant, and a pool.',
   targets: TYPES,
@@ -71,6 +71,11 @@ export const apartmentsLevel = {
 const storeyOf = (i, j) => (i === 0 || j === 0 ? 2 : i === 1 || j === 1 ? 1 : -1);
 
 function build(gl, seed) {
+  setCritterGlasses(false); // glasses are things to find here
+  try { return buildScene(gl, seed); } finally { setCritterGlasses(true); }
+}
+
+function buildScene(gl, seed) {
   const w = new World(gl, seed, PIC);
   const lay = mulberry32(seed ^ 0xa9a27);
   const FLAT_FLOORS = [[C.woodL, tint(C.woodL, -0.07), 50], [C.peach, tint(C.peach, -0.06), 75], [C.mint, tint(C.mint, -0.06), 75], [C.lilac, tint(C.lilac, -0.06), 75],

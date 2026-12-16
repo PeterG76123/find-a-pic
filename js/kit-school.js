@@ -24,7 +24,7 @@ def('soccerBall', (b, rng) => {
   return {};
 });
 def('microscope', (b, rng) => {
-  const col = pick(rng, [C.white, C.blue, C.greyD, C.teal]);
+  const col = pick(rng, [C.white, C.blue, C.teal, C.red]);
   b.box(-5, 0, -6, 5, 2, 6, col);
   b.box(-1.5, 2, -6, 1.5, 15, -3, col);
   b.box(-4, 7, -3, 4, 8, 3, C.dark);

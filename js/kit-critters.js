@@ -20,6 +20,10 @@ const S_HI = [18, 12], S_MD = [12, 8], S_LO = [8, 5];
 // Dress code for the level being built: null (office clothes) or 'elf' (Santa's workshop).
 let THEME = null;
 export function setCritterTheme(t) { THEME = t; }
+// Levels where glasses are among the things to find turn critters' glasses off, so a
+// pair on someone's face is never mistaken for one that can be found.
+let NO_GLASSES = false;
+export function setCritterGlasses(on) { NO_GLASSES = !on; }
 const ELF_SHIRT = [C.green, C.red, '#2f8a4e', C.green, '#c8423c'];
 const ELF_PANTS = [C.red, C.green, C.brown, '#2f8a4e', C.dark];
 
@@ -274,7 +278,7 @@ function critter(b, rng, pose, o = {}) {
       for (const s of [-1, 1]) sph(s * 5, hy - 6.5, fz(0, -6) + 1.5, 5.5, C.white, 2.8, 2.4);
       for (const s of [-1, 1]) b.ring(s * eyeX, eyeY, fz(eyeX, 1) + 1.8, 4.2, 0.6, '#f2c14e', 16);
     }
-  } else if (acc < 0.18 && sp !== 'frog') { // round glasses
+  } else if (acc < 0.18 && sp !== 'frog' && !NO_GLASSES) { // round glasses
     for (const s of [-1, 1]) b.ring(s * eyeX, eyeY, fz(eyeX, 1) + 1.8, 4.6, 0.7, C.ink, 16);
     b.box(-3.4, eyeY + 0.4, fz(0, 1) + 0.4, 3.4, eyeY + 1.4, fz(0, 1) + 1.4, C.ink);
   } else if (acc < 0.34) { // bow

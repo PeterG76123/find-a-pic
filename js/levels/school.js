@@ -53,7 +53,7 @@ const CAPS = { kid: 90, kidWave: 20, kidCarry: 10, cubbies: 8, bench: 6, drinkFo
 
 export const schoolLevel = {
   id: 'school',
-  version: 1,
+  version: 2,
   name: 'School',
   blurb: 'Classrooms, the art room, science lab, library, music room, canteen and a big playground.',
   targets: TYPES,

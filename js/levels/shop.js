@@ -12,7 +12,7 @@ import { C, TARGET_INFO, pick, rr, tint, mulberry32 } from '../kit.js';
 import '../kit-decor.js';
 import '../kit-furn.js';
 import '../kit-groups.js';
-import '../kit-critters.js';
+import { setCritterGlasses } from '../kit-critters.js';
 import { S } from '../kit-shop.js';
 
 const SETS = [['carKeys', 20], ['wallet', 20], ['sunglasses', 20], ['phone', 20], ['toyCar', 20], ['teddy', 15], ['umbrellaSmall', 12], ['priceGun', 10]];
@@ -48,7 +48,7 @@ const CAPS = { trolley: 8, trolleyShopper: 22, critterUse_phone: 3, trolleyRow: 
 
 export const shopLevel = {
   id: 'shop',
-  version: 2,
+  version: 3,
   name: 'Supermarket',
   blurb: 'Long aisles, fridges, a deli, fruit and veg, checkouts and the car park outside.',
   targets: TYPES,
@@ -60,6 +60,11 @@ export const shopLevel = {
 };
 
 function build(gl, seed) {
+  setCritterGlasses(false); // glasses are things to find here
+  try { return buildScene(gl, seed); } finally { setCritterGlasses(true); }
+}
+
+function buildScene(gl, seed) {
   const w = new World(gl, seed, PIC);
   const lay = mulberry32(seed ^ 0x5409ab1e);
 
