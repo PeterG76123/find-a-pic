@@ -157,40 +157,49 @@ function buildLevel(lv, seed) {
 function buildLevelList() {
   const list = $('levelList');
   list.innerHTML = '';
-  for (const lv of LEVELS) {
+  let allStars = 0;
+  LEVELS.forEach((lv, i) => {
     const save = loadSave(lv);
     const best = store.get('best.' + lv.id, null);
+    if (best) allStars += best.stars;
     const card = document.createElement('div');
     card.className = 'level-card';
     card.appendChild(levelThumb(lv));
-    if (best) {
-      const b = document.createElement('div');
-      b.className = 'best';
-      b.textContent = '★'.repeat(best.stars) + ' ' + fmt(best.time);
-      card.appendChild(b);
-    }
+    const num = document.createElement('div');
+    num.className = 'num'; num.textContent = i + 1;
+    card.appendChild(num);
     const info = document.createElement('div');
     info.className = 'info';
-    const total = lv.targets.reduce((n, t) => n + (typeof lv.perType === "number" ? lv.perType : lv.perType[t]), 0);
-    info.innerHTML = `<h3>${lv.name}</h3><p>${lv.blurb} Find ${total} hidden objects.</p>`;
+    const total = lv.targets.reduce((n, t) => n + (typeof lv.perType === 'number' ? lv.perType : lv.perType[t]), 0);
+    const stars = [1, 2, 3].map((k) => `<span class="${best && k <= best.stars ? 'on' : 'off'}">★</span>`).join('');
+    info.innerHTML = `<h3>${lv.name}</h3><p>${lv.blurb} ${lv.targets.length} sets, ${total} things to find.</p>`
+      + `<div><span class="stars3">${stars}</span>${best ? `<span class="best">Best ${fmt(best.time)}</span>` : ''}</div>`;
+    if (save) {
+      const n = save.found.length;
+      info.insertAdjacentHTML('beforeend', `<div class="prog"><div style="width:${Math.round(100 * n / total)}%"></div></div>`);
+    }
     const row = document.createElement('div');
     row.className = 'row';
     if (save) {
-      const n = save.found.length;
-      row.append(mkBtn(`Continue (${n}/${total})`, 'go', () => startGame(lv, save)));
-      row.append(mkBtn('New game', 'ghost', () => startGame(lv, null)));
+      row.append(mkBtn(`Continue (${save.found.length}/${total})`, 'go', () => startGame(lv, save)));
+      row.append(mkBtn('New', 'ghost', () => startGame(lv, null)));
     } else {
       row.append(mkBtn('Play', 'go', () => startGame(lv, null)));
     }
     info.appendChild(row);
     card.appendChild(info);
     list.appendChild(card);
+  });
+  for (const name of COMING.filter((n) => !LEVELS.some((l) => l.name === n))) {
+    const more = document.createElement('div');
+    more.className = 'level-card locked';
+    more.innerHTML = `<div class="soon">🔒</div><div class="info"><h3>${name}</h3><p>Coming soon</p></div>`;
+    list.appendChild(more);
   }
-  const more = document.createElement('div');
-  more.className = 'level-card locked';
-  more.textContent = 'More pictures coming soon…';
-  list.appendChild(more);
+  $('levelsSub').textContent = `${allStars} of ${LEVELS.length * 3} stars`;
 }
+// Pictures on the way (shown locked in the level list).
+const COMING = ['Supermarket', 'School', 'Hospital', 'Apartments'];
 
 function mkBtn(label, cls, fn) {
   const b = document.createElement('button');
