@@ -338,7 +338,7 @@ function critter(b, rng, pose, o = {}) {
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
     out.slots = { ['hand_' + o.use]: [[h[0], h[1] - PY + py, h[2], h[3], h[4], h[5] || 0, h[6] || 0]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad', gingerbread: 'cupcake', apple: 'sandwich', lunchbox: 'book', clipboard: 'notepad', remote: 'book', gameController: 'book', yarnBall: 'book' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad', gingerbread: 'cupcake', toyDrum: 'present', snowmanToy: 'presentSmall', jackInBox: 'presentSmall', rubiksCube: 'book', rubberDuck: 'book', soccerBall: 'book', stethoscope: 'notepad', apple: 'sandwich', lunchbox: 'book', clipboard: 'notepad', remote: 'book', gameController: 'book', yarnBall: 'book' }[o.use] || null;
   }
   return out;
 }

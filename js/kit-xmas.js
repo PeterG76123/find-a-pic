@@ -470,7 +470,8 @@ def('santaSack', (b, rng, o = {}) => {
   for (let i = 0; i < 4; i++) { b.at(rr(rng, -9, 9), rr(rng, 44, 50), rr(rng, -9, 9), rr(rng, -0.6, 0.6)); MODELS.present(b, rng, { w: rr(rng, 10, 16), h: rr(rng, 10, 18) }); b.pop(); }
   b.ringFlat(0, 50, 0, 17, 1.4, C.tan, 18);
   b.pop();
-  return {};
+  const peek = [[rr(rng, -5, 5) * s, 44 * s, rr(rng, -4, 6) * s, rr(rng, -1, 1), 1]];
+  return { slots: { tuck_snowmanToy: peek, tuck_toyDrum: peek, tuck_rubberDuck: peek, tuck_jackInBox: peek } };
 });
 
 // Sack of letters to Santa, with letters spilling out.
@@ -652,21 +653,22 @@ def('fireplace', (b, rng, o = {}) => {
   for (let i = 0; i <= 10; i++) { const x = -w / 2 + i * w / 10; gar.push([x, 118 - Math.sin((i / 10) * P * 4) ** 2 * 10, 64]); }
   b.curve('garland' + w, gar, 3.4, X.pine, 30);
   for (let i = 0; i < 12; i++) { const k = i / 11, j = Math.round(k * 10); b.sph(gar[j][0], gar[j][1] - 2, 67, 1.8, pick(rng, [X.berry, C.yellow, C.sky, C.white])); }
-  // stockings
-  const n = Math.max(3, Math.round(w / 45));
+  // stockings (a candy cane can stick out of each)
+  const n = Math.max(3, Math.round(w / 45)), stock = [];
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + 25 + i * (w - 50) / (n - 1), c = pick(rng, [C.red, X.pine, C.blue, C.white, C.purple]);
     b.box(x - 7, 82, 62, x + 7, 110, 67, c);
     b.box(x - 7, 76, 62, x + 13, 88, 67, c);
     b.sph(x + 13, 82, 64.5, 6, c, 6, 2.5);
     b.box(x - 8.5, 104, 61, x + 8.5, 114, 68.5, C.white);
-    if (rng() < 0.6) b.box(x - 4, 114, 63, x + 3, 122, 66, pick(rng, [C.yellow, C.sky, C.pink]));
+    if (rng() < 0.4) b.box(x - 4, 114, 63, x + 3, 122, 66, pick(rng, [C.yellow, C.sky, C.pink]));
+    stock.push([x + 2, 110, 64.5, 0, 1.1, 0, P / 2]);
   }
   // a wreath above
   b.at(0, 190, 38.5, 0).ring(0, 0, 0, 22, 6, X.pine, 18).ring(0, 0, 3, 24, 2.5, X.pineL, 18).pop();
   for (let i = 0; i < 8; i++) { const a = i * P / 4; b.sph(Math.sin(a) * 22, 190 + Math.cos(a) * 22, 46, 2.2, X.berry); }
   b.sph(-5, 166, 46, 5, C.red, 4, 2); b.sph(5, 166, 46, 5, C.red, 4, 2); b.sph(0, 166, 47, 2.4, X.velvetD);
-  return { tops: [[-w / 2 - 6, w / 2 + 6, 40, 60, 132, 1, 'mantel']], solids: [[-w / 2 - 14, 0, 0, w / 2 + 14, 132, 70], [-w / 2, 132, 0, w / 2, 250, 38]] };
+  return { slots: { tuck_candyCane: stock }, tops: [[-w / 2 - 6, w / 2 + 6, 40, 60, 132, 1, 'mantel']], solids: [[-w / 2 - 14, 0, 0, w / 2 + 14, 132, 70], [-w / 2, 132, 0, w / 2, 250, 38]] };
 });
 
 // The great Christmas tree: layered branches, baubles (never gold), lights, a garland, a star.
@@ -692,7 +694,17 @@ def('xmasTree', (b, rng, o = {}) => {
   b.curve('tgar' + h, gp, Math.max(1.2, h * 0.008), C.white, 120);
   const sz = h * 0.08;
   b.at(0, h - 8, 0, 0).shape('star', SHAPES.STAR, 0, 0, sz, sz, -2, 2, C.yellow).pop();
-  return { face: true, solids: [[-R, 0, -R, R, h, R]] };
+  // bells and candy canes can hang from the branch tips
+  const bells = [], canes = [];
+  for (let i = 0; i < L - 1; i++) {
+    const y0 = 30 + i * (h - 60) / L, r = R * (1 - i / (L + 0.6));
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * P * 2 + i * 0.6;
+      bells.push([Math.sin(a) * (r + 2), y0 - 10, Math.cos(a) * (r + 2), a, 1]);
+      canes.push([Math.sin(a + 0.6) * (r + 1), y0 - 3, Math.cos(a + 0.6) * (r + 1), a + 0.6 + P / 2, 1, 0, P / 2]);
+    }
+  }
+  return { face: true, solids: [[-R, 0, -R, R, h, R]], slots: { hang_bell: bells, hang_candyCane: canes } };
 });
 
 // Santa's big red armchair.
@@ -715,8 +727,9 @@ def('toyChest', (b, rng) => {
   for (const x of [-30, 30]) b.box(x - 3, 0, 24.8, x + 3, 42, 26, C.yellow);
   b.at(0, 42, -25, 0).rot(-1.7, 0, 0).box(-46, 0, -1, 46, 50, 4, tint(c, 0.1)).pop().pop();
   const toys = ['toyBall', 'toyRobot', 'dinoToy', 'toySoldier', 'toyCar', 'toyBlocks'];
-  for (let i = 0; i < 4; i++) { b.at(rr(rng, -30, 30), rr(rng, 34, 40), rr(rng, -14, 14), rng() * P); MODELS[pick(rng, toys)](b, rng, { s: 1.3 }); b.pop(); }
-  return { solids: [[-46, 0, -28, 46, 80, 26]] };
+  for (let i = 0; i < 3; i++) { b.at(-30 + i * 22, rr(rng, 34, 40), rr(rng, -14, 14), rng() * P); MODELS[pick(rng, toys)](b, rng, { s: 1.3 }); b.pop(); }
+  const peek = [[30, 36, 4, rr(rng, -1, 1), 1.1]];
+  return { solids: [[-46, 0, -28, 46, 42, 26], [-46, 42, -28, 46, 80, -18]], slots: { tuck_snowmanToy: peek, tuck_toyDrum: peek, tuck_rubberDuck: peek, tuck_jackInBox: peek } };
 });
 def('rockingHorseBig', (b, rng) => { MODELS.rockingHorse(b, rng, { s: 4 }); return { solids: [[-56, 0, -22, 60, 100, 22]] }; });
 def('nutcracker', (b, rng) => { MODELS.toySoldier(b, rng, { s: 5.2 }); return { face: true, solids: [[-24, 0, -14, 24, 152, 14]] }; });
@@ -1005,4 +1018,31 @@ def('marketStall', (b, rng, o = {}) => {
     }
   }
   return { tops: [[-w / 2 + 6, w / 2 - 6, d / 2 - 26, d / 2 + 4, 98, 1, 'stall']], solids: [[-w / 2 - 14, 0, -d / 2 - 10, w / 2 + 14, 98, d / 2 + 17], [-w / 2, 98, -d / 2, w / 2, 210, -d / 2 + 30], [-w / 2 - 14, 186, -d / 2 - 10, w / 2 + 14, 256, d / 2 + 17]] };
+});
+
+// ================================================================= litter and goings-on
+def('paperScrap', (b, rng) => { const c = pick(rng, GIFT); b.at(0, 0, 0, rng() * P).box(-7, 0, -5, 7, 0.3, 5, c).sph(rr(rng, -4, 4), 0.3, rr(rng, -2, 2), 1.2, tint(c, 0.5), 1.2, 0.1, 6, 4).pop(); if (rng() < 0.5) b.at(rr(rng, 6, 12), 2, 0, 0).sph(0, 0, 0, 3, c, 2.4, 3, 8, 5).pop(); return {}; });
+def('ribbonCurl', (b, rng) => { const c = pick(rng, RIBBON); b.curve('rcurl', [[-8, 0.5, 0], [-4, 2.5, 4], [0, 0.5, 0], [4, 2.5, -4], [8, 0.5, 0], [10, 2, 3]], 0.5, c, 16); return {}; });
+def('tinsel', (b, rng) => { const c = pick(rng, [C.red, C.lime, C.sky, C.pink, C.metal]); b.curve('tinsel', [[-14, 1, -2], [-6, 1.2, 3], [2, 1, -3], [10, 1.2, 2], [15, 1, -1]], 1.2, c, 16); return {}; });
+def('woodShavings', (b, rng) => { for (let i = 0; i < 6; i++) b.at(rr(rng, -10, 10), 0.6, rr(rng, -8, 8), rng() * P).arc(0, 0, 0, 2, 0.5, pick(rng, [C.woodL, C.tan]), 4, 0).pop(); return {}; });
+def('crumbs', (b, rng) => { for (let i = 0; i < 7; i++) b.sph(rr(rng, -6, 6), 0.4, rr(rng, -6, 6), rr(rng, 0.6, 1.2), pick(rng, [C.tan, X.choc, C.woodL]), 0.4, rr(rng, 0.6, 1.2), 6, 4); return {}; });
+def('confetti', (b, rng) => { for (let i = 0; i < 10; i++) b.at(rr(rng, -10, 10), 0.1, rr(rng, -10, 10), rng() * P).box(-0.8, 0, -0.5, 0.8, 0.15, 0.5, pick(rng, [C.red, C.yellow, C.lime, C.sky, C.pink])).pop(); return {}; });
+def('pineNeedles', (b, rng) => { for (let i = 0; i < 8; i++) b.at(rr(rng, -8, 8), 0.3, rr(rng, -8, 8), rng() * P).box(-1.5, 0, -0.2, 1.5, 0.3, 0.2, X.pineD).pop(); return {}; });
+// An elf up a step ladder, hanging a garland.
+def('ladderElf', (b, rng) => {
+  MODELS.stepLadder(b, rng, {});
+  b.at(0, 92, 8, 0); MODELS.critterWave(b, rng, {}); b.pop();
+  b.curve('ladderGarland', [[-70, 210, 22], [-30, 196, 26], [0, 205, 30], [30, 195, 26], [70, 212, 22]], 3, X.pine, 20);
+  for (let i = 0; i < 6; i++) b.sph(-60 + i * 24, 200 + (i % 2) * 6, 28, 2, pick(rng, [X.berry, C.yellow, C.sky]));
+  return { solids: [[-75, 0, -40, 75, 240, 40]] };
+});
+// Elves having a snowball fight behind a snow wall.
+def('snowballFight', (b, rng) => {
+  for (let i = 0; i < 5; i++) b.sph(-60 + i * 30, 12, 0, 18, C.white, 14, 16, 12, 8);
+  for (let i = 0; i < 6; i++) b.sph(rr(rng, -70, 70), 4, rr(rng, 20, 60), 4, C.white);
+  b.at(-20, 0, -50, 0); MODELS.critterWave(b, rng, {}); b.pop();
+  b.at(40, 0, -45, 0.3); MODELS.critter(b, rng, {}); b.pop();
+  b.at(10, 0, 110, P); MODELS.critterWave(b, rng, {}); b.pop();
+  b.sph(25, 150, 50, 5, C.white);
+  return { solids: [[-80, 0, -80, 80, 150, 140]] };
 });

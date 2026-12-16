@@ -50,7 +50,11 @@ const SIDE = notTarget(['cocoaMug', 'cookiePlate', 'book', 'pineCones', 'lantern
 
 // Floor props by zone: [name, weight, {wall, jitter, face, max, o, kind}]
 const walkers = (n) => [['critter', 2, { jitter: P, max: n }], ['critterWave', 0.6, { jitter: P, max: 2 }], ['critterCarry', 1, { jitter: P, max: 2 }],
-  ['critterUse_bell', 0.5, { face: 0.75, max: 1 }], ['critterUse_cocoaMug', 0.5, { face: 0.75, max: 1 }]];
+  ['critterUse_bell', 0.5, { face: 0.75, max: 1 }], ['critterUse_cocoaMug', 0.5, { face: 0.75, max: 1 }],
+  ['critterUse_gingerbread', 0.4, { face: 0.75, max: 1 }], ['critterUse_toyDrum', 0.3, { face: 0.75, max: 1 }], ['critterUse_snowmanToy', 0.25, { face: 0.75, max: 1 }],
+  ['critterUse_jackInBox', 0.2, { face: 0.75, max: 1 }], ['ladderElf', 0.25, { max: 1 }]];
+const LITTER = notTarget(['paperScrap', 'paperScrap', 'ribbonCurl', 'ribbonCurl', 'tinsel', 'confetti', 'crumbs', 'giftTags', 'pineNeedles']);
+const WORKSHOP_LITTER = notTarget(['woodShavings', 'woodShavings', 'paperScrap', 'ribbonCurl', 'crumbs', 'tinsel']);
 const ZONE_FILL = {
   bakery: [...walkers(3), ['cocoaSet', 1.5, { max: 2 }], ['flourSacks', 1, { max: 2, jitter: 0.4 }], ['bakeRack', 0.8, { max: 1 }], ['woodPile', 0.4, { max: 1 }]],
   plaza: [...walkers(6), ['cocoaSet', 2, { max: 3 }], ['presentPile', 1, { max: 3, jitter: 0.5 }], ['santaSack', 0.8, { max: 2 }], ['nutcracker', 0.8, { max: 2 }],
@@ -64,7 +68,7 @@ const ZONE_FILL = {
     ['woodPile', 0.6, { max: 2, jitter: 0.4 }], ['santaSack', 0.5, { max: 1 }], ['rockingHorseBig', 0.5, { max: 1, jitter: P }]],
   play: [...walkers(3), ['dollHouse', 1, { max: 2, jitter: 0.5 }], ['easelArt', 1, { max: 2, jitter: 0.6 }], ['toyChest', 1, { max: 2 }], ['rockingHorseBig', 1, { max: 2, jitter: P }],
     ['toyShelf', 0.8, { max: 1 }], ['presentPile', 0.6, { max: 1 }]],
-  outside: [['critter', 1.5, { jitter: P, max: 3 }], ['critterCarry', 0.6, { jitter: P, max: 1 }], ['pineTree', 2, { max: 3 }], ['snowPile', 1.5, { max: 2, jitter: P }],
+  outside: [['snowballFight', 0.8, { max: 1 }], ['critter', 1.5, { jitter: P, max: 3 }], ['critterCarry', 0.6, { jitter: P, max: 1 }], ['pineTree', 2, { max: 3 }], ['snowPile', 1.5, { max: 2, jitter: P }],
     ['lampPost', 0.8, { max: 1 }], ['parkBench', 0.8, { max: 1, jitter: 0.5, kind: 'parkBench' }], ['sled', 0.6, { max: 1, jitter: P }], ['woodPile', 0.5, { max: 1, jitter: 0.5 }],
     ['snowballs', 0.6, { max: 1, jitter: P }], ['presentPile', 0.5, { max: 1 }], ['hayBale', 0.4, { max: 1, jitter: 0.5 }], ['stallSign', 0.3, { max: 1 }]],
   paddock: [['reindeer', 2, { jitter: P, max: 3 }], ['hayCorner', 1.5, { max: 1 }], ['hayBale', 1, { jitter: 0.4, max: 2 }], ['carrotBucket', 1, { max: 2 }], ['trough', 0.6, { max: 1 }]],
@@ -75,14 +79,14 @@ const SPARE_IN = [one('pineTree'), one('santaSack'), one('presentPile', 1, { o: 
 const SPARE_OUT = [one('pineTree'), one('snowPile', 1, { jitter: P }), one('snowballs', 0.6), one('critter', 1, { jitter: P }), one('lampPost', 0.5)];
 const CAPS = {
   reindeer: 7, nutcracker: 5, lampPost: 12, sled: 4, rockingHorseBig: 3, dollHouse: 2, woodPile: 5, toyChest: 6, santaSack: 8, presentPile: 14,
-  pineTree: 18, treeCorner: 2, cocoaSet: 6, hayCorner: 2, mailSack: 8, critterUse_bell: 3, critterUse_cocoaMug: 3, wrapStation: 4, rollBin: 5, toyShelf: 7,
+  pineTree: 18, treeCorner: 2, cocoaSet: 6, hayCorner: 2, mailSack: 8, critterUse_bell: 3, critterUse_cocoaMug: 3, critterUse_gingerbread: 3, critterUse_toyDrum: 2, critterUse_snowmanToy: 2, critterUse_jackInBox: 2, ladderElf: 3, snowballFight: 1, wrapStation: 4, rollBin: 5, toyShelf: 7,
   carrotBucket: 3, trough: 2, easelArt: 2, globeStand: 1, grandfatherClock: 1, dogBed: 1, flourSacks: 2, bakeRack: 3, mailCart: 1, parcelPile: 2,
   pigeonholes: 2, hayBale: 5, sideTable: 2, snowPile: 10, parkBench: 6, snowballs: 4, stallSign: 2,
 };
 
 export const xmasLevel = {
   id: 'xmas',
-  version: 6,
+  version: 7,
   name: "Santa's Workshop",
   blurb: 'Elves making, baking and wrapping: the workshop, bakery, post room, stable and sleigh.',
   targets: TYPES,
@@ -117,7 +121,7 @@ function buildScene(gl, seed) {
   };
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x0 = i * CELL, z0 = j * CELL;
-    if (inside(i, j)) { const [c, c2, t] = FLOOR[zoneOf[i + ',' + j]]; w.floor(x0, z0, x0 + CELL, z0 + CELL, c, { tile: t, col2: c2, topW: 0 }); }
+    if (inside(i, j)) { const zone = zoneOf[i + ',' + j], [c, c2, t] = FLOOR[zone]; w.floor(x0, z0, x0 + CELL, z0 + CELL, c, { tile: t, col2: c2, topW: 0.03, kind: zone === 'workshop' ? 'workFloor' : 'xmasFloor' }); }
     else w.floor(x0, z0, x0 + CELL, z0 + CELL, X.snow, { tile: 125, col2: C.white, topW: 0 });
   }
 
@@ -166,7 +170,7 @@ function buildScene(gl, seed) {
   w.put('table', 260, 0, 700, P / 2, { w: 220, d: 90, col: C.white, kind: 'bakeTable' }); // gingerbread decorating
   for (const z of [640, 760]) for (const [x, r] of [[185, P / 2], [335, -P / 2]]) {
     w.put('chair', x, 0, z, r, { col: pick(lay, [C.red, X.pine]) });
-    if (lay() < 0.6) w.put('critterSit', x, 0, z, r);
+    if (lay() < 0.6) w.put(lay() < 0.4 ? 'critterSitUse_' + pick(lay, ['gingerbread', 'cocoaMug']) : 'critterSit', x, 0, z, r);
   }
 
   // ------------------------------------------------------------ the plaza: giant tree, a train going round it, benches
@@ -278,6 +282,7 @@ function buildScene(gl, seed) {
     // round one leaves room for the objects to find; round two fills in around them
     const r1 = !avoid;
     w.decorate(['workbench'], BENCH, o(r1 ? 2600 : 1500, 1, r1 ? 3 : 5));
+    if (!r1) { w.decorate(['xmasFloor'], LITTER, o(50000, 0, 2)); w.decorate(['workFloor'], WORKSHOP_LITTER, o(35000, 1, 3)); }
     w.decorate(['paintBench'], PAINT, o(r1 ? 2600 : 1500, 1, r1 ? 3 : 5));
     w.decorate(['wrapTable'], WRAP, o(r1 ? 2400 : 1400, 1, r1 ? 3 : 5));
     w.decorate(['counter'], KITCHEN, o(1600, 1, 5));
@@ -300,32 +305,33 @@ function buildScene(gl, seed) {
   const ODD = { '*': 5 };
   w.placeTargets(TYPES, xmasLevel.perType, {
     candyCane: {
+      scale: [0.7, 1.8], slots: [{ name: 'hang_candyCane', chance: 0.25 }, { name: 'tuck_candyCane', chance: 0.4 }],
       caps: { ...ODD, workbench: 9, wrapTable: 5 },
       kinds: { stall: 2, workbench: 2.5, paintBench: 1, wrapTable: 2, desk: 2, counter: 1, mantel: 1.5, sill: 1, roundTable: 1.5, coffeeTable: 1.5, shelf: 0.8, shelfTop: 0.5,
         sortTable: 1.5, table: 1, sideTable: 1, sideboard: 1, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, pigeonholes: 0.5 },
     },
     bell: {
-      slots: [{ name: 'hand_bell', chance: 1 }], caps: { ...ODD, workbench: 7, wrapTable: 5, shelf: 4 },
+      scale: [0.7, 1.8], slots: [{ name: 'hand_bell', chance: 1 }, { name: 'hang_bell', chance: 0.35 }], caps: { ...ODD, workbench: 7, wrapTable: 5, shelf: 4 },
       kinds: { stall: 2, workbench: 2, paintBench: 1, wrapTable: 2, shelf: 1.5, shelfTop: 0.8, mantel: 1.5, sill: 1, sortTable: 1, desk: 1.2, sleigh: 2.5, conveyor: 1.5, table: 1, fence: 0.8,
         roundTable: 0.8, sideboard: 1, bookshelf: 0.6, hay: 0.4 },
     },
     cocoaMug: {
-      slots: [{ name: 'hand_cocoaMug', chance: 1 }], caps: { ...ODD, roundTable: 5, counter: 5 },
+      scale: [0.85, 1.3], slots: [{ name: 'hand_cocoaMug', chance: 1 }], caps: { ...ODD, roundTable: 5, counter: 5 },
       kinds: { stall: 2.5, roundTable: 3, counter: 2, parkBench: 0.8, desk: 2, coffeeTable: 2, sideTable: 1.5, workbench: 1.2, paintBench: 0.8, mantel: 1, sill: 1, sortTable: 1.5, wrapTable: 0.8, sideboard: 1 },
     },
-    snowmanToy: { caps: { ...ODD, shelf: 6, workbench: 6 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5 } },
-    toyDrum: { caps: { ...ODD, shelf: 6, workbench: 6 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5, hay: 0.4 } },
-    rubberDuck: { caps: { ...ODD, shelf: 5 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5, counter: 0.8 } },
-    jackInBox: { caps: { ...ODD, shelf: 5 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5 } },
+    snowmanToy: { scale: [0.6, 3], big: { at: 1.8, kinds: { xmasFloor: 1, workFloor: 1 } }, slots: [{ name: 'hand_snowmanToy', chance: 1 }, { name: 'tuck_snowmanToy', chance: 0.3 }], caps: { ...ODD, shelf: 6, workbench: 6 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5 } },
+    toyDrum: { scale: [0.7, 2.5], big: { at: 1.8, kinds: { xmasFloor: 1, workFloor: 1 } }, slots: [{ name: 'hand_toyDrum', chance: 1 }, { name: 'tuck_toyDrum', chance: 0.3 }], caps: { ...ODD, shelf: 6, workbench: 6 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5, hay: 0.4 } },
+    rubberDuck: { scale: [0.6, 2.5], big: { at: 1.8, kinds: { xmasFloor: 1 } }, slots: [{ name: 'tuck_rubberDuck', chance: 0.3 }], caps: { ...ODD, shelf: 5 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5, counter: 0.8 } },
+    jackInBox: { scale: [0.8, 1.6], slots: [{ name: 'hand_jackInBox', chance: 1 }, { name: 'tuck_jackInBox', chance: 0.3 }], caps: { ...ODD, shelf: 5 }, kinds: { toyTable: 2.5, stall: 1.2, workbench: 2, paintBench: 1.5, shelf: 2, shelfTop: 1, wrapTable: 1.2, sleigh: 1.5, conveyor: 1.5, parkBench: 0.3, sortTable: 0.8, mantel: 0.8, sill: 0.8, sideboard: 0.8, coffeeTable: 0.6, sideTable: 0.5, desk: 0.6, roundTable: 0.4, table: 0.6, bookshelf: 0.6, pigeonholes: 0.5 } },
     gingerbread: {
-      caps: { ...ODD, counter: 6, tray: 12, roundTable: 4, bakeTable: 8 },
+      scale: [0.7, 1.6], slots: [{ name: 'hand_gingerbread', chance: 1 }], caps: { ...ODD, counter: 6, tray: 12, roundTable: 4, bakeTable: 8 },
       kinds: { stall: 2.5, bakeTable: 3, counter: 3, tray: 3, roundTable: 2, table: 1, desk: 1.5, mantel: 1.2, coffeeTable: 1.5, sill: 0.8, workbench: 0.5, sideTable: 1, ovenLedge: 1.5,
         sortTable: 0.6, sideboard: 0.6 },
     },
   }, 0.5);
 
   // elves whose hands got no bell hold up a lantern instead
-  for (const k of ['hand_bell', 'hand_cocoaMug']) for (const sl of w.slots[k] || []) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
+  for (const [k, list] of Object.entries(w.slots)) if (k.startsWith('hand_')) for (const sl of list) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
   decorate(w.targets.map((t) => t.pbAbs));
   w.flush();
 
