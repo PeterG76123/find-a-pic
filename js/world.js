@@ -182,7 +182,7 @@ export class World {
 
   addTop(x0, x1, z0, z1, y, w = 1, kind = '') {
     if (x1 - x0 < 6 || z1 - z0 < 6) return;
-    this.tops.push({ x0, x1, z0, z1, y, w, kind, area: (x1 - x0) * (z1 - z0) });
+    this.tops.push({ id: this.tops.length, x0, x1, z0, z1, y, w, kind, area: (x1 - x0) * (z1 - z0) });
   }
   // A named spot (e.g. where a keyboard belongs). res: a box kept free until the spot is used.
   slot(name, x, y, z, rot, res = null) {
@@ -347,7 +347,7 @@ export class World {
       const pb = projBox(new THREE.Box3(new V3(wb[0], wb[1], wb[2]), new V3(wb[3], wb[4], wb[5])));
       if (!this.insidePic(pb, margin)) continue;
       if (avoid && avoid.some((o) => o[0] < pb[2] + 2 && o[2] > pb[0] - 2 && o[1] < pb[3] + 2 && o[3] > pb[1] - 2)) continue;
-      return { x, y, z, rot, s: slot?.s || 1, wb, pb, on: top ? top.kind : slot?.exact ? 'hand' : 'slot' };
+      return { x, y, z, rot, s: slot?.s || 1, wb, pb, on: top ? top.kind : slot?.exact ? 'hand' : 'slot', topId: top ? top.id : -1 };
     }
     return null;
   }
@@ -431,7 +431,11 @@ export class World {
       const used = {};
       for (const c of [...accepted, ...cands]) if (c.type === type) used[c.on] = (used[c.on] || 0) + 1;
       const capOf = (k) => pref.caps?.[k] ?? pref.caps?.['*'] ?? Infinity;
-      tops = this.tops.map((t) => ({ ...t, w: (used[t.kind] || 0) >= capOf(t.kind) ? 0 : t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
+      // and at most a few things to find on any one surface, whatever their type
+      const onTop = {};
+      for (const c of [...accepted, ...cands]) if (c.topId >= 0) onTop[c.topId] = (onTop[c.topId] || 0) + 1;
+      const topCap = (t) => Math.max(1, Math.min(3, Math.round(t.area / 2500)));
+      tops = this.tops.map((t) => ({ ...t, w: (used[t.kind] || 0) >= capOf(t.kind) || (onTop[t.id] || 0) >= topCap(t) ? 0 : t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
     }
     const slotList = pref.slots || (pref.slot ? [{ name: pref.slot, chance: pref.slotChance ?? 0.6 }] : []);
     for (let attempt = 0; attempt < 10; attempt++) {
@@ -468,7 +472,7 @@ export class World {
       this.gl.scene.add(mesh);
       this.solids.add(spot.wb);
       if (slot) slotsUsed.add(slot);
-      return { type, idx, base, mesh, pb: spot.pb, wb: spot.wb, slot, on: spot.on };
+      return { type, idx, base, mesh, pb: spot.pb, wb: spot.wb, slot, on: spot.on, topId: spot.topId };
     }
     return null;
   }

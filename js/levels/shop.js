@@ -1,0 +1,177 @@
+// Level 3: Supermarket.
+// One wide open hall (no inside walls at all) with a glass shop front and a car park
+// outside: fridges and the deli along the back wall, the bakery in the back corner,
+// fruit and veg along the side wall, long shelf aisles across the middle, chest freezers
+// down the open side, a line of checkouts at the front, the entrance with trolleys and a
+// kiddie ride, and an in-store café. Outside: the footpath, parking bays and parked cars.
+//
+// Things to find are things shoppers lose (and the staff's price guns). The shelves only
+// carry generic groceries, so nothing there looks like them.
+import { World, pictureFor } from '../world.js';
+import { C, TARGET_INFO, pick, rr, tint, mulberry32 } from '../kit.js';
+import '../kit-decor.js';
+import '../kit-furn.js';
+import '../kit-groups.js';
+import '../kit-critters.js';
+import { S } from '../kit-shop.js';
+
+const SETS = [['carKeys', 20], ['wallet', 20], ['sunglasses', 20], ['phone', 20], ['toyCar', 20], ['teddy', 15], ['umbrellaSmall', 12], ['priceGun', 10]];
+const TYPES = SETS.map((s) => s[0]);
+const notTarget = (list) => list.filter((n) => !TYPES.includes(n));
+TARGET_INFO.phone = { label: 'Phones', icon: { rot: 0.5 } };
+TARGET_INFO.toyCar = { label: 'Toy cars', icon: { rot: 0.6 } };
+TARGET_INFO.teddy = { label: 'Teddy bears', icon: { rot: 0.785 } };
+
+const L = 3000, WALL_H = 290;
+const PIC = pictureFor(L, WALL_H);
+const P = Math.PI;
+const FRONT = 2000; // the glass shop front; the car park is beyond it
+
+// ---------------------------------------------------------------- what goes where
+const GROCERY = notTarget(['cannedTin', 'cannedTin', 'eggBox', 'cheeseWedge', 'milkCarton', 'cerealBox', 'breadLoaf', 'bottle', 'apple', 'banana', 'fruitPile', 'shoppingList', 'donutBox']);
+const CAFE = notTarget(['mug', 'mug', 'cupcake', 'sandwich', 'donut', 'plateCookies', 'magazines', 'shoppingList', 'vaseFlowers', 'shoppingBag']);
+const SERVICE = notTarget(['inTray', 'notepad', 'stickies', 'deskPhone', 'vaseFlowers', 'candyBowl', 'paperStack', 'mug', 'shoppingList']);
+
+const walkers = (n) => [['critter', 1.5, { jitter: P, max: n }], ['critterCarry', 0.6, { jitter: P, max: 1 }], ['trolleyShopper', 2, { jitter: 0.25, max: n }],
+  ['critterStaffCarry', 0.6, { jitter: P, max: 1 }], ['critterUse_phone', 0.4, { face: 0.75, max: 1 }]];
+const ZONE_FILL = {
+  aisle: [...walkers(3), ['trolley', 1.2, { jitter: 0.3, max: 1, kind: 'trolley' }], ['critterStaff', 0.5, { jitter: P, max: 1 }], ['wetFloorSign', 0.2, { max: 1, jitter: 0.6 }], ['boxStack', 0.3, { max: 1, kind: 'boxStack' }]],
+  produce: [...walkers(3), ['basketStack', 0.5, { max: 1 }], ['flowerBuckets', 0.6, { max: 1 }]],
+  front: [...walkers(4), ['trolleyRow', 1, { max: 2, o: { n: 4 } }], ['basketStack', 1, { max: 2 }], ['gumball', 0.8, { max: 2 }], ['kiddieRide', 0.8, { max: 1 }],
+    ['atm', 0.6, { max: 1, wall: 1 }], ['flowerBuckets', 0.6, { max: 1 }], ['plantBig', 0.6, { max: 2 }], ['promoStack', 0.8, { max: 2 }], ['bin', 0.5, { max: 2 }]],
+  cafe: [...walkers(2), ['cafeSet', 2.5, { max: 4 }], ['plantBig', 0.6, { max: 2 }], ['bin', 0.4, { max: 1 }]],
+  back: [...walkers(3), ['critterStaff', 0.8, { jitter: P, max: 1 }], ['promoStack', 0.6, { max: 2 }], ['boxStack', 0.6, { max: 2, kind: 'boxStack' }]],
+  outside: [['critter', 1, { jitter: P, max: 2 }], ['trolleyShopper', 1.2, { jitter: P, max: 2 }], ['bicycle', 0.5, { max: 1 }], ['bin', 0.5, { max: 1 }], ['carParkTree', 0.4, { max: 1 }]],
+};
+const CAPS = { trolley: 8, trolleyShopper: 22, critterUse_phone: 3, trolleyRow: 2, basketStack: 3, gumball: 2, kiddieRide: 1, atm: 1, flowerBuckets: 2, promoStack: 6, cafeSet: 4,
+  plantBig: 3, bin: 5, wetFloorSign: 2, boxStack: 4, critterStaff: 6, critterStaffCarry: 4, bicycle: 2, carParkTree: 2 };
+
+export const shopLevel = {
+  id: 'shop',
+  version: 1,
+  name: 'Supermarket',
+  blurb: 'Long aisles, fridges, a deli, fruit and veg, checkouts and the car park outside.',
+  targets: TYPES,
+  perType: Object.fromEntries(SETS),
+  active: 3,
+  stars: [25 * 60, 45 * 60],
+  sky: 0xcfe9f7,
+  build,
+};
+
+function build(gl, seed) {
+  const w = new World(gl, seed, PIC);
+  const lay = mulberry32(seed ^ 0x5409ab1e);
+
+  // ------------------------------------------------------------ floors
+  w.floor(0, 0, L, FRONT, C.white, { tile: 60, col2: '#e6ebf0', topW: 0 });
+  w.floor(0, 380, 480, 1500, C.woodL, { tile: 60, col2: tint(C.woodL, -0.07), topW: 0 }); // fruit and veg
+  w.floor(0, 0, 420, 380, C.peach, { tile: 60, col2: tint(C.peach, -0.07), topW: 0 }); // bakery corner
+  w.floor(6, 1760, 560, FRONT, C.butter, { tile: 60, col2: tint(C.butter, -0.07), topW: 0 }); // café
+  w.floor(0, FRONT, L, FRONT + 160, C.greyL, { tile: 80, col2: tint(C.greyL, -0.06), topW: 0 }); // footpath
+  w.floor(0, FRONT + 160, L, L, S.asphalt, { tile: 0, topW: 0 });
+  w.put('rug', 1530, 0, 1450, 0, { w: 1500, d: 70, col: '#e85a50', noSolid: true }); // red line in front of the tills
+
+  // ------------------------------------------------------------ outside walls
+  const BW = L + 16, xc = BW / 2 - 16, wallCol = '#f1ece3';
+  w.put('backWall', xc, 0, 0, 0, { w: BW, h: WALL_H, col: wallCol, force: true, kind: 'sill', windows: [] });
+  w.put('backWall', 0, 0, xc, P / 2, { w: BW, h: WALL_H, col: tint(wallCol, -0.04), force: true, kind: 'sill', windows: [[1300, 1500], [1650, 1850]].map(([a, b]) => [xc - b, xc - a]) });
+  const onWallZ = (name, x, y, o = {}) => w.put(name, x, y, 0, 0, { force: true, ...o });
+  const onWallX = (name, z, y, o = {}) => w.put(name, 0, y, z, P / 2, { force: true, ...o });
+  // glass shop front with two sets of sliding doors
+  w.wall('x', 0, L, FRONT, { glass: true, doors: [[560, 760], [1960, 2160]] });
+  w.keepClear(560, FRONT - 120, 760, FRONT + 160); w.keepClear(1960, FRONT - 120, 2160, FRONT + 160);
+
+  // ------------------------------------------------------------ back wall: fridges, deli, cakes
+  for (let i = 0; i < 13; i++) w.put('drinksFridge', 480 + i * 120, 0, 36, 0);
+  onWallZ('logoSign', 1200, 232); onWallZ('logoSign', 2250, 232);
+  w.put('deliCounter', 2250, 0, 120, 0, { kind: 'deli' });
+  for (const x of [2120, 2300]) if (lay() < 0.9) w.put('critterStaff', x, 0, 40, 0);
+  w.put('breadRack', 2620, 0, 34, 0, { w: 200 }); w.put('breadRack', 2830, 0, 34, 0, { w: 200 });
+  onWallZ('clock', 2720, 240);
+  w.keepClear(420, 70, 2960, 200);
+  for (const x of [700, 1000, 1500, 2000, 2400]) if (lay() < 0.8) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 1400, P / 2 + (lay() < 0.5 ? P : 0));
+  for (const x of [600, 1100, 1600, 2100, 2500]) if (lay() < 0.7) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 160, P / 2 + (lay() < 0.5 ? P : 0));
+  // special-offer tables in the wide back aisle
+  for (const x of [820, 1340, 1860]) w.put('offerTable', x, 0, 300, 0, { kind: 'display' });
+  // bakery corner
+  w.put('breadRack', 210, 0, 34, 0, { w: 200 }); w.put('breadRack', 34, 0, 210, P / 2, { w: 200 });
+  w.put('roundTable', 230, 0, 230, 0, { r: 55, col: C.woodL, kind: 'bakeryTable' });
+
+  // ------------------------------------------------------------ fruit and veg along the side wall
+  for (const z of [500, 720, 940, 1160, 1380]) w.put('produceStand', 44, 0, z, P / 2, { w: 200, kind: 'produce' });
+  for (const z of [640, 1060]) w.put('produceStand', 330, 0, z, P / 2, { w: 200, kind: 'produce' });
+  onWallX('menuBoard', 820, 205); onWallX('menuBoard', 1270, 205);
+
+  // ------------------------------------------------------------ the aisles
+  const rows = [480, 740, 1000, 1260];
+  rows.forEach((z, r) => {
+    for (const [x, gw] of [[1080, 900], [2170, 900]]) w.put('gondola', x, 0, z, 0, { w: gw, kind: 'shelf', col: pick(lay, [C.white, '#f4efe4']) });
+    w.put('promoStack', 590, 0, z, 0); w.put('promoStack', 2665, 0, z, 0);
+    if (r < 3) { w.put('aisleSign', 1625, 0, z + 130, 0, { col: [C.red, C.blue, C.green][r] }); }
+  });
+  // chest freezers down the open side
+  for (const z of [520, 760, 1000, 1240]) w.put('chestFreezer', 2875, 0, z, P / 2, { w: 200 });
+
+  // ------------------------------------------------------------ checkouts
+  for (const x of [900, 1150, 1400, 1650, 1900, 2150]) {
+    w.put('checkout', x, 0, 1650, -P / 2);
+    w.put('candyRack', x + 52, 0, 1580, -P / 2);
+    if (lay() < 0.85) w.put('critterStaffSit', x, 0, 1795, P);
+    if (lay() < 0.9) w.put('trolleyShopper', x - 70, 0, 1510, 0);
+  }
+  w.put('receptionDesk', 260, 0, 1580, 0, { kind: 'service' });
+  w.put('critterStaff', 260, 0, 1520, 0);
+  for (const [x, z] of [[120, 1870], [330, 1870]]) w.put('cafeSet', x, 0, z, 0);
+
+  // ------------------------------------------------------------ outside: footpath and car park
+  w.put('parkingLines', 1300, 0, FRONT + 420, 0, { n: 6 });
+  for (let i = 0; i < 6; i++) if (lay() < 0.75) w.put('car', 520 + 130 + i * 260, 0, FRONT + 430, P + rr(lay, -0.05, 0.05));
+  w.put('trolleyBay', 380, 0, FRONT + 260, P / 2);
+  for (const x of [1000, 1560]) w.put('carParkTree', x, 0, FRONT + 90, 0);
+  w.put('lampPost', 300, 0, FRONT + 80, 0);
+
+  // ------------------------------------------------------------ fill the gaps
+  const fill = (region, list, walls = [], tries = 200) => w.fill(region, ZONE_FILL[list], { walls, tries, caps: CAPS });
+  fill([430, 200, 2960, 430], 'back');
+  for (let r = 0; r < 3; r++) fill([620, rows[r] + 50, 2700, rows[r + 1] - 50], 'aisle', [], 240);
+  fill([620, rows[3] + 50, 2700, 1420], 'aisle', [], 240);
+  fill([110, 380, 480, 1500], 'produce');
+  fill([6, 1640, 780, 1760], 'front', ['x0']);
+  fill([6, 1760, 560, FRONT - 6], 'cafe');
+  fill([2240, 1480, L, FRONT - 6], 'front');
+  fill([780, 1820, 2380, FRONT - 6], 'front');
+  fill([6, FRONT + 6, L, L], 'outside', [], 140);
+
+  // ------------------------------------------------------------ clutter on the surfaces
+  const decorate = (avoid) => {
+    const o = (per, min, max) => ({ per, min, max, avoid });
+    const r1 = !avoid;
+    w.decorate(['checkout'], GROCERY, o(r1 ? 1500 : 700, 1, r1 ? 2 : 4));
+    w.decorate(['roundTable', 'bakeryTable'], CAFE, o(1500, 1, 3));
+    w.decorate(['service'], SERVICE, o(2000, 2, 5));
+    w.decorate(['trolley'], GROCERY, o(r1 ? 9000 : 400, 0, 1));
+    w.decorate(['display'], GROCERY, o(r1 ? 2500 : 900, 1, r1 ? 2 : 5));
+  };
+  decorate(null);
+  w.flush();
+
+  // ------------------------------------------------------------ the things to find
+  const ODD = { '*': 10 };
+  const hand = (t) => ({ name: 'hand_' + t, chance: 1 });
+  w.placeTargets(TYPES, shopLevel.perType, {
+    carKeys: { caps: { ...ODD }, kinds: { display: 2, checkout: 3, service: 2, trolley: 2.5, carRoof: 2, bonnet: 1, shelf: 0.8, produce: 0.8, freezer: 1, deli: 0.6, roundTable: 1.5, bakeryTable: 1 } },
+    wallet: { caps: { ...ODD }, kinds: { display: 2, checkout: 3, trolley: 2.5, service: 1.5, roundTable: 1.5, shelf: 0.8, produce: 0.8, freezer: 1, carRoof: 1, deli: 0.5, bakeryTable: 1 } },
+    sunglasses: { caps: { ...ODD }, kinds: { display: 2, roundTable: 2, trolley: 2, checkout: 2, carRoof: 1.5, bonnet: 1.5, shelf: 0.8, produce: 0.8, freezer: 1, service: 1, bakeryTable: 1 } },
+    phone: { slots: [hand('phone')], caps: { ...ODD }, kinds: { display: 1.5, checkout: 2.5, trolley: 2, roundTable: 2, service: 2, shelf: 1, freezer: 1, produce: 0.8, deli: 0.8, carRoof: 1, bakeryTable: 1 } },
+    toyCar: { caps: { ...ODD, trolley: 8, shelf: 8 }, kinds: { display: 2, trolley: 3, shelf: 2, checkout: 1, freezer: 0.8, produce: 0.6, roundTable: 1 } },
+    teddy: { caps: { ...ODD, trolley: 8, shelf: 6 }, kinds: { display: 2, trolley: 3, shelf: 1.5, roundTable: 1, checkout: 1, freezer: 0.6 } },
+    umbrellaSmall: { caps: { ...ODD }, kinds: { display: 1.5, trolley: 2, checkout: 1.5, shelf: 1, freezer: 1, roundTable: 1, service: 1 } },
+    priceGun: { caps: { ...ODD, shelf: 7 }, kinds: { display: 2, shelf: 3, shelfTop: 0.4, freezer: 1.5, produce: 1.5, checkout: 1, deli: 1 } },
+  }, 0.5);
+  for (const sl of w.slots.hand_phone || []) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
+  decorate(w.targets.map((t) => t.pbAbs));
+  w.flush();
+
+  return { world: w, pic: PIC, W: PIC.u1 - PIC.u0, H: PIC.v1 - PIC.v0, targets: w.targets, sky: shopLevel.sky };
+}

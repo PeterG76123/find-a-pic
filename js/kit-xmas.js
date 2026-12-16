@@ -414,7 +414,7 @@ def('toyShelf', (b, rng, o = {}) => {
     }
     tops.push([gapAt + 2, gapAt + gapW - 2, -d / 2 + 4, d / 2 - 4, y, 1, 'shelf']);
   }
-  return { tops, solids: [[-w / 2, 0, -d / 2, w / 2, h, d / 2]] };
+  return { tops, solids: [[-w / 2, 0, -d / 2, w / 2, 2, d / 2], [-w / 2, 0, -d / 2, -w / 2 + 3, h, d / 2], [w / 2 - 3, 0, -d / 2, w / 2, h, d / 2], [-w / 2, 0, -d / 2, w / 2, h, -d / 2 + 2]] };
 });
 
 // Table for wrapping presents: paper spread out, rolls on a rack at the back.
@@ -429,7 +429,7 @@ def('wrapTable', (b, rng, o = {}) => {
     const y = 82 + i * 7.5, c = pick(rng, GIFT);
     b.at(0, y, -d / 2 + 10, 0).rot(0, 0, P / 2).cyl(0, 0, -w / 2 + 10, w / 2 - 10, 3, c, 12).ringFlat(0, rr(rng, -40, 40), 0, 3.02, 0.4, C.white, 12).pop().pop();
   }
-  return { tops: [[-w / 2 + 4, w / 2 - 4, -d / 2 + 18, d / 2 - 3, 75, 1, 'wrapTable']], solids: [[-w / 2, 0, -d / 2, w / 2, 112, d / 2]] };
+  return { tops: [[-w / 2 + 4, w / 2 - 4, -d / 2 + 18, d / 2 - 3, 75, 1, 'wrapTable']], solids: [[-w / 2, 0, -d / 2, w / 2, 75, d / 2], [-w / 2 + 4, 75, -d / 2 + 2, w / 2 - 4, 112, -d / 2 + 14]] };
 });
 
 // Rolls of wrapping paper standing in a bin.
@@ -577,7 +577,7 @@ def('sleigh', (b, rng) => {
   // load
   b.at(40, 52, 0, 0.3); MODELS.santaSack(b, rng, { s: 1.2 }); b.pop();
   for (let i = 0; i < 5; i++) { b.at(rr(rng, 0, 100), 52, rr(rng, -40, 40), rr(rng, -0.5, 0.5)); MODELS.present(b, rng, { w: rr(rng, 18, 30), h: rr(rng, 14, 26) }); b.pop(); }
-  return { tops: [[-95, -30, -46, 10, 70, 1, 'sleigh']], solids: [[-132, 0, -60, 152, 116, 60]] };
+  return { tops: [[-95, -30, -46, 10, 70, 1, 'sleigh']], solids: [[-132, 0, -60, 152, 62, 60], [-128, 62, -60, -96, 116, 60], [-20, 52, -60, 152, 110, 60]] };
 });
 
 // Kitchen range: enamel cooker with a glowing oven and pots on the hob.
@@ -613,7 +613,7 @@ def('brickOven', (b, rng) => {
   b.box(-75, 80, 40, 75, 84, 52, C.woodD);
   b.tube([62, 0, 48], [72, 140, 44], 1.6, C.woodL, 6);
   b.at(72, 150, 44, 0).box(-12, 0, -1, 12, 24, 1, C.woodL).pop();
-  return { tops: [[-70, 70, 41, 51, 84, 0.6, 'ovenLedge']], solids: [[-75, 0, -50, 82, 190, 54]] };
+  return { tops: [[-70, 70, 41, 51, 84, 0.6, 'ovenLedge']], solids: [[-75, 0, -50, 82, 84, 54], [-70, 84, -50, 70, 190, 40], [58, 84, 40, 82, 175, 54]] };
 });
 
 // Baking tray on a cooling rack: round cookies with room for more.
@@ -642,27 +642,27 @@ def('fireplace', (b, rng, o = {}) => {
   b.cone(-16, 33, 18, 52, 11, 0.4, X.flame, 6); b.cone(10, 33, 18, 64, 13, 0.4, X.flame, 6); b.cone(-2, 35, 20, 44, 8, 0.3, X.flameL, 6);
   b.cone(24, 32, 18, 40, 7, 0.3, X.flameL, 6);
   // mantel and its garland
-  b.box(-w / 2 - 10, 124, 0, w / 2 + 10, 132, 52, C.woodD);
+  b.box(-w / 2 - 10, 124, 0, w / 2 + 10, 132, 62, C.woodD);
   b.box(-w / 2 - 6, 112, 38, w / 2 + 6, 124, 46, C.wood);
   const gar = [];
-  for (let i = 0; i <= 10; i++) { const x = -w / 2 + i * w / 10; gar.push([x, 118 - Math.sin((i / 10) * P * 4) ** 2 * 10, 54]); }
+  for (let i = 0; i <= 10; i++) { const x = -w / 2 + i * w / 10; gar.push([x, 118 - Math.sin((i / 10) * P * 4) ** 2 * 10, 64]); }
   b.curve('garland' + w, gar, 3.4, X.pine, 30);
-  for (let i = 0; i < 12; i++) { const k = i / 11, j = Math.round(k * 10); b.sph(gar[j][0], gar[j][1] - 2, 57, 1.8, pick(rng, [X.berry, C.yellow, C.sky, C.white])); }
+  for (let i = 0; i < 12; i++) { const k = i / 11, j = Math.round(k * 10); b.sph(gar[j][0], gar[j][1] - 2, 67, 1.8, pick(rng, [X.berry, C.yellow, C.sky, C.white])); }
   // stockings
   const n = Math.max(3, Math.round(w / 45));
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + 25 + i * (w - 50) / (n - 1), c = pick(rng, [C.red, X.pine, C.blue, C.white, C.purple]);
-    b.box(x - 7, 82, 52, x + 7, 110, 57, c);
-    b.box(x - 7, 76, 52, x + 13, 88, 57, c);
-    b.sph(x + 13, 82, 54.5, 6, c, 6, 2.5);
-    b.box(x - 8.5, 104, 51, x + 8.5, 114, 58.5, C.white);
-    if (rng() < 0.6) b.box(x - 4, 114, 53, x + 3, 122, 56, pick(rng, [C.yellow, C.sky, C.pink]));
+    b.box(x - 7, 82, 62, x + 7, 110, 67, c);
+    b.box(x - 7, 76, 62, x + 13, 88, 67, c);
+    b.sph(x + 13, 82, 64.5, 6, c, 6, 2.5);
+    b.box(x - 8.5, 104, 61, x + 8.5, 114, 68.5, C.white);
+    if (rng() < 0.6) b.box(x - 4, 114, 63, x + 3, 122, 66, pick(rng, [C.yellow, C.sky, C.pink]));
   }
   // a wreath above
   b.at(0, 190, 38.5, 0).ring(0, 0, 0, 22, 6, X.pine, 18).ring(0, 0, 3, 24, 2.5, X.pineL, 18).pop();
   for (let i = 0; i < 8; i++) { const a = i * P / 4; b.sph(Math.sin(a) * 22, 190 + Math.cos(a) * 22, 46, 2.2, X.berry); }
   b.sph(-5, 166, 46, 5, C.red, 4, 2); b.sph(5, 166, 46, 5, C.red, 4, 2); b.sph(0, 166, 47, 2.4, X.velvetD);
-  return { tops: [[-w / 2 - 6, w / 2 + 6, 4, 46, 132, 1, 'mantel']], solids: [[-w / 2 - 14, 0, 0, w / 2 + 14, 250, 64]] };
+  return { tops: [[-w / 2 - 6, w / 2 + 6, 40, 60, 132, 1, 'mantel']], solids: [[-w / 2 - 14, 0, 0, w / 2 + 14, 132, 70], [-w / 2, 132, 0, w / 2, 250, 38]] };
 });
 
 // The great Christmas tree: layered branches, baubles (never gold), lights, a garland, a star.
@@ -754,7 +754,7 @@ def('conveyor', (b, rng, o = {}) => {
     b.at(x + pw / 2, h, rr(rng, -4, 4), rr(rng, -0.3, 0.3)); MODELS.present(b, rng, { w: pw, d: rr(rng, 14, 26), h: rr(rng, 10, 22) }); b.pop();
     x += pw + rr(rng, 8, 16);
   }
-  return { tops, solids: [[-w / 2, 0, -d / 2, w / 2, h + 5, d / 2]] };
+  return { tops, solids: [[-w / 2, 0, -d / 2, w / 2, h, d / 2], [-w / 2, h, -d / 2 - 1.5, w / 2, h + 5, -d / 2 + 1.5], [-w / 2, h, d / 2 - 1.5, w / 2, h + 5, d / 2 + 1.5]] };
 });
 
 // Frozen pond (flat): blue ice with snowy edges and skate marks.
@@ -785,7 +785,7 @@ def('parkBench', (b, rng) => {
   for (let i = 0; i < 3; i++) b.box(-65, 40, -18 + i * 12, 65, 44, -9 + i * 12, c);
   for (let i = 0; i < 2; i++) b.box(-65, 52 + i * 14, -20, 65, 60 + i * 14, -17, c);
   b.box(-60, 44, -16, 60, 46, 16, C.white); // snow on the seat
-  return { tops: [[-60, 60, -14, 14, 46, 0.6, 'parkBench']] };
+  return { tops: [[-60, 60, -14, 14, 46, 0.6, 'parkBench']], solids: [[-65, 0, -20, 65, 46, 20], [-65, 46, -20, 65, 76, -15]] };
 });
 def('snowballs', (b, rng) => {
   for (let i = 0; i < 6; i++) b.sph(rr(rng, -14, 14), 6 + (i > 3 ? 9 : 0), rr(rng, -10, 10), 6, C.white);
@@ -968,7 +968,7 @@ def('bakeRack', (b, rng) => {
     for (let k = 0; k < 2; k++) if (rng() < 0.7) b.cyl(rr(rng, -20, 20), rr(rng, -14, 14), y + 2, y + 3.2, 3, pick(rng, [C.tan, X.choc]), 12);
     if (i > 0) tops.push([-w / 2 + 4, w / 2 - 4, -d / 2 + 4, d / 2 - 4, y + 2, 1, 'tray']);
   }
-  return { tops, solids: [[-w / 2 - 2, 0, -d / 2 - 2, w / 2 + 2, 172, d / 2 + 2]] };
+  return { tops, solids: [[-w / 2 - 2, 0, -d / 2 - 2, w / 2 + 2, 21, d / 2 + 2]].concat([-w / 2, w / 2].flatMap((x) => [-d / 2, d / 2].map((z) => [x - 2, 0, z - 2, x + 2, 172, z + 2]))) };
 });
 
 // Christmas market stall: a little wooden hut with a striped-free scalloped awning and a
@@ -1000,5 +1000,5 @@ def('marketStall', (b, rng, o = {}) => {
       b.pop();
     }
   }
-  return { tops: [[-w / 2 + 6, w / 2 - 6, d / 2 - 26, d / 2 + 4, 98, 1, 'stall']], solids: [[-w / 2 - 14, 0, -d / 2 - 10, w / 2 + 14, 256, d / 2 + 17]] };
+  return { tops: [[-w / 2 + 6, w / 2 - 6, d / 2 - 26, d / 2 + 4, 98, 1, 'stall']], solids: [[-w / 2 - 14, 0, -d / 2 - 10, w / 2 + 14, 98, d / 2 + 17], [-w / 2, 98, -d / 2, w / 2, 210, -d / 2 + 30], [-w / 2 - 14, 186, -d / 2 - 10, w / 2 + 14, 256, d / 2 + 17]] };
 });

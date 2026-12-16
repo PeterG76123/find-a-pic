@@ -36,6 +36,7 @@ export const HOLD = {
   keyboard: [0, PY + 19.5, 24, 0, 1],
   bell: [21, PY + 27, 15, 0.5, 1.4], // rung up beside the head
   cocoaMug: [4, PY + 21, 23, 0, 1.35],
+  phone: [0, PY + 23, 22, P / 2, 1.4], // reading a phone held in both paws
 };
 function critter(b, rng, pose, o = {}) {
   const santa = !!o.santa, elf = THEME === 'elf' && !santa;
@@ -81,7 +82,12 @@ function critter(b, rng, pose, o = {}) {
       b.pop();
     }
   }
-  const tie = !elf && !santa && rng() < 0.3;
+  if (o.apron) { // shop staff: a green apron and a name badge
+    sph(0, py + 13, 10.5, 13.5, '#3fa463', 17, 6, S_HI);
+    b.box(-2, py + 26, 8, 2, py + 36, 12.5, '#3fa463');
+    b.box(4, py + 24, 13.8, 10, py + 28, 14.6, C.yellow);
+  }
+  const tie = !elf && !santa && !o.apron && rng() < 0.3;
   if (tie) {
     const tc = pick(rng, [C.red, C.navy, C.yellow, C.green, C.pink]);
     b.push(new M4().makeTranslation(0, py + 30, 12.6).multiply(new M4().makeRotationX(-0.45)));
@@ -98,6 +104,7 @@ function critter(b, rng, pose, o = {}) {
     case 'sit': hands = [[-11, py + 20, 25], [11, py + 20, 25]]; break;
     case 'wave': hands = [[-20, py + 6, 6], [25, py + 48, 6]]; break;
     case 'carry': hands = [[-13, py + 18, 20], [13, py + 18, 20]]; break;
+    case 'push': hands = [[-15, py + 52, 27], [15, py + 52, 27]]; break;
     case 'phone': hands = [[-20, py + 6, 6], [13, py + 46, 15]]; break;
     case 'use':
       switch (o.use) {
@@ -106,6 +113,7 @@ function critter(b, rng, pose, o = {}) {
         case 'pen': hands = [[-15, py + 19, 24], [13, py + 24.5, 30]]; break;
         case 'stapler': hands = [[-13, py + 18, 24], [7.5, py + 26, 25]]; break;
         case 'keyboard': hands = [[-24, py + 20.5, 24], [24, py + 20.5, 24]]; break;
+        case 'phone': hands = [[-9, py + 24, 22], [9, py + 24, 22]]; break;
         case 'bell': hands = [[-20, py + 6, 5], [22.6, py + 40.5, 15.5]]; break;
         default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
       }
@@ -278,7 +286,7 @@ function critter(b, rng, pose, o = {}) {
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
     out.slots = { ['hand_' + o.use]: [[h[0], h[1], h[2], h[3], h[4]]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList' }[o.use] || null;
   }
   return out;
 }
@@ -287,6 +295,10 @@ def('critterWave', (b, rng, o) => critter(b, rng, 'wave', o));
 def('critterSit', (b, rng, o) => critter(b, rng, 'sit', o));
 def('critterCarry', (b, rng, o) => critter(b, rng, 'carry', o));
 def('critterPhone', (b, rng, o) => critter(b, rng, 'phone', o));
+def('critterPush', (b, rng, o) => critter(b, rng, 'push', o));
+def('critterStaff', (b, rng, o) => critter(b, rng, 'stand', { ...o, apron: true }));
+def('critterStaffSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, apron: true }));
+def('critterStaffCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, apron: true }));
 def('santaSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, santa: true }));
 def('santaWave', (b, rng, o) => critter(b, rng, 'wave', { ...o, santa: true }));
 for (const t of Object.keys(HOLD)) def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t }));

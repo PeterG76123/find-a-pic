@@ -9,6 +9,7 @@ A hidden-object game. You get one giant colouring-book picture, and you zoom dee
 - Find an object and it lifts out of the picture and flies down into its counter.
 - Each picture has **8 sets** of things to find, 3 on your list at a time. Finish a set (with fireworks) and the next one takes its place. The first 5 sets have 20 each, then 15, 12 and 10. Tapping something from a later set costs nothing, but it doesn't count yet.
 - **Santa's Workshop**: the Great Hall with the big tree and fireplace, a gingerbread bakery, the post room, Santa's office, the toy workshop, a paint and test room, the reindeer stable and the sleigh loading bay, full of elves. Find candy canes, bells, gingerbread, cocoa mugs, snowmen, drums, rubber ducks and jack-in-the-boxes.
+- **Supermarket**: one wide open hall with long shelf aisles, fridges and a deli along the back, a bakery corner, fruit and veg, chest freezers, a line of checkouts, the entrance and café, and the car park outside. Find the things shoppers lose: car keys, wallets, sunglasses, phones, toy cars, teddies, umbrellas, and the staff's price guns.
 - **Busy Office**: a whole office floor with lifts, a reception desk, corridors, a kitchen, a meeting room, the manager's office, desk pods, a copy room and a lounge, packed with furniture and lots of cute animal office workers. Find mugs, staplers, pens, keyboards, scissors, puzzle cubes, rubber ducks and lava lamps.
 - Every desk has its owner's things on it: photo frames with different pictures, holiday souvenirs (Eiffel tower, snow globe, windmill, lucky cat, palm island), fish tanks, vases of flowers, bonsai, toys, lunch and more. Nothing in the clutter looks like one of the objects to find (no pencils, markers, cups or pen pots).
 - The objects to find only sit where they belong: keyboards in front of monitors, mugs on desks, counters and tables, pens and staplers on desks, reception and filing cabinets. Never on the floor.
@@ -44,4 +45,6 @@ npx serve -p 5180
 | `js/main.js` | Menus, HUD, game rules (sets on the list, hints), saving |
 | `js/kit-xmas.js` | Santa's Workshop: objects to find, toys, bakery, sleigh, reindeer, tree, fireplace |
 | `js/levels/xmas.js` | Santa's Workshop floor plan |
+| `js/kit-shop.js`, `js/levels/shop.js` | Supermarket models and floor plan |
+| `tools/stamp.mjs` | Run before each deploy: writes content hashes for every script into `index.html`, so browsers never mix old and new files |
 | `js/audio.js` | Synthesised sound effects |
