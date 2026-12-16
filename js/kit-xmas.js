@@ -726,12 +726,77 @@ def('dollHouse', (b, rng) => {
   b.box(-6, 0, 20, 6, 20, 20.6, C.woodD);
   return {};
 });
-def('trainSet', (b, rng) => { // an oval track on the floor with a little train going round
-  b.ringFlat(0, 0.6, 0, 70, 2.4, C.greyD, 32);
-  b.ringFlat(0, 0.6, 0, 60, 2.4, C.greyD, 32);
-  for (let i = 0; i < 24; i++) { const a = i * P / 12; b.at(Math.sin(a) * 65, 0, Math.cos(a) * 65, a).box(-8, 0, -1.6, 8, 0.6, 1.6, C.woodD).pop(); }
-  for (let i = 0; i < 3; i++) { const a = 0.6 + i * 0.32; b.at(Math.sin(a) * 65, 1, Math.cos(a) * 65, a + P / 2); MODELS.toyTrain(b, rng); b.pop(); }
-  return { tops: [], solids: [[-72, 0, -72, 72, 14, 72]] };
+def('trainSet', (b, rng, o = {}) => { // a round track on the floor with a little train going round. o.r: radius
+  const r = o.r || 65, s = o.car || 1;
+  b.ringFlat(0, 0.6, 0, r + 5, 2.4, C.greyD, 48);
+  b.ringFlat(0, 0.6, 0, r - 5, 2.4, C.greyD, 48);
+  const n = Math.round(r / 3);
+  for (let i = 0; i < n; i++) { const a = i * P * 2 / n; b.at(Math.sin(a) * r, 0, Math.cos(a) * r, a).box(-8, 0, -1.6, 8, 0.6, 1.6, C.woodD).pop(); }
+  const cars = o.cars || 3;
+  for (let i = 0; i < cars; i++) { const a = 0.6 + i * 16 * s / r; b.at(Math.sin(a) * r, 1, Math.cos(a) * r, a + P / 2, s); MODELS.toyTrain(b, rng); b.pop(); }
+  return { tops: [], solids: o.ring ? [] : [[-r - 7, 0, -r - 7, r + 7, 14, r + 7]] };
+});
+
+// Conveyor belt carrying presents (runs along x). o.w: length
+def('conveyor', (b, rng, o = {}) => {
+  const w = o.w || 300, d = 46, h = 70;
+  for (let x = -w / 2 + 20; x <= w / 2 - 20; x += Math.max(60, (w - 40) / Math.round((w - 40) / 90))) for (const z of [-d / 2 + 4, d / 2 - 4]) b.box(x - 3, 0, z - 3, x + 3, h - 6, z + 3, C.greyD);
+  b.box(-w / 2, h - 8, -d / 2, w / 2, h - 2, d / 2, C.slate);
+  b.box(-w / 2 + 2, h - 2, -d / 2 + 4, w / 2 - 2, h, d / 2 - 4, C.dark);
+  for (const z of [-d / 2, d / 2]) b.box(-w / 2, h - 2, z - 1.5, w / 2, h + 5, z + 1.5, C.yellow);
+  for (const x of [-w / 2, w / 2]) b.at(x, h - 5, 0, 0).rot(P / 2, 0, 0).cyl(0, 0, -d / 2, d / 2, 5, C.metal, 12).pop().pop();
+  const tops = [];
+  let x = -w / 2 + 14;
+  while (x < w / 2 - 20) {
+    const gap = rng() < 0.4;
+    const pw = rr(rng, 14, 26);
+    if (gap) { tops.push([x, x + 26, -d / 2 + 6, d / 2 - 6, h, 1, 'conveyor']); x += 30; continue; }
+    b.at(x + pw / 2, h, rr(rng, -4, 4), rr(rng, -0.3, 0.3)); MODELS.present(b, rng, { w: pw, d: rr(rng, 14, 26), h: rr(rng, 10, 22) }); b.pop();
+    x += pw + rr(rng, 8, 16);
+  }
+  return { tops, solids: [[-w / 2, 0, -d / 2, w / 2, h + 5, d / 2]] };
+});
+
+// Frozen pond (flat): blue ice with snowy edges and skate marks.
+def('icePond', (b, rng, o = {}) => {
+  const r = o.r || 220;
+  b.cyl(0, 0, 0, 1.2, r + 25, C.white, 40, (r + 25) * 0.8);
+  b.cyl(0, 0, 1.2, 2, r, '#bfe4f7', 40, r * 0.8);
+  for (let i = 0; i < 6; i++) { const a = rng() * P * 2, rr0 = rr(rng, 0.2, 0.7) * r; b.ringFlat(Math.sin(a) * rr0 * 0.6, 2.05, Math.cos(a) * rr0 * 0.45, rr(rng, 20, 50), 0.5, C.white, 18); }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * P * 2; b.sph(Math.sin(a) * (r + 18), 2, Math.cos(a) * (r + 18) * 0.8, rr(rng, 14, 24), C.white, rr(rng, 6, 10), rr(rng, 12, 18), 10, 6); }
+  return { tops: [], solids: [] };
+});
+def('snowPile', (b, rng) => {
+  const n = 3 + Math.floor(rng() * 3);
+  for (let i = 0; i < n; i++) b.sph(rr(rng, -30, 30), 0, rr(rng, -20, 20), rr(rng, 18, 32), i % 2 ? C.white : X.snow, rr(rng, 12, 26), rr(rng, 16, 26), 12, 8);
+  return { solids: [[-50, 0, -40, 50, 26, 40]] };
+});
+def('igloo', (b, rng) => {
+  b.lathe('igloo', [0.01, 0, 90, 0, 86, 30, 72, 58, 46, 80, 0.01, 90], C.white, 24);
+  for (let i = 1; i < 4; i++) b.ringFlat(0, i * 22, 0, 90 - i * i * 5 - 2, 0.8, C.greyL, 24);
+  b.at(0, 0, 80, 0).rot(P / 2, 0, 0).cyl(0, 0, -30, 0, 32, C.white, 16).pop().pop();
+  b.box(-20, 0, 110.5, 20, 38, 111, C.ink);
+  b.sph(0, 38, 110.5, 20, C.ink, 14, 0.5);
+  return { solids: [[-92, 0, -92, 92, 92, 112]] };
+});
+def('parkBench', (b, rng) => {
+  const c = pick(rng, [C.red, X.pine, C.woodD]);
+  for (const x of [-55, 55]) { b.box(x - 3, 0, -18, x + 3, 42, 18, C.dark); }
+  for (let i = 0; i < 3; i++) b.box(-65, 40, -18 + i * 12, 65, 44, -9 + i * 12, c);
+  for (let i = 0; i < 2; i++) b.box(-65, 52 + i * 14, -20, 65, 60 + i * 14, -17, c);
+  b.box(-60, 44, -16, 60, 46, 16, C.white); // snow on the seat
+  return { tops: [[-60, 60, -14, 14, 46, 0.6, 'parkBench']] };
+});
+def('snowballs', (b, rng) => {
+  for (let i = 0; i < 6; i++) b.sph(rr(rng, -14, 14), 6 + (i > 3 ? 9 : 0), rr(rng, -10, 10), 6, C.white);
+  b.box(-20, 0, -14, 20, 4, 14, C.woodL);
+  return {};
+});
+def('stallSign', (b, rng) => { // signpost with arrow boards
+  b.cyl(0, 0, 0, 170, 4, C.woodD, 10);
+  for (let i = 0; i < 3; i++) b.at(0, 120 + i * 18, 0, rr(rng, -1.2, 1.2)).box(0, 0, -2, 50, 13, 2, [C.red, X.pine, C.woodL][i]).slab('arrowTip', [50, -6.5, 58, 0, 50, 6.5], 0, 13, [C.red, X.pine, C.woodL][i]).pop();
+  b.sph(0, 172, 0, 6, C.white, 6, 3);
+  return { solids: [[-10, 0, -10, 10, 175, 10]] };
 });
 def('sled', (b, rng) => {
   const c = pick(rng, [C.red, C.blue, X.pine, C.woodL]);
@@ -904,4 +969,36 @@ def('bakeRack', (b, rng) => {
     if (i > 0) tops.push([-w / 2 + 4, w / 2 - 4, -d / 2 + 4, d / 2 - 4, y + 2, 1, 'tray']);
   }
   return { tops, solids: [[-w / 2 - 2, 0, -d / 2 - 2, w / 2 + 2, 172, d / 2 + 2]] };
+});
+
+// Christmas market stall: a little wooden hut with a striped-free scalloped awning and a
+// counter (the counter is a surface). Front +z.
+def('marketStall', (b, rng, o = {}) => {
+  const w = o.w || 170, d = 90, col = o.col || pick(rng, [C.woodD, C.wood, '#b5763f']), aw = pick(rng, [C.red, X.pine, C.blue]);
+  b.box(-w / 2, 0, -d / 2, w / 2, 6, d / 2, tint(col, -0.15));
+  b.box(-w / 2, 6, -d / 2, w / 2, 210, -d / 2 + 6, col);
+  for (const x of [-w / 2, w / 2 - 6]) b.box(x, 6, -d / 2, x + 6, 210, d / 2, col);
+  b.box(-w / 2 + 6, 6, d / 2 - 22, w / 2 - 6, 92, d / 2 - 2, tint(col, 0.1));
+  b.box(-w / 2 + 2, 92, d / 2 - 30, w / 2 - 2, 98, d / 2 + 6, C.woodL);
+  // roof and a scalloped awning
+  b.profile('stallRoof', [-w / 2 - 14, 0, w / 2 + 14, 0, w / 2 + 14, 6, 0, 46, -w / 2 - 14, 6], -d / 2 - 10, d / 2 + 16, aw);
+  b.parts[b.parts.length - 1].m.premultiply(new M4().makeTranslation(0, 210, 0));
+  b.box(-w / 2 - 14, 214, -d / 2 - 10, w / 2 + 14, 220, d / 2 + 16, C.white);
+  const n = Math.round(w / 22);
+  for (let i = 0; i < n; i++) b.sph(-w / 2 - 6 + (i + 0.5) * (w + 12) / n, 200, d / 2 + 16, (w + 12) / n / 2, i % 2 ? C.white : aw, 9, 2, 10, 6);
+  b.box(-w / 2 - 14, 200, d / 2 + 14, w / 2 + 14, 210, d / 2 + 17, aw);
+  // fairy lights and a sign
+  for (let i = 0; i < n * 2; i++) b.sph(-w / 2 - 6 + (i + 0.5) * (w + 12) / (n * 2), 190 - Math.sin((i / (n * 2)) * P * 3) ** 2 * 6, d / 2 + 15, 1.8, pick(rng, [C.yellow, C.red, C.sky, C.white, C.lime]));
+  b.box(-36, 164, -d / 2 + 6, 36, 188, -d / 2 + 8, C.cream);
+  b.box(-30, 172, -d / 2 + 8, 30, 178, -d / 2 + 8.4, pick(rng, [C.red, X.pine]));
+  // goods on the back shelves
+  for (const y of [120, 150]) {
+    b.box(-w / 2 + 6, y, -d / 2 + 6, w / 2 - 6, y + 3, -d / 2 + 24, C.woodL);
+    for (let x = -w / 2 + 16; x < w / 2 - 14; x += rr(rng, 14, 22)) {
+      b.at(x, y + 3, -d / 2 + 15, rr(rng, -0.4, 0.4));
+      MODELS[pick(rng, ['present', 'ornamentBox', 'pineCones', 'tinyTree', 'lantern', 'poinsettia', 'toySoldier'])](b, rng, { w: 12, d: 12, h: 12, h2: 30 });
+      b.pop();
+    }
+  }
+  return { tops: [[-w / 2 + 6, w / 2 - 6, d / 2 - 26, d / 2 + 4, 98, 1, 'stall']], solids: [[-w / 2 - 14, 0, -d / 2 - 10, w / 2 + 14, 256, d / 2 + 17]] };
 });
