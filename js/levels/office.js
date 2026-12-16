@@ -118,7 +118,7 @@ export const officeLevel = {
   // id stays the same as the picture changes, so saves and best times carry over;
   // version goes up whenever the picture changes (see loadSave in main.js).
   id: 'office',
-  version: 10,
+  version: 11,
   oldIds: ['office4'],
   name: 'Busy Office',
   blurb: 'A whole office floor: lifts, kitchen, meeting room, desks and a lounge.',

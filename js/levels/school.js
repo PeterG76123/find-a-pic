@@ -53,7 +53,7 @@ const CAPS = { kid: 90, kidWave: 20, kidCarry: 10, cubbies: 8, bench: 6, drinkFo
 
 export const schoolLevel = {
   id: 'school',
-  version: 2,
+  version: 3,
   name: 'School',
   blurb: 'Classrooms, the art room, science lab, library, music room, canteen and a big playground.',
   targets: TYPES,
@@ -215,7 +215,7 @@ function build(gl, seed) {
   const ODD = { '*': 10 };
   w.placeTargets(TYPES, schoolLevel.perType, {
     apple: { caps: ODD, kinds: { pupilDesk: 3, teacherDesk: 3, lunchTable: 2, picnic: 1.5, servery: 1, libraryTable: 1, cubbyTop: 0.5, sill: 1 } },
-    lunchbox: { caps: ODD, kinds: { lunchTable: 3, picnic: 3, pupilDesk: 1.5, cubbyTop: 2, bench: 1, sill: 0.5, libraryTable: 0.6 } },
+    lunchbox: { caps: ODD, kinds: { lunchTable: 3, picnic: 3, pupilDesk: 3, cubbyTop: 2, bench: 1.5, sill: 0.5, libraryTable: 1, lockers: 1, servery: 0.5 } },
     soccerBall: { caps: ODD, kinds: { grass: 3, mulch: 1.5, picnic: 1, cubbyTop: 1.5, sandpit: 1, bench: 1, lockers: 1 } },
     globeDesk: { caps: ODD, kinds: { teacherDesk: 3, libraryTable: 2, bookshelf: 2, sill: 1.5, pupilDesk: 1, labBench: 1, cubbyTop: 1, piano: 1 } },
     trophyStar: { caps: ODD, kinds: { cubbyTop: 2, teacherDesk: 2, piano: 2, sill: 2, libraryTable: 1, bookshelf: 1.5, servery: 0.5, lockers: 1 } },

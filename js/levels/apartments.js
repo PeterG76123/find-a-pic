@@ -56,7 +56,7 @@ const CAPS = { seatingSet: 14, tvUnit: 14, piano: 2, drumKit: 2, catTree: 2, rea
 
 export const apartmentsLevel = {
   id: 'apartments',
-  version: 2,
+  version: 3,
   name: 'Apartments',
   blurb: 'A stepped apartment block with the roofs off: a dozen flats, each with its own tenant, and a pool.',
   targets: TYPES,

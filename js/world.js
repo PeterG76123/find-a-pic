@@ -221,7 +221,11 @@ export class World {
     }
     this.putBuilt(b, { solids: [] }, 0, 0, 0, 0, { noSolid: true, force: true });
     // a floor's surface comes in patches of about 3 m, so things spread out over it
-    if (topW) for (let x = x0 + 15; x < x1 - 15 - 1; x += 300) for (let z = z0 + 15; z < z1 - 15 - 1; z += 300) this.addTop(x, Math.min(x1 - 15, x + 300), z, Math.min(z1 - 15, z + 300), top, topW, kind);
+    if (topW) for (let x = x0 + 15; x < x1 - 15 - 1; x += 300) for (let z = z0 + 15; z < z1 - 15 - 1; z += 300) {
+      const n = this.tops.length;
+      this.addTop(x, Math.min(x1 - 15, x + 300), z, Math.min(z1 - 15, z + 300), top, topW, kind);
+      if (this.tops.length > n) this.tops[n].floor = true; // two balls on a field are fine
+    }
   }
 
   // Wall along x (from x0 to x1 at z) or along z (from z0 to z1 at x), with gaps for doors.
@@ -459,10 +463,12 @@ export class World {
       for (const c of [...accepted, ...cands]) if (c.type === type) used[c.on] = (used[c.on] || 0) + 1;
       const capOf = (k) => pref.caps?.[k] ?? pref.caps?.['*'] ?? Infinity;
       // and at most a few things to find on any one surface, whatever their type
-      const onTop = {};
-      for (const c of [...accepted, ...cands]) if (c.topId >= 0) onTop[c.topId] = (onTop[c.topId] || 0) + 1;
+      // and never two of the same type on one surface (two sets of keys on one car looks
+      // planted, not lost)
+      const onTop = {}, sameTop = new Set();
+      for (const c of [...accepted, ...cands]) if (c.topId >= 0) { onTop[c.topId] = (onTop[c.topId] || 0) + 1; if (c.type === type && !this.tops[c.topId]?.floor) sameTop.add(c.topId); }
       const topCap = (t) => t.cap ?? Math.max(1, Math.min(3, Math.round(t.area / 2500)));
-      tops = this.tops.map((t) => ({ ...t, w: (used[t.kind] || 0) >= capOf(t.kind) || (onTop[t.id] || 0) >= topCap(t) ? 0 : t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
+      tops = this.tops.map((t) => ({ ...t, w: (used[t.kind] || 0) >= capOf(t.kind) || (onTop[t.id] || 0) >= topCap(t) || sameTop.has(t.id) ? 0 : t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
     }
     const slotList = pref.slots || (pref.slot ? [{ name: pref.slot, chance: pref.slotChance ?? 0.6 }] : []);
     for (let attempt = 0; attempt < 10; attempt++) {

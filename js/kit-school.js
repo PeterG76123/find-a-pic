@@ -49,7 +49,7 @@ def('pupilDesk', (b, rng, o = {}) => {
   b.box(-17, 34, -50, 17, 37, -26, frame);
   b.box(-17, 37, -52, 17, 62, -49, frame);
   for (const x of [-15, 15]) for (const z of [-48, -28]) b.box(x - 1.2, 0, z - 1.2, x + 1.2, 34, z + 1.2, C.greyD);
-  return { tops: [[-28, 28, -20, 20, 61, 1, 'pupilDesk']], solids: [[-31, 0, -23, 31, 61, 23], [-18, 0, -53, 18, 40, -25]] };
+  return { tops: [[-28, 28, -20, 20, 61, 1, 'pupilDesk', 2]], solids: [[-31, 0, -23, 31, 61, 23], [-18, 0, -53, 18, 40, -25]] };
 });
 def('teacherDesk', (b, rng) => {
   MODELS.desk(b, rng, { w: 150, d: 75, top: C.woodD, frame: C.wood });

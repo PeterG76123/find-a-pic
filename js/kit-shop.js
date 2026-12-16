@@ -424,7 +424,7 @@ def('car', (b, rng, o = {}) => {
   b.capsule([-hw + 6, 32, 200], [hw - 6, 32, 200], 5, C.greyL);
   b.capsule([-hw + 6, 34, -199], [hw - 6, 34, -199], 5, C.greyL);
   b.box(-20, 40, -202.5, 20, 50, -201.5, C.white);
-  return { tops: [[-hw + 18, hw - 18, -56, 0, 131, 0.6, 'carRoof']], solids: [[-hw - 8, 0, -205, hw + 8, 131, 206]] };
+  return { tops: [[-hw + 18, hw - 18, -56, 0, 131, 0.6, 'carRoof', 1]], solids: [[-hw - 8, 0, -205, hw + 8, 131, 206]] };
 });
 // Parking bay lines (flat), a bay is 260 wide along x, 500 deep along z.
 def('parkingLines', (b, rng, o = {}) => {
