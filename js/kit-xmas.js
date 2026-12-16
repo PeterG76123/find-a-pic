@@ -725,7 +725,7 @@ def('dollHouse', (b, rng) => {
   const c = pick(rng, [C.pink, C.butter, C.sky, C.mint]);
   b.box(-35, 0, -20, 35, 60, 20, c);
   b.slab('roof', [-40, -24, 40, -24, 40, 24, -40, 24], 60, 62, C.red);
-  b.profile('gable', [-40, 60, 40, 60, 0, 95], -24, 24, C.red);
+  b.profile('dollGable', [-40, 60, 40, 60, 0, 95], -24, 24, C.red);
   for (const [x, y] of [[-20, 15], [20, 15], [-20, 40], [20, 40]]) { b.box(x - 7, y - 7, 20, x + 7, y + 7, 20.5, C.sky); b.box(x - 8, y - 8, 19.9, x + 8, y + 8, 20.3, C.white); }
   b.box(-6, 0, 20, 6, 20, 20.6, C.woodD);
   return {};

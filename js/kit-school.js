@@ -241,7 +241,7 @@ def('sandpit', (b, rng) => {
   b.box(-110, 0, -70, -100, 22, 70, C.woodD); b.box(100, 0, -70, 110, 22, 70, C.woodD);
   b.box(-100, 0, -70, 100, 14, 70, SC.sand);
   for (let i = 0; i < 4; i++) b.sph(rr(rng, -70, 70), 14, rr(rng, -45, 45), rr(rng, 10, 20), tint(SC.sand, -0.06), rr(rng, 4, 8), rr(rng, 10, 18), 10, 6);
-  b.lathe('bucket', [0.01, 0, 6, 0, 8, 12, 0.01, 12], C.red, 12); b.parts[b.parts.length - 1].m.premultiply(new M4().makeTranslation(-40, 14, 20));
+  b.lathe('sandBucket', [0.01, 0, 6, 0, 8, 12, 0.01, 12], C.red, 12); b.parts[b.parts.length - 1].m.premultiply(new M4().makeTranslation(-40, 14, 20));
   b.box(30, 14, -10, 46, 16, 6, C.blue);
   return { tops: [[-104, 104, -74, 74, 22, 0.4, 'sandpitEdge']], solids: [[-110, 0, -80, 110, 22, 80]] };
 });

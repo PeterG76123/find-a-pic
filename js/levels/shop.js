@@ -13,7 +13,8 @@ import '../kit-decor.js';
 import '../kit-furn.js';
 import '../kit-groups.js';
 import { setCritterGlasses } from '../kit-critters.js';
-import { S } from '../kit-shop.js';
+import { S, DEPTS } from '../kit-shop.js';
+import '../kit-xmas.js';
 
 const SETS = [['carKeys', 20], ['wallet', 20], ['sunglasses', 20], ['phone', 20], ['toyCar', 20], ['teddy', 15], ['umbrellaSmall', 12], ['priceGun', 10]];
 const TYPES = SETS.map((s) => s[0]);
@@ -50,7 +51,7 @@ const CAPS = { groceryBag: 10, shopBasket: 5, critterUse_priceGun: 4, kidUse_ted
 
 export const shopLevel = {
   id: 'shop',
-  version: 4,
+  version: 5,
   name: 'Supermarket',
   blurb: 'Long aisles, fridges, a deli, fruit and veg, checkouts and the car park outside.',
   targets: TYPES,
@@ -90,18 +91,21 @@ function buildScene(gl, seed) {
   w.keepClear(560, FRONT - 120, 760, FRONT + 160); w.keepClear(1960, FRONT - 120, 2160, FRONT + 160);
 
   // ------------------------------------------------------------ back wall: fridges, deli, cakes
-  for (let i = 0; i < 13; i++) w.put('drinksFridge', 480 + i * 120, 0, 36, 0);
-  onWallZ('logoSign', 1200, 232); onWallZ('logoSign', 2250, 232);
-  w.put('deliCounter', 2250, 0, 120, 0, { kind: 'deli' });
-  for (const x of [2120, 2300]) if (lay() < 0.9) w.put('critterStaff', x, 0, 40, 0);
+  for (let i = 0; i < 5; i++) w.put('drinksFridge', 480 + i * 120, 0, 36, 0);
+  for (let i = 0; i < 2; i++) w.put('uprightFreezer', 1155 + i * 150, 0, 36, 0);
+  onWallZ('logoSign', 1000, 232); onWallZ('logoSign', 1950, 232);
+  w.put('deliCounter', 1580, 0, 120, 0, { kind: 'deli', w: 300 });
+  w.put('fishCounter', 1940, 0, 60, 0, { w: 300 });
+  for (const x of [1500, 1660, 1900, 2010]) if (lay() < 0.85) w.put('critterStaff', x, 0, x < 1800 ? 40 : 6, 0);
   w.put('breadRack', 2620, 0, 34, 0, { w: 200 }); w.put('breadRack', 2830, 0, 34, 0, { w: 200 });
-  onWallZ('clock', 2720, 240);
+  onWallZ('clock', 2200, 240);
   w.keepClear(420, 70, 2960, 200);
   for (const x of [700, 1000, 1500, 2000, 2400]) if (lay() < 0.8) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 1400, P / 2 + (lay() < 0.5 ? P : 0));
   for (const x of [600, 1100, 1600, 2100, 2500]) if (lay() < 0.7) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 160, P / 2 + (lay() < 0.5 ? P : 0));
   // special-offer tables in the wide back aisle
-  for (const x of [820, 1340, 1860]) w.put('offerTable', x, 0, 300, 0, { kind: 'display' });
-  w.put('offerTable', 600, 0, 1560, 0, { kind: 'display' }); w.put('offerTable', 2420, 0, 1560, 0, { kind: 'display' });
+  for (const x of [820, 1300]) w.put('offerTable', x, 0, 300, 0, { kind: 'display' });
+  w.put('summerDisplay', 1820, 0, 330, 0);
+  w.put('pickMix', 640, 0, 1560, 0, { kind: 'pickMix' }); w.put('offerTable', 2420, 0, 1560, 0, { kind: 'display' });
   // bakery corner
   w.put('breadRack', 210, 0, 34, 0, { w: 200 }); w.put('breadRack', 34, 0, 210, P / 2, { w: 200 });
   w.put('roundTable', 230, 0, 230, 0, { r: 55, col: C.woodL, kind: 'bakeryTable' });
@@ -113,11 +117,23 @@ function buildScene(gl, seed) {
 
   // ------------------------------------------------------------ the aisles
   const rows = [480, 740, 1000, 1260];
+  const depts = [['breakfast', 'snacks'], ['drinks', 'pantry'], ['cleaning', 'baby'], ['pets', null]];
+  const ENDS = ['promoStack', 'pallet', 'dumpBin', 'spinnerRack', 'promoStack', 'pallet'];
   rows.forEach((z, r) => {
-    for (const [x, gw] of [[1080, 900], [2170, 900]]) w.put('gondola', x, 0, z, 0, { w: gw, kind: 'shelf', col: pick(lay, [C.white, '#f4efe4']) });
-    w.put('promoStack', 590, 0, z, 0); w.put('promoStack', 2665, 0, z, 0);
-    if (r < 3) { w.put('aisleSign', 1625, 0, z + 130, 0, { col: [C.red, C.blue, C.green][r] }); }
+    depts[r].forEach((dept, k) => {
+      const x = k ? 2170 : 1080;
+      if (dept) w.put('gondola', x, 0, z, 0, { w: 900, kind: 'shelf', dept });
+      else for (const wx of [1870, 2170, 2470]) w.put('wineRack', wx, 0, z, 0, { w: 290, kind: 'wineTop' });
+    });
+    for (const x of [590, 2665]) { const e = pick(lay, ENDS); w.put(e, x, 0, z, e === 'pallet' ? P / 2 : 0, { kind: e === 'pallet' ? 'pallet' : e === 'dumpBin' ? 'dumpBin' : undefined }); }
+    if (r < 3) {
+      w.put('aisleSign', 1625, 0, z + 130, 0, { col: DEPTS[depts[r][0]].sign });
+      w.put(r === 1 ? 'spinnerRack' : 'dumpBin', 1625, 0, z + 200, 0, { kind: 'dumpBin' });
+    }
   });
+  // a peg wall of hanging packets along the produce side, pallets by the tills
+  w.put('pegWall', 520, 0, 1440, 0, { w: 160 });
+  for (const x of [1030, 1780]) w.put('pallet', x, 0, 1440, 0, { kind: 'pallet' });
   // chest freezers down the open side
   for (const z of [520, 760, 1000, 1240]) w.put('chestFreezer', 2875, 0, z, P / 2, { w: 200 });
 
@@ -136,9 +152,15 @@ function buildScene(gl, seed) {
   // ------------------------------------------------------------ outside: footpath and car park
   w.put('parkingLines', 1300, 0, FRONT + 420, 0, { n: 6 });
   for (let i = 0; i < 6; i++) if (lay() < 0.75) w.put('car', 520 + 130 + i * 260, 0, FRONT + 430, P + rr(lay, -0.05, 0.05));
-  w.put('trolleyBay', 380, 0, FRONT + 260, P / 2);
+  w.put('trolleyBay', 1650, 0, FRONT + 250, P / 2);
+  // garden centre corner on the footpath
+  w.put('plantTiers', 300, 0, FRONT + 80, 0, { kind: 'gardenTier' });
+  w.put('compostBags', 420, 0, FRONT + 270, P / 2, { kind: 'pallet' });
+  w.put('wateringCans', 450, 0, FRONT + 120, 0);
+  w.put('wheelbarrow', 330, 0, FRONT + 300, 0.4);
+  w.put('flowerBuckets', 820, 0, FRONT + 100, 0);
   for (const x of [1000, 1560]) w.put('carParkTree', x, 0, FRONT + 90, 0);
-  w.put('lampPost', 300, 0, FRONT + 80, 0);
+  w.put('lampPost', 180, 0, FRONT + 150, 0);
 
   // ------------------------------------------------------------ fill the gaps
   const fill = (region, list, walls = [], tries = 200) => w.fill(region, ZONE_FILL[list], { walls, tries, caps: CAPS });
@@ -161,6 +183,7 @@ function buildScene(gl, seed) {
     w.decorate(['service'], SERVICE, o(2000, 2, 5));
     w.decorate(['trolley'], GROCERY, o(r1 ? 9000 : 400, 0, 1));
     w.decorate(['display'], GROCERY, o(r1 ? 2500 : 900, 1, r1 ? 2 : 5));
+    w.decorate(['pickMix'], ['lollipop', 'coupon', 'receipt'], o(3000, 0, 1));
     if (!r1) w.decorate(['shopFloor'], LITTER, o(70000, 0, 2));
   };
   decorate(null);
@@ -173,14 +196,14 @@ function buildScene(gl, seed) {
   const ODD = { '*': 10, shelf: 16, shelfHole: 16 };
   const slot = (name, chance = 1) => ({ name, chance });
   w.placeTargets(TYPES, shopLevel.perType, {
-    carKeys: { scale: [0.9, 1.4], slots: [slot('hang_carKeys', 0.5)], caps: ODD, kinds: { checkout: 3, service: 3, roundTable: 2, bakeryTable: 1, carRoof: 2, trolley: 1.5, display: 0.8, shelfHole: 0.6, produce: 0.5 } },
-    wallet: { scale: [0.85, 1.35], caps: ODD, kinds: { checkout: 3, trolley: 2, roundTable: 2, bakeryTable: 1, service: 1.5, display: 1, shelfHole: 1, produce: 0.5, freezer: 0.5 } },
-    sunglasses: { caps: ODD, kinds: { roundTable: 2, carRoof: 2, trolley: 1.5, checkout: 1.5, display: 1, shelfHole: 0.8, produce: 0.8, freezer: 0.8, bakeryTable: 1 } },
-    phone: { slots: [slot('hand_phone')], caps: ODD, kinds: { checkout: 2, roundTable: 2, service: 1.5, trolley: 1.5, shelfHole: 1, display: 1, bakeryTable: 1, deli: 0.6 } },
-    toyCar: { scale: [0.6, 4], big: { at: 2, kinds: { shopFloor: 1 } }, slots: [slot('hand_toyCar')], caps: ODD, kinds: { trolley: 3, shelfHole: 1.5, display: 1.5, checkout: 1, shelf: 1, roundTable: 0.5 } },
-    teddy: { scale: [0.5, 2.5], big: { at: 1.6, kinds: { shopFloor: 1, trolley: 2 } }, slots: [slot('hand_teddy'), slot('tuck_teddy', 0.5)], caps: ODD, kinds: { trolley: 3, display: 1.5, shelf: 1, shelfHole: 0.6, roundTable: 0.5, checkout: 0.5 } },
-    umbrellaSmall: { scale: [0.8, 1.7], slots: [slot('hang_umbrellaSmall', 0.45)], caps: ODD, kinds: { trolley: 1.5, checkout: 1, service: 1, shelf: 0.6, roundTable: 0.8, display: 0.6 } },
-    priceGun: { slots: [slot('hand_priceGun')], caps: ODD, kinds: { shelfHole: 2, shelf: 2, freezer: 1.5, produce: 1.5, display: 1.5, deli: 1, shelfTop: 0.3 } },
+    carKeys: { scale: [0.9, 1.4], slots: [slot('hang_carKeys', 0.5)], caps: ODD, kinds: { pickMix: 1, pallet: 0.5, wineTop: 0.12, gardenTier: 0.8, checkout: 3, service: 3, roundTable: 2, bakeryTable: 1, carRoof: 2, trolley: 1.5, display: 0.8, shelfHole: 0.6, produce: 0.5 } },
+    wallet: { scale: [0.85, 1.35], caps: ODD, kinds: { pickMix: 1, pallet: 0.5, checkout: 3, trolley: 2, roundTable: 2, bakeryTable: 1, service: 1.5, display: 1, shelfHole: 1, produce: 0.5, freezer: 0.5 } },
+    sunglasses: { caps: ODD, kinds: { gardenTier: 1, wineTop: 0.12, dumpBin: 0.5, roundTable: 2, carRoof: 2, trolley: 1.5, checkout: 1.5, display: 1, shelfHole: 0.8, produce: 0.8, freezer: 0.8, bakeryTable: 1 } },
+    phone: { slots: [slot('hand_phone')], caps: ODD, kinds: { pickMix: 1, checkout: 2, roundTable: 2, service: 1.5, trolley: 1.5, shelfHole: 1, display: 1, bakeryTable: 1, deli: 0.6 } },
+    toyCar: { scale: [0.6, 4], big: { at: 2, kinds: { shopFloor: 1 } }, slots: [slot('hand_toyCar')], caps: ODD, kinds: { dumpBin: 2.5, trolley: 3, shelfHole: 1.5, display: 1.5, checkout: 1, shelf: 1, roundTable: 0.5 } },
+    teddy: { scale: [0.5, 2.5], big: { at: 1.6, kinds: { shopFloor: 1, trolley: 2 } }, slots: [slot('hand_teddy'), slot('tuck_teddy', 0.5)], caps: ODD, kinds: { dumpBin: 2.5, trolley: 3, display: 1.5, shelf: 1, shelfHole: 0.6, roundTable: 0.5, checkout: 0.5 } },
+    umbrellaSmall: { scale: [0.8, 1.7], slots: [slot('hang_umbrellaSmall', 0.45)], caps: ODD, kinds: { gardenTier: 1, pallet: 0.6, trolley: 1.5, checkout: 1, service: 1, shelf: 0.6, roundTable: 0.8, display: 0.6 } },
+    priceGun: { slots: [slot('hand_priceGun')], caps: ODD, kinds: { pallet: 2, wineTop: 0.2, gardenTier: 0.8, shelfHole: 2, shelf: 2, freezer: 1.5, produce: 1.5, display: 1.5, deli: 1, shelfTop: 0.3 } },
   }, 0.5);
   for (const k of ['hand_phone', 'hand_teddy', 'hand_toyCar', 'hand_priceGun']) for (const sl of w.slots[k] || []) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
   decorate(w.targets.map((t) => t.pbAbs));
