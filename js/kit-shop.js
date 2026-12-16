@@ -86,23 +86,40 @@ function packet(b, rng, x, y, z, w, h, d, col) { // a box of something with a la
 }
 // A run of one product across a shelf, from x0 to x1 at height y, front at z, filling the
 // shelf d deep: the front row in full detail, the rows behind it simpler (only their tops
-// and a sliver of their sides ever show).
-function stock(b, rng, x0, x1, y, z, maxH, d = 30) {
+// and a sliver of their sides ever show). Shelves are a bit messy: now and then a couple of
+// products are missing from the front (a hole, recorded in holes so things can be tucked
+// in there), one has fallen over, or one from another shelf has been put back wrong.
+function frontItem(b, rng, kind, x, y, z, w, maxH, col, col2) {
+  if (kind === 0) packet(b, rng, x, y, z - 8, w, Math.min(maxH, 26), 16, col); // cereal boxes
+  else if (kind === 1) { b.cyl(x, z - 4, y, y + Math.min(maxH, 11), 3.4, col, 10); b.cyl(x, z - 4, y + 3, y + 8, 3.45, col2, 10); } // tins
+  else if (kind === 2) { const h = Math.min(maxH, 24); b.cyl(x, z - 3.5, y, y + h * 0.7, 2.8, col, 10); b.cone(x, z - 3.5, y + h * 0.7, y + h, 2.8, 0.35, col, 10); b.cyl(x, z - 3.5, y + h, y + h + 1.5, 1, C.white, 6); } // bottles
+  else if (kind === 3) { b.cyl(x, z - 4, y, y + Math.min(maxH, 10), 3.6, C.glass, 10); b.cyl(x, z - 4, y + 0.3, y + Math.min(maxH, 7), 3.3, col, 10); b.cyl(x, z - 4, y + Math.min(maxH, 10), y + Math.min(maxH, 11.5), 3.7, col2, 10); } // jars
+  else if (kind === 4) { b.box(x - w / 2, y, z - 13, x + w / 2, y + Math.min(maxH, 16), z - 1, col); b.sph(x, y + Math.min(maxH, 16), z - 7, w * 0.45, col, 1.2, 5); } // bags
+  else { packet(b, rng, x, y, z - 6, w, Math.min(maxH, 8), 12, col); packet(b, rng, x, y + Math.min(maxH, 8), z - 6, w, Math.min(maxH, 8), 12, col2); } // stacked packs
+}
+function stock(b, rng, x0, x1, y, z, maxH, d = 30, holes = null) {
   const kind = Math.floor(rng() * 6), col = pick(rng, PACK), col2 = pick(rng, PACK);
   const w = [9, 7, 6, 8, 10, 12][kind], dep = [16, 7.2, 5.8, 7.6, 12, 12][kind];
   const rows = Math.max(1, Math.floor(d / (dep + 0.8)));
   const short = rng() < 0.3 ? Math.floor(rng() * rows) : rows; // part of the run already sold
+  const holeRows = Math.min(rows, Math.ceil(15 / (dep + 0.8)));
+  let skip = 0, skipRows = 0;
   for (let x = x0 + w / 2; x <= x1 - w / 2; x += w + 0.6) {
-    // front row
-    if (kind === 0) packet(b, rng, x, y, z - 8, w, Math.min(maxH, 26), 16, col); // cereal boxes
-    else if (kind === 1) { b.cyl(x, z - 4, y, y + Math.min(maxH, 11), 3.4, col, 10); b.cyl(x, z - 4, y + 3, y + 8, 3.45, col2, 10); } // tins
-    else if (kind === 2) { const h = Math.min(maxH, 24); b.cyl(x, z - 3.5, y, y + h * 0.7, 2.8, col, 10); b.cone(x, z - 3.5, y + h * 0.7, y + h, 2.8, 0.35, col, 10); b.cyl(x, z - 3.5, y + h, y + h + 1.5, 1, C.white, 6); } // bottles
-    else if (kind === 3) { b.cyl(x, z - 4, y, y + Math.min(maxH, 10), 3.6, C.glass, 10); b.cyl(x, z - 4, y + 0.3, y + Math.min(maxH, 7), 3.3, col, 10); b.cyl(x, z - 4, y + Math.min(maxH, 10), y + Math.min(maxH, 11.5), 3.7, col2, 10); } // jars
-    else if (kind === 4) { b.box(x - w / 2, y, z - 13, x + w / 2, y + Math.min(maxH, 16), z - 1, col); b.sph(x, y + Math.min(maxH, 16), z - 7, w * 0.45, col, 1.2, 5); } // bags
-    else { packet(b, rng, x, y, z - 6, w, Math.min(maxH, 8), 12, col); packet(b, rng, x, y + Math.min(maxH, 8), z - 6, w, Math.min(maxH, 8), 12, col2); } // stacked packs
+    if (!skip && holes && x + w * 1.5 + 0.6 <= x1 && rng() < 0.07) { // a hole two products wide
+      skip = 2; skipRows = holeRows;
+      holes.push([x - w / 2 - 0.3, x + w * 1.5 + 0.9, z - holeRows * (dep + 0.8), z, y, 1, 'shelfHole', 1]);
+    }
+    const inHole = skip > 0;
+    if (skip) skip--;
+    if (!inHole) {
+      const m = rng();
+      if (m < 0.025 && kind !== 1 && kind !== 3) b.at(x, y, z - 6, rr(rng, -0.4, 0.4)).box(-w / 2 - 6, 0, -5, w / 2 + 6, w * 0.8, 5, col).box(-w / 2 - 6.05, w * 0.3, 5, w / 2 + 6.05, w * 0.55, 5.15, tint(col, 0.55)).pop(); // fallen over
+      else if (m < 0.05) frontItem(b, rng, Math.floor(rng() * 6), x, y, z, w, maxH, pick(rng, PACK), pick(rng, PACK)); // put back in the wrong place
+      else frontItem(b, rng, kind, x, y, z, w, maxH, col, col2);
+    }
     // the rows behind
     const n = (x - x0) % 23 < 11 ? short : rows;
-    for (let r = 1; r < n; r++) {
+    for (let r = inHole ? skipRows : 1; r < n; r++) {
       const zc = z - (dep + 0.8) * r - dep / 2 - (kind === 0 ? 0 : 0.5);
       if (kind === 0) b.box(x - w / 2, y, zc - 8, x + w / 2, y + Math.min(maxH, 26), zc + 8, col);
       else if (kind === 1) b.cyl(x, zc, y, y + Math.min(maxH, 11), 3.4, col, 8);
@@ -127,10 +144,10 @@ def('gondola', (b, rng, o = {}) => {
     b.box(-w / 2, y - 3, d / 2, w / 2, y + 2, d / 2 + 1, S.tag); // price strip
     let x = -w / 2 + 3;
     while (x < w / 2 - 10) {
-      const run = rr(rng, 40, 90), gap = rng() < 0.3;
+      const run = rr(rng, 40, 90), gap = rng() < 0.12;
       const x1 = Math.min(w / 2 - 3, x + run);
       if (gap && x1 - x > 26) tops.push([x + 2, x + 30, 8, d / 2 - 3, y, 1, 'shelf']);
-      else stock(b, rng, x, x1, y, d / 2 - 2, 36, d / 2 - 6);
+      else stock(b, rng, x, x1, y, d / 2 - 2, 36, d / 2 - 6, tops);
       x = x1 + 1;
     }
   }
@@ -304,7 +321,8 @@ def('trolley', (b, rng, o = {}) => {
     else if (k < 0.8) b.sph(x, 52, z, 7, pick(rng, [C.red, S.orange, S.melon, S.lemon]));
     else b.at(x, 50, z, rng() * P).rot(0, 0, P / 2).cyl(0, 0, -12, 12, 5, S.bread, 10).pop().pop();
   }
-  return { tops: [[-20, 20, -36, -26, 86, 1, 'trolley']], solids: [[-27, 0, -47, 27, 44, 41]] };
+  // an umbrella can hang by its hook from the basket's side rail (upright, hook at the top)
+  return { tops: [[-20, 20, -36, -26, 86, 1, 'trolley']], solids: [[-27, 0, -47, 27, 44, 41]], slots: { hang_umbrellaSmall: [[29, 66, 6, P / 2, 1, 0, -P / 2]] } };
 });
 // A row of empty trolleys pushed together.
 def('trolleyRow', (b, rng, o = {}) => {
@@ -474,7 +492,7 @@ def('shoppingList', (b, rng) => { b.box(-4, 0, -6, 4, 0.3, 6, C.paper); for (let
 def('trolleyShopper', (b, rng) => {
   const r = MODELS.trolley(b, rng, {});
   b.at(0, 0, -74, 0); MODELS.critterPush(b, rng, {}); b.pop();
-  return { tops: r.tops, solids: [[-27, 0, -47, 27, 44, 41], [-24, 0, -100, 24, 150, -50]] };
+  return { tops: r.tops, slots: r.slots, solids: [[-27, 0, -47, 27, 44, 41], [-24, 0, -100, 24, 150, -50]] };
 });
 
 // Special-offer table: a skirted table with a sign; the top is a surface.
@@ -489,3 +507,48 @@ def('offerTable', (b, rng) => {
   for (let i = 0; i < 3; i++) { b.at(-50 + i * 30, 76, -25, 0); MODELS.cannedTin(b, rng); b.pop(); }
   return { tops: [[-78, 78, -10, 44, 76, 1, 'display']], solids: [[-82, 0, -47, 82, 76, 47], [48, 76, -42, 92, 166, -34]] };
 });
+
+// Board of hooks at the service desk (lost property): keys can hang from the hooks.
+def('keyHooks', (b, rng) => {
+  b.box(-45, 0, 0, 45, 50, 2.5, C.woodL);
+  b.box(-40, 42, 2.5, 40, 48, 2.8, C.red);
+  const slots = [];
+  for (let i = 0; i < 6; i++) {
+    const x = -37 + i * 14.8;
+    b.box(x - 0.6, 30, 2.5, x + 0.6, 31.2, 6, C.metal); b.box(x - 0.6, 31.2, 5, x + 0.6, 33, 6, C.metal);
+    slots.push([x, 31, 6, 0, 1, -P / 2, -P / 2]);
+    if (rng() < 0.35) { b.box(x - 4, 14, 3, x + 4, 30, 3.6, pick(rng, [C.white, C.yellow, C.sky])); } // a ticket
+  }
+  return { solids: [[-45, 0, 0, 45, 50, 7]], slots: { hang_carKeys: slots } };
+});
+// Grocery bag (paper or reusable) with things poking out; a teddy can be tucked in.
+def('groceryBag', (b, rng) => {
+  const reuse = rng() < 0.5, c = reuse ? pick(rng, [C.green, C.blue, C.red, C.purple]) : C.card;
+  b.box(-14, 0, -9, 14, 32, 9, c);
+  if (reuse) for (const s of [-1, 1]) b.at(0, 32, s * 8, 0).rot(P / 2, 0, 0).arc(0, 0, 0, 8, 0.9, tint(c, -0.2), P, 0).pop().pop();
+  else b.box(-14, 30, -9.2, 14, 32, 9.2, C.cardD);
+  const pick2 = [() => b.at(-5, 28, 2, 0.3).rot(0.3, 0, 0).cyl(0, 0, 0, 18, 3, S.bread, 10).pop().pop(), () => b.cyl(6, -2, 26, 40, 2.4, pick(rng, PACK), 10).cone(6, -2, 40, 46, 2.4, 0.4, pick(rng, PACK), 8),
+    () => b.box(-10, 26, -5, 0, 44, 3, pick(rng, PACK)), () => b.tube([5, 26, 3], [9, 50, -2], 1.6, C.lime, 6).sph(9, 52, -2, 3.5, C.leaf)];
+  pick(rng, pick2)(); if (rng() < 0.6) pick(rng, pick2)();
+  return { solids: [[-15, 0, -10, 15, 32, 10]], slots: { tuck_teddy: [[2, 27, 2, 0.6, 0.8]] } };
+});
+// A shopping basket left on the floor, a few things in it.
+def('shopBasket', (b, rng) => {
+  const c = pick(rng, [C.red, C.green, C.blue]);
+  b.box(-22, 0, -15, 22, 20, 15, c);
+  b.box(-20, 2, -13, 20, 20.2, 13, tint(c, -0.25));
+  for (let i = 0; i < 3; i++) packet(b, rng, rr(rng, -12, 12), 2, rr(rng, -6, 6), 8, rr(rng, 10, 20), 6, pick(rng, PACK));
+  b.tube([-14, 20, 0], [-10, 34, 0], 1, C.dark, 6); b.tube([14, 20, 0], [10, 34, 0], 1, C.dark, 6); b.tube([-10, 34, 0], [10, 34, 0], 1, C.dark, 6);
+  return {};
+});
+// Litter and lost bits on the floor: one-offs that are not things to find, so an odd
+// object on its own is not a giveaway.
+def('receipt', (b, rng) => { b.at(0, 0, 0, rng() * P).box(-3, 0, -8, 3, 0.2, 8, C.white).box(-2, 0.2, -6, rr(rng, -1, 2), 0.3, -5.5, C.greyD).box(-2, 0.2, -3, rr(rng, -1, 2), 0.3, -2.5, C.greyD).pop(); return {}; });
+def('coupon', (b, rng) => { b.at(0, 0, 0, rng() * P).box(-6, 0, -4, 6, 0.2, 4, C.yellow).box(-4, 0.2, -2, 4, 0.3, 0, C.red).pop(); return {}; });
+def('bananaPeel', (b, rng) => { b.at(0, 0, 0, rng() * P); for (let i = 0; i < 3; i++) b.at(0, 0.8, 0, i * 2.1).sph(4, 0, 0, 4.5, '#f2d24a', 0.8, 1.6, 8, 5).pop(); b.sph(0, 1.2, 0, 1.6, C.brown); b.pop(); return {}; });
+def('glove', (b, rng) => { const c = pick(rng, [C.red, C.blue, C.purple, C.green]); b.at(0, 0, 0, rng() * P).box(-4, 0, -5, 4, 1.4, 4, c); for (let i = 0; i < 4; i++) b.box(-3.6 + i * 2, 0, 4, -2.4 + i * 2, 1.2, 8, c); b.box(4, 0, -2, 7, 1.2, 0, c); b.box(-4.2, 0, -7, 4.2, 1.6, -5, tint(c, 0.4)); b.pop(); return {}; });
+def('lollipop', (b, rng) => { b.at(0, 0, 0, rng() * P).tube([0, 0.5, 0], [10, 0.5, 0], 0.4, C.white, 6).cyl(12, 0, 0, 1, 3, pick(rng, [C.red, C.pink, C.lime, C.orange]), 12).pop(); return {}; });
+def('spill', (b, rng) => { const c = pick(rng, [C.tan, C.yellow, C.butter]); for (let i = 0; i < 8; i++) b.sph(rr(rng, -10, 10), 0.6, rr(rng, -8, 8), rr(rng, 1, 1.8), c, 0.6, rr(rng, 1, 1.8), 6, 4); b.box(-6, 0, -4, 4, 2, 3, pick(rng, PACK)); return {}; });
+def('squashedBox', (b, rng) => { const c = pick(rng, PACK); b.at(0, 0, 0, rng() * P).rot(0, 0, 0.1).box(-8, 0, -5, 8, 3, 5, c).box(-6, 3, -3, 6, 3.2, 1, tint(c, 0.5)).pop().pop(); return {}; });
+def('fallenFruit', (b, rng) => { b.sph(0, 4, 0, 4, pick(rng, [C.red, S.orange, S.lemon, C.lime])); return {}; });
+def('flyer', (b, rng) => { b.at(0, 0, 0, rng() * P).box(-7, 0, -10, 7, 0.2, 10, C.white).box(-6, 0.2, -9, 6, 0.3, -2, pick(rng, [C.red, C.blue, C.green])).box(-6, 0.2, 0, 2, 0.3, 8, C.yellow).pop(); return {}; });

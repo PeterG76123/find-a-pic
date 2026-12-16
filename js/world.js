@@ -67,6 +67,13 @@ function bake(parts, W) {
   return { pos, nor, col, part, count, idx, ni, box };
 }
 
+// Tilt (about x, then z) and scale for an object in a slot (hanging from a hook...).
+function tiltM(tilt, s) {
+  const m = new M4().makeScale(s, s, s);
+  if (!tilt) return m;
+  return new M4().makeRotationZ(tilt[1]).multiply(new M4().makeRotationX(tilt[0])).multiply(m);
+}
+
 // Axis-aligned world box of a local box [x0,y0,z0,x1,y1,z1] under translation + turn.
 function xformBox(bx, x, y, z, rot, s = 1) {
   const c = Math.cos(rot), sn = Math.sin(rot);
@@ -175,7 +182,11 @@ export class World {
     if (info.slots) for (const [k, list] of Object.entries(info.slots)) for (const sl of list) {
       const made = this.slot(k, ...xformBox([sl[0], sl[1], sl[2], sl[0], sl[1], sl[2]], x, y, z, rot, s).slice(0, 3), rot + (sl[3] || 0));
       // A hand spot: the object goes exactly there, at the given size.
-      if (k.startsWith('hand_')) { made.exact = true; made.s = (sl[4] || 1) * s; made.fallback = info.fallback; }
+      if (/^(hand|hang|tuck)_/.test(k)) {
+        made.exact = true; made.s = (sl[4] || 1) * s; made.fallback = info.fallback;
+        if (sl[5] || sl[6]) made.tilt = [sl[5] || 0, sl[6] || 0];
+        made.kindName = k.split('_')[0];
+      }
     }
     return { box: baked.box, pbox: pb, info };
   }
@@ -330,10 +341,13 @@ export class World {
   }
 
   // Finds a free spot for an already-built model on one of the tops.
-  findSpot(b, tops, { maxTries = 30, margin = 12, slot = null, rotAny = true, face = false, avoid = null } = {}) {
-    const local = bake(b.parts, new M4()).box;
+  // scale: the object's size (things to find come in sizes); a slot may also tilt the object
+  // (hanging from a hook) and give its own size.
+  findSpot(b, tops, { maxTries = 30, margin = 12, slot = null, rotAny = true, face = false, avoid = null, scale = 1 } = {}) {
+    const sc = slot?.s || scale;
+    const local = bake(b.parts, slot?.tilt ? tiltM(slot.tilt, 1) : new M4()).box;
     const lb = [local.min.x, local.min.y, local.min.z, local.max.x, local.max.y, local.max.z];
-    const lift = Math.max(0, -lb[1]); // a model dipping below its base is raised to sit on the surface
+    const lift = Math.max(0, -lb[1]) * sc; // a model dipping below its base is raised to sit on the surface
     for (let t = 0; t < maxTries; t++) {
       let x, y, z, rot, top = null;
       if (slot?.exact) {
@@ -348,13 +362,13 @@ export class World {
             : rotAny ? this.rng() * Math.PI * 2 : 0;
         x = rr(this.rng, top.x0, top.x1); z = rr(this.rng, top.z0, top.z1); y = top.y + lift;
       }
-      const wb = xformBox(lb, x, y, z, rot, slot?.s || 1);
+      const wb = xformBox(lb, x, y, z, rot, sc);
       if (top && (wb[0] < top.x0 - 1 || wb[3] > top.x1 + 1 || wb[2] < top.z0 - 1 || wb[5] > top.z1 + 1)) continue;
       if (!slot?.exact && this.solids.hits(wb, 0.05)) continue; // a hand spot sits inside its critter's own space
       const pb = projBox(new THREE.Box3(new V3(wb[0], wb[1], wb[2]), new V3(wb[3], wb[4], wb[5])));
       if (!this.insidePic(pb, margin)) continue;
       if (avoid && avoid.some((o) => o[0] < pb[2] + 2 && o[2] > pb[0] - 2 && o[1] < pb[3] + 2 && o[3] > pb[1] - 2)) continue;
-      return { x, y, z, rot, s: slot?.s || 1, wb, pb, on: top ? top.kind : slot?.exact ? 'hand' : 'slot', topId: top ? top.id : -1 };
+      return { x, y, z, rot, s: sc, tilt: slot?.tilt, wb, pb, on: top ? top.kind : slot?.exact ? slot.kindName || 'hand' : 'slot', topId: top ? top.id : -1 };
     }
     return null;
   }
@@ -405,7 +419,7 @@ export class World {
       const res = this.gl.measure(cands.map((c) => ({ obj: c.mesh, box: c.pb, base: c.base })));
       cands.forEach((c, i) => {
         const r = res[i];
-        if (r.alone >= 30 && r.seen / r.alone >= (c.slot?.exact ? Math.max(vis, 0.6) : vis)) {
+        if (r.alone >= 30 && r.seen / r.alone >= (c.slot?.exact && c.slot.kindName === 'hand' ? Math.max(vis, 0.6) : vis)) {
           accepted.push(c);
           if (c.slot) c.slot.used = true;
         } else {
@@ -432,6 +446,12 @@ export class World {
   makeCandidate(type, pref, accepted, cands, slotsUsed, freeIdx) {
     const b = new B();
     MODELS[type](b, this.rng, {});
+    // size: pref.scale = [min, max] (mostly near 1); big ones (over pref.big.at) go where
+    // big things go (pref.big.kinds), e.g. a giant teddy on the floor
+    let scale = 1;
+    if (pref.scale) { const k = this.rng(); scale = k < 0.55 ? rr(this.rng, Math.max(pref.scale[0], 0.85), Math.min(pref.scale[1], 1.15)) : rr(this.rng, pref.scale[0], pref.scale[1]); }
+    const big = pref.big && scale > pref.big.at;
+    if (big) pref = { ...pref, kinds: pref.big.kinds, slots: [] };
     let tops = this.tops;
     if (pref.kinds) {
       // caps: at most that many of this type on surfaces of one kind (so no shelf full of pens)
@@ -454,7 +474,7 @@ export class World {
       }
       if (!slot && !tops.length) return null;
       if (slot?.res) this.solids.remove(slot.res);
-      const spot = this.findSpot(b, tops, { maxTries: slot?.exact ? 1 : 20, margin: 20, slot });
+      const spot = this.findSpot(b, tops, { maxTries: slot?.exact ? 1 : 20, margin: 20, slot, scale });
       // a hand spot that does not work now never will: stop trying it
       if (!spot) { if (slot?.res) this.solids.add(slot.res); if (slot?.exact) slot.bad = true; continue; }
       const pad = 3;
@@ -463,7 +483,7 @@ export class World {
       const idx = freeIdx.pop();
       if (idx === undefined) { if (slot?.res) this.solids.add(slot.res); return null; }
       const base = TARGET_BASE + idx * 64;
-      const W = new M4().compose(new V3(spot.x, spot.y, spot.z), qY(spot.rot), new V3(spot.s, spot.s, spot.s));
+      const W = new M4().compose(new V3(spot.x, spot.y, spot.z), qY(spot.rot), new V3(1, 1, 1)).multiply(tiltM(spot.tilt, spot.s));
       const baked = bake(b.parts, W);
       const g = new THREE.BufferGeometry();
       g.setIndex(new THREE.BufferAttribute(baked.idx, 1));

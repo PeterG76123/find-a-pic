@@ -30,25 +30,27 @@ const FRONT = 2000; // the glass shop front; the car park is beyond it
 // ---------------------------------------------------------------- what goes where
 const GROCERY = notTarget(['cannedTin', 'cannedTin', 'eggBox', 'cheeseWedge', 'milkCarton', 'cerealBox', 'breadLoaf', 'bottle', 'apple', 'banana', 'fruitPile', 'shoppingList', 'donutBox']);
 const CAFE = notTarget(['mug', 'mug', 'cupcake', 'sandwich', 'donut', 'plateCookies', 'magazines', 'shoppingList', 'vaseFlowers', 'shoppingBag']);
+const LITTER = notTarget(['receipt', 'receipt', 'coupon', 'flyer', 'bananaPeel', 'glove', 'lollipop', 'spill', 'squashedBox', 'fallenFruit', 'shoppingList']);
 const SERVICE = notTarget(['inTray', 'notepad', 'stickies', 'deskPhone', 'vaseFlowers', 'candyBowl', 'paperStack', 'mug', 'shoppingList']);
 
 const walkers = (n) => [['critter', 1.5, { jitter: P, max: n }], ['critterCarry', 0.6, { jitter: P, max: 1 }], ['trolleyShopper', 2, { jitter: 0.25, max: n }],
-  ['critterStaffCarry', 0.6, { jitter: P, max: 1 }], ['critterUse_phone', 0.4, { face: 0.75, max: 1 }]];
+  ['critterStaffCarry', 0.6, { jitter: P, max: 1 }], ['critterUse_phone', 0.4, { face: 0.75, max: 1 }],
+  ['kidUse_teddy', 0.35, { face: 0.75, max: 1 }], ['kidUse_toyCar', 0.3, { face: 0.75, max: 1 }], ['kid', 0.6, { jitter: P, max: 1 }]];
 const ZONE_FILL = {
-  aisle: [...walkers(3), ['trolley', 1.2, { jitter: 0.3, max: 1, kind: 'trolley' }], ['critterStaff', 0.5, { jitter: P, max: 1 }], ['wetFloorSign', 0.2, { max: 1, jitter: 0.6 }], ['boxStack', 0.3, { max: 1, kind: 'boxStack' }]],
+  aisle: [...walkers(3), ['critterUse_priceGun', 0.6, { face: 0.75, max: 1 }], ['shopBasket', 0.5, { jitter: P, max: 1 }], ['trolley', 1.2, { jitter: 0.3, max: 1, kind: 'trolley' }], ['critterStaff', 0.5, { jitter: P, max: 1 }], ['wetFloorSign', 0.2, { max: 1, jitter: 0.6 }], ['boxStack', 0.3, { max: 1, kind: 'boxStack' }]],
   produce: [...walkers(3), ['basketStack', 0.5, { max: 1 }], ['flowerBuckets', 0.6, { max: 1 }]],
   front: [...walkers(4), ['trolleyRow', 1, { max: 2, o: { n: 4 } }], ['basketStack', 1, { max: 2 }], ['gumball', 0.8, { max: 2 }], ['kiddieRide', 0.8, { max: 1 }],
-    ['atm', 0.6, { max: 1, wall: 1 }], ['flowerBuckets', 0.6, { max: 1 }], ['plantBig', 0.6, { max: 2 }], ['promoStack', 0.8, { max: 2 }], ['bin', 0.5, { max: 2 }]],
-  cafe: [...walkers(2), ['cafeSet', 2.5, { max: 4 }], ['plantBig', 0.6, { max: 2 }], ['bin', 0.4, { max: 1 }]],
+    ['atm', 0.6, { max: 1, wall: 1 }], ['flowerBuckets', 0.6, { max: 1 }], ['plantBig', 0.6, { max: 2 }], ['promoStack', 0.8, { max: 2 }], ['bin', 0.5, { max: 2 }], ['groceryBag', 1, { jitter: P, max: 2 }]],
+  cafe: [...walkers(2), ['groceryBag', 1.2, { jitter: P, max: 2 }], ['cafeSet', 2.5, { max: 4 }], ['plantBig', 0.6, { max: 2 }], ['bin', 0.4, { max: 1 }]],
   back: [...walkers(3), ['critterStaff', 0.8, { jitter: P, max: 1 }], ['promoStack', 0.6, { max: 2 }], ['boxStack', 0.6, { max: 2, kind: 'boxStack' }]],
-  outside: [['critter', 1, { jitter: P, max: 2 }], ['trolleyShopper', 1.2, { jitter: P, max: 2 }], ['bicycle', 0.5, { max: 1 }], ['bin', 0.5, { max: 1 }], ['carParkTree', 0.4, { max: 1 }]],
+  outside: [['groceryBag', 0.6, { jitter: P, max: 1 }], ['critter', 1, { jitter: P, max: 2 }], ['trolleyShopper', 1.2, { jitter: P, max: 2 }], ['bicycle', 0.5, { max: 1 }], ['bin', 0.5, { max: 1 }], ['carParkTree', 0.4, { max: 1 }]],
 };
-const CAPS = { trolley: 8, trolleyShopper: 22, critterUse_phone: 3, trolleyRow: 2, basketStack: 3, gumball: 2, kiddieRide: 1, atm: 1, flowerBuckets: 2, promoStack: 6, cafeSet: 4,
+const CAPS = { groceryBag: 10, shopBasket: 5, critterUse_priceGun: 4, kidUse_teddy: 3, kidUse_toyCar: 3, kid: 6, trolley: 8, trolleyShopper: 22, critterUse_phone: 3, trolleyRow: 2, basketStack: 3, gumball: 2, kiddieRide: 1, atm: 1, flowerBuckets: 2, promoStack: 6, cafeSet: 4,
   plantBig: 3, bin: 5, wetFloorSign: 2, boxStack: 4, critterStaff: 6, critterStaffCarry: 4, bicycle: 2, carParkTree: 2 };
 
 export const shopLevel = {
   id: 'shop',
-  version: 3,
+  version: 4,
   name: 'Supermarket',
   blurb: 'Long aisles, fridges, a deli, fruit and veg, checkouts and the car park outside.',
   targets: TYPES,
@@ -69,7 +71,7 @@ function buildScene(gl, seed) {
   const lay = mulberry32(seed ^ 0x5409ab1e);
 
   // ------------------------------------------------------------ floors
-  w.floor(0, 0, L, FRONT, C.white, { tile: 60, col2: '#e6ebf0', topW: 0 });
+  w.floor(0, 0, L, FRONT, C.white, { tile: 60, col2: '#e6ebf0', topW: 0.05, kind: 'shopFloor' });
   w.floor(0, 380, 480, 1500, C.woodL, { tile: 60, col2: tint(C.woodL, -0.07), topW: 0, lift: 0.3 }); // fruit and veg
   w.floor(0, 0, 420, 380, C.peach, { tile: 60, col2: tint(C.peach, -0.07), topW: 0, lift: 0.3 }); // bakery corner
   w.floor(6, 1760, 560, FRONT, C.butter, { tile: 60, col2: tint(C.butter, -0.07), topW: 0, lift: 0.3 }); // café
@@ -128,6 +130,7 @@ function buildScene(gl, seed) {
   }
   w.put('receptionDesk', 260, 0, 1580, 0, { kind: 'service' });
   w.put('critterStaff', 260, 0, 1520, 0);
+  onWallX('keyHooks', 1578, 110); // lost property hooks behind the service desk
   for (const [x, z] of [[120, 1870], [330, 1870]]) w.put('cafeSet', x, 0, z, 0);
 
   // ------------------------------------------------------------ outside: footpath and car park
@@ -158,24 +161,28 @@ function buildScene(gl, seed) {
     w.decorate(['service'], SERVICE, o(2000, 2, 5));
     w.decorate(['trolley'], GROCERY, o(r1 ? 9000 : 400, 0, 1));
     w.decorate(['display'], GROCERY, o(r1 ? 2500 : 900, 1, r1 ? 2 : 5));
+    if (!r1) w.decorate(['shopFloor'], LITTER, o(70000, 0, 2));
   };
   decorate(null);
   w.flush();
 
   // ------------------------------------------------------------ the things to find
-  const ODD = { '*': 10, shelf: 16 };
-  const hand = (t) => ({ name: 'hand_' + t, chance: 1 });
+  // Each kind of thing goes where it would really be left, in a range of sizes; big ones
+  // (a giant teddy, a ride-on car) stand on the floor. Some hang from hooks, some are held,
+  // some are tucked into bags or into holes between the products on the shelves.
+  const ODD = { '*': 10, shelf: 16, shelfHole: 16 };
+  const slot = (name, chance = 1) => ({ name, chance });
   w.placeTargets(TYPES, shopLevel.perType, {
-    carKeys: { caps: { ...ODD }, kinds: { display: 2, checkout: 3, service: 2, trolley: 2.5, carRoof: 2, bonnet: 1, shelf: 0.8, produce: 0.8, freezer: 1, deli: 0.6, roundTable: 1.5, bakeryTable: 1 } },
-    wallet: { caps: { ...ODD }, kinds: { display: 2, checkout: 3, trolley: 2.5, service: 1.5, roundTable: 1.5, shelf: 0.8, produce: 0.8, freezer: 1, carRoof: 1, deli: 0.5, bakeryTable: 1 } },
-    sunglasses: { caps: { ...ODD }, kinds: { display: 2, roundTable: 2, trolley: 2, checkout: 2, carRoof: 1.5, bonnet: 1.5, shelf: 0.8, produce: 0.8, freezer: 1, service: 1, bakeryTable: 1 } },
-    phone: { slots: [hand('phone')], caps: { ...ODD }, kinds: { display: 1.5, checkout: 2.5, trolley: 2, roundTable: 2, service: 2, shelf: 1, freezer: 1, produce: 0.8, deli: 0.8, carRoof: 1, bakeryTable: 1 } },
-    toyCar: { caps: { ...ODD, trolley: 8, shelf: 8 }, kinds: { display: 2, trolley: 3, shelf: 2, checkout: 1, freezer: 0.8, produce: 0.6, roundTable: 1 } },
-    teddy: { caps: { ...ODD, trolley: 8, shelf: 6 }, kinds: { display: 2, trolley: 3, shelf: 1.5, roundTable: 1, checkout: 1, freezer: 0.6 } },
-    umbrellaSmall: { caps: { ...ODD }, kinds: { display: 1.5, trolley: 2, checkout: 1.5, shelf: 1, freezer: 1, roundTable: 1, service: 1 } },
-    priceGun: { caps: { ...ODD, shelf: 7 }, kinds: { display: 2, shelf: 3, shelfTop: 0.4, freezer: 1.5, produce: 1.5, checkout: 1, deli: 1 } },
+    carKeys: { scale: [0.9, 1.4], slots: [slot('hang_carKeys', 0.5)], caps: ODD, kinds: { checkout: 3, service: 3, roundTable: 2, bakeryTable: 1, carRoof: 2, trolley: 1.5, display: 0.8, shelfHole: 0.6, produce: 0.5 } },
+    wallet: { scale: [0.85, 1.35], caps: ODD, kinds: { checkout: 3, trolley: 2, roundTable: 2, bakeryTable: 1, service: 1.5, display: 1, shelfHole: 1, produce: 0.5, freezer: 0.5 } },
+    sunglasses: { caps: ODD, kinds: { roundTable: 2, carRoof: 2, trolley: 1.5, checkout: 1.5, display: 1, shelfHole: 0.8, produce: 0.8, freezer: 0.8, bakeryTable: 1 } },
+    phone: { slots: [slot('hand_phone')], caps: ODD, kinds: { checkout: 2, roundTable: 2, service: 1.5, trolley: 1.5, shelfHole: 1, display: 1, bakeryTable: 1, deli: 0.6 } },
+    toyCar: { scale: [0.6, 4], big: { at: 2, kinds: { shopFloor: 1 } }, slots: [slot('hand_toyCar')], caps: ODD, kinds: { trolley: 3, shelfHole: 1.5, display: 1.5, checkout: 1, shelf: 1, roundTable: 0.5 } },
+    teddy: { scale: [0.5, 2.5], big: { at: 1.6, kinds: { shopFloor: 1, trolley: 2 } }, slots: [slot('hand_teddy'), slot('tuck_teddy', 0.5)], caps: ODD, kinds: { trolley: 3, display: 1.5, shelf: 1, shelfHole: 0.6, roundTable: 0.5, checkout: 0.5 } },
+    umbrellaSmall: { scale: [0.8, 1.7], slots: [slot('hang_umbrellaSmall', 0.45)], caps: ODD, kinds: { trolley: 1.5, checkout: 1, service: 1, shelf: 0.6, roundTable: 0.8, display: 0.6 } },
+    priceGun: { slots: [slot('hand_priceGun')], caps: ODD, kinds: { shelfHole: 2, shelf: 2, freezer: 1.5, produce: 1.5, display: 1.5, deli: 1, shelfTop: 0.3 } },
   }, 0.5);
-  for (const sl of w.slots.hand_phone || []) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
+  for (const k of ['hand_phone', 'hand_teddy', 'hand_toyCar', 'hand_priceGun']) for (const sl of w.slots[k] || []) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
   decorate(w.targets.map((t) => t.pbAbs));
   w.flush();
 

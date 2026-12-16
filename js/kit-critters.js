@@ -43,6 +43,9 @@ export const HOLD = {
   phone: [0, PY + 23, 22, P / 2, 1.4], // reading a phone held in both paws
   balloon: [31, PY + 21, 8, 0, 1], // holding a balloon's ribbon out to the side
   vaseFlowers: [0, PY + 14, 30, 0, 1], // carrying flowers in front
+  teddy: [0, PY + 10, 22, 0, 1.1], // hugged to the tummy
+  toyCar: [0, PY + 22, 25, P / 2, 1.6], // held up in both paws
+  priceGun: [17, PY + 24, 22, -0.4, 1.3], // pricing stock
 };
 function critter(b, rng, pose, o = {}) {
   const santa = !!o.santa, elf = THEME === 'elf' && !santa;
@@ -133,6 +136,9 @@ function critter(b, rng, pose, o = {}) {
         case 'stapler': hands = [[-13, py + 18, 24], [7.5, py + 26, 25]]; break;
         case 'keyboard': hands = [[-24, py + 20.5, 24], [24, py + 20.5, 24]]; break;
         case 'phone': hands = [[-9, py + 24, 22], [9, py + 24, 22]]; break;
+        case 'teddy': hands = [[-12, py + 22, 22], [12, py + 22, 22]]; break;
+        case 'toyCar': hands = [[-10, py + 24, 25], [10, py + 24, 25]]; break;
+        case 'priceGun': hands = [[-20, py + 6, 5], [19, py + 27, 22]]; break;
         case 'balloon': hands = [[-20, py + 6, 5], [31, py + 24, 8]]; break;
         case 'vaseFlowers': hands = [[-9, py + 20, 30], [9, py + 20, 30]]; break;
         case 'bell': hands = [[-20, py + 6, 5], [22.6, py + 40.5, 15.5]]; break;
@@ -311,7 +317,7 @@ function critter(b, rng, pose, o = {}) {
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
     out.slots = { ['hand_' + o.use]: [[h[0], h[1], h[2], h[3], h[4]]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad' }[o.use] || null;
   }
   return out;
 }
@@ -321,17 +327,20 @@ def('critterSit', (b, rng, o) => critter(b, rng, 'sit', o));
 def('critterCarry', (b, rng, o) => critter(b, rng, 'carry', o));
 def('critterPhone', (b, rng, o) => critter(b, rng, 'phone', o));
 // Children: the same critters, smaller, often with a school bag.
-const kid = (pose, bag) => (b, rng, o = {}) => {
+const kid = (pose, bag, use) => (b, rng, o = {}) => {
   b.push(new M4().makeScale(0.7, 0.7, 0.7));
-  const r = critter(b, rng, pose, { ...o, kid: true, backpack: bag && rng() < 0.6 });
+  const r = critter(b, rng, pose, { ...o, kid: true, backpack: bag && rng() < 0.6, use });
   b.pop();
   r.solids = r.solids.map((s) => s.map((v) => v * 0.7));
+  if (r.slots) for (const k of Object.keys(r.slots)) r.slots[k] = r.slots[k].map((sl) => [sl[0] * 0.7, sl[1] * 0.7, sl[2] * 0.7, sl[3], (sl[4] || 1) * 0.7]);
   return r;
 };
 def('kid', kid('stand', true));
 def('kidWave', kid('wave', true));
 def('kidSit', kid('sit', false));
 def('kidCarry', kid('carry', false));
+def('kidUse_teddy', kid('use', false, 'teddy')); // a child hugging a teddy (a small one)
+def('kidUse_toyCar', kid('use', false, 'toyCar'));
 def('critterPush', (b, rng, o) => critter(b, rng, 'push', o));
 def('critterNurse', (b, rng, o) => critter(b, rng, 'stand', { ...o, scrubs: '#5cb8c9' }));
 def('critterNurseCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, scrubs: '#5cb8c9' }));
@@ -343,4 +352,4 @@ def('critterStaffSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, apron: true
 def('critterStaffCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, apron: true }));
 def('santaSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, santa: true }));
 def('santaWave', (b, rng, o) => critter(b, rng, 'wave', { ...o, santa: true }));
-for (const t of Object.keys(HOLD)) def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t }));
+for (const t of Object.keys(HOLD)) def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t, apron: o?.apron ?? t === 'priceGun' }));
