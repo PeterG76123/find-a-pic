@@ -64,6 +64,7 @@ export const HOLD = {
   remote: [10, PY + 24, 22, -0.5, 1.4],
   globeDesk: [0, PY + 12, 25, 0.785, 1.0],
   trophyStar: [0, PY + 22, 24, 0.785, 1.0], // held up proudly
+  grapes: [0, PY + 16, 25, 0, 1.4],
 };
 function critter(b, rng, pose, o = {}) {
   const santa = !!o.santa, elf = THEME === 'elf' && !santa;
@@ -340,7 +341,7 @@ function critter(b, rng, pose, o = {}) {
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
     out.slots = { ['hand_' + o.use]: [[h[0], h[1] - PY + py, h[2], h[3], h[4], h[5] || 0, h[6] || 0]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad', gingerbread: 'cupcake', toyDrum: 'present', snowmanToy: 'presentSmall', jackInBox: 'presentSmall', rubiksCube: 'book', rubberDuck: 'book', soccerBall: 'book', trophyStar: 'book', globeDesk: 'book', stethoscope: 'notepad', apple: 'sandwich', lunchbox: 'book', clipboard: 'notepad', remote: 'book', gameController: 'book', yarnBall: 'book' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad', gingerbread: 'cupcake', toyDrum: 'present', snowmanToy: 'presentSmall', jackInBox: 'presentSmall', rubiksCube: 'book', rubberDuck: 'book', soccerBall: 'book', trophyStar: 'book', globeDesk: 'book', stethoscope: 'notepad', grapes: 'book', apple: 'sandwich', lunchbox: 'book', clipboard: 'notepad', remote: 'book', gameController: 'book', yarnBall: 'book' }[o.use] || null;
   }
   return out;
 }
@@ -381,6 +382,6 @@ def('critterStaffCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, apron: 
 def('santaSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, santa: true }));
 def('santaWave', (b, rng, o) => critter(b, rng, 'wave', { ...o, santa: true }));
 for (const t of Object.keys(HOLD)) {
-  def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t, apron: o?.apron ?? t === 'priceGun' }));
+  def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t, apron: o?.apron ?? t === 'priceGun', scrubs: o?.scrubs ?? (t === 'clipboard' ? '#5cb8c9' : undefined), coat: o?.coat ?? t === 'stethoscope' }));
   def('critterSitUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t, seated: true }));
 }

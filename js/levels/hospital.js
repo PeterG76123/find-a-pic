@@ -12,6 +12,7 @@ import '../kit-groups.js';
 import '../kit-critters.js';
 import '../kit-xmas.js';
 import '../kit-school.js';
+import '../kit-shop.js';
 import { H } from '../kit-hospital.js';
 
 const SETS = [['stethoscope', 20], ['clipboard', 20], ['vaseFlowers', 20], ['teddy', 20], ['pillBottle', 20], ['balloon', 15], ['grapes', 12], ['getWellCard', 10]];
@@ -34,24 +35,26 @@ const LOWTABLE = notTarget(['magazineH', 'magazineH', 'magazines', 'tissueBox', 
 const KIOSK = notTarget(['mug', 'mug', 'cupcake', 'donut', 'sandwich', 'plateCookies']);
 const STAFF = notTarget(['mug', 'sandwich', 'magazines', 'donutBox', 'cupcake']);
 
-const people = (n) => [['critter', 1.5, { jitter: P, max: n }], ['critterNurse', 1, { jitter: P, max: 2 }], ['critterDoctor', 0.8, { jitter: P, max: 2 }],
+const LITTER = notTarget(['tissue', 'tissue', 'glove', 'petals', 'cottonBalls', 'wrapper', 'receipt', 'flyer']);
+const people = (n) => [['critterUse_clipboard', 0.6, { face: 0.75, max: 1 }], ['critterUse_stethoscope', 0.5, { face: 0.75, max: 1 }], ['kidUse_teddy', 0.4, { face: 0.75, max: 1 }],
+  ['coatStand', 0.4, { max: 1 }], ['oxygenTank', 0.4, { max: 1, jitter: 0.6 }], ['mealTrolley', 0.4, { max: 1, kind: 'cart' }], ['linenCart', 0.3, { max: 1 }], ['cleaner', 0.15, { max: 1 }],['critter', 1.5, { jitter: P, max: n }], ['critterNurse', 1, { jitter: P, max: 2 }], ['critterDoctor', 0.8, { jitter: P, max: 2 }],
   ['critterNurseCarry', 0.4, { jitter: P, max: 1 }], ['critterUse_balloon', 0.5, { face: 0.75, max: 1 }], ['critterUse_vaseFlowers', 0.4, { face: 0.75, max: 1 }]];
 const ZONE_FILL = {
   atrium: [...people(6), ['waitingSeats', 1.2, { max: 3, o: { n: 3 } }], ['magazineTable', 0.8, { max: 2, kind: 'lowTable' }], ['wheelchairPatient', 0.8, { jitter: P, max: 2 }],
     ['gurney', 0.5, { jitter: 0.3, max: 1, kind: 'gurney' }], ['plantBig', 0.8, { max: 3 }], ['handGelStand', 0.5, { max: 2 }], ['bin', 0.4, { max: 2 }], ['crutches', 0.3, { max: 1, jitter: P }]],
-  ward: [['critterNurse', 1, { jitter: P, max: 1 }], ['critter', 1, { jitter: P, max: 1 }], ['dripStand', 0.8, { max: 1 }], ['wheelchair', 0.6, { max: 1, jitter: P, kind: 'wheelchair' }],
+  ward: [['privacyScreen', 0.6, { max: 1, jitter: 0.3 }], ['oxygenTank', 0.6, { max: 1, jitter: 0.6 }], ['critterUse_clipboard', 0.5, { face: 0.75, max: 1 }], ['critterNurse', 1, { jitter: P, max: 1 }], ['critter', 1, { jitter: P, max: 1 }], ['dripStand', 0.8, { max: 1 }], ['wheelchair', 0.6, { max: 1, jitter: P, kind: 'wheelchair' }],
     ['handGelStand', 0.4, { max: 1 }], ['medCart', 0.6, { max: 1, kind: 'cart' }]],
   room: [['critterNurse', 1, { jitter: P, max: 1 }], ['critterDoctor', 0.8, { jitter: P, max: 1 }], ['medCart', 0.8, { max: 1, kind: 'cart' }], ['plantBig', 0.4, { max: 1 }],
     ['handGelStand', 0.4, { max: 1 }], ['bin', 0.3, { max: 1 }]],
   outside: [['critter', 1.2, { jitter: P, max: 2 }], ['critterNurse', 0.5, { jitter: P, max: 1 }], ['schoolTree', 1, { max: 1 }], ['bench', 0.6, { max: 1, kind: 'bench', jitter: 0.3 }],
     ['trafficCone', 0.8, { max: 2, jitter: P }], ['bin', 0.4, { max: 1 }], ['wheelchairPatient', 0.4, { max: 1, jitter: P }]],
 };
-const CAPS = { waitingSeats: 6, magazineTable: 5, wheelchairPatient: 4, gurney: 3, plantBig: 6, handGelStand: 5, bin: 5, crutches: 2, dripStand: 4, wheelchair: 3, medCart: 5,
+const CAPS = { critterUse_clipboard: 4, critterUse_stethoscope: 3, kidUse_teddy: 3, coatStand: 3, oxygenTank: 4, mealTrolley: 2, linenCart: 2, cleaner: 1, privacyScreen: 3, waitingSeats: 6, magazineTable: 5, wheelchairPatient: 4, gurney: 3, plantBig: 6, handGelStand: 5, bin: 5, crutches: 2, dripStand: 4, wheelchair: 3, medCart: 5,
   schoolTree: 5, bench: 4, trafficCone: 6, critterUse_balloon: 3, critterUse_vaseFlowers: 3, critterDoctor: 8 };
 
 export const hospitalLevel = {
   id: 'hospital',
-  version: 3,
+  version: 4,
   name: 'Hospital',
   blurb: 'A round reception, wards, the nursery, X-ray, an operating theatre, and a helicopter outside.',
   targets: TYPES,
@@ -67,7 +70,7 @@ function build(gl, seed) {
   const lay = mulberry32(seed ^ 0x40591a1);
 
   // ------------------------------------------------------------ floors
-  const fl = (x0, z0, x1, z1, c, c2, tile = 60, o = {}) => w.floor(x0, z0, x1, z1, c, { tile, col2: c2, topW: 0, ...o });
+  const fl = (x0, z0, x1, z1, c, c2, tile = 60, o = {}) => w.floor(x0, z0, x1, z1, c, { tile, col2: c2, topW: 0.03, kind: 'hospFloor', ...o });
   fl(650, 650, B, B, C.white, '#e9eef2'); // atrium
   fl(0, 0, 650, 650, C.peach, tint(C.peach, -0.06), 100); // staff room
   fl(650, 0, 1200, 650, H.mint, tint(H.mint, -0.05)); // pharmacy
@@ -140,7 +143,7 @@ function build(gl, seed) {
     w.put('bedside', 40, 0, z + 85, 0, { kind: 'bedside' });
     w.put(lay() < 0.5 ? 'dripStand' : 'heartMonitor', 40, 0, z - 80, 0);
     w.put('chair', 280, 0, z + 40, -P / 2, { col: C.blue });
-    if (lay() < 0.6) w.put('critterSit', 280, 0, z + 40, -P / 2);
+    if (lay() < 0.6) w.put(lay() < 0.4 ? 'critterSitUse_' + pick(lay, ['vaseFlowers', 'grapes', 'balloon']) : 'critterSit', 280, 0, z + 40, -P / 2);
     w.put('wardCurtain', 120, 0, z + 120, 0, { w: 220 });
     w.put('overbedTable', 150, 0, z - 10, P / 2, { kind: 'overbed' });
   }
@@ -157,7 +160,7 @@ function build(gl, seed) {
     w.put('hospitalBed', x, 0, 1820, 0, { empty: lay() < 0.2 });
     w.put('bedside', x + 75, 0, 1745, 0, { kind: 'bedside' });
     w.put('overbedTable', x + 10, 0, 1850, 0, { kind: 'overbed' });
-    if (lay() < 0.6) { w.put('chair', x - 75, 0, 1900, P / 2, { col: C.green }); w.put('critterSit', x - 75, 0, 1900, P / 2); }
+    if (lay() < 0.6) { w.put('chair', x - 75, 0, 1900, P / 2, { col: C.green }); w.put(lay() < 0.4 ? 'critterSitUse_' + pick(lay, ['vaseFlowers', 'grapes']) : 'critterSit', x - 75, 0, 1900, P / 2); }
   }
   w.put('nurseStation', 900, 0, 800, 0, { w: 320, kind: 'nurseStation' });
   w.put('critterNurse', 840, 0, 730, 0); w.put('critterDoctor', 960, 0, 735, 0.3);
@@ -227,6 +230,7 @@ function build(gl, seed) {
     w.decorate(['kiosk'], KIOSK, o(1200, 1, 3));
     w.decorate(['roundTable', 'counter'], STAFF, o(1500, 1, 3));
     w.decorate(['pharmacy'], ['pillTray', 'gloveBox', 'handGel', 'notepad'], o(1500, 1, 3));
+    if (!r1) w.decorate(['hospFloor'], LITTER, o(55000, 0, 2));
   };
   decorate(null);
   w.flush();
@@ -235,16 +239,16 @@ function build(gl, seed) {
   const ODD = { '*': 10 };
   const hand = (t) => ({ name: 'hand_' + t, chance: 1 });
   w.placeTargets(TYPES, hospitalLevel.perType, {
-    stethoscope: { caps: ODD, kinds: { docDesk: 3, chair: 1, armchair: 1, roundTable: 1, overbed: 1.5, seat: 1.5, sofa: 1.5, nurseDesk: 3, nurseBack: 2, bedside: 1.5, cart: 2.5, reception: 1.5, gurney: 1, pharmacy: 1, lowTable: 0.5, wheelchair: 0.5, counter: 0.5 } },
-    clipboard: { caps: ODD, kinds: { docDesk: 3, chair: 1, armchair: 1, roundTable: 1, seat: 1.5, overbed: 1.5, sofa: 1.5, nurseDesk: 3, cart: 2, bedside: 2, reception: 2, pharmacy: 1.5, gurney: 1.5, lowTable: 1, kiosk: 0.5, counter: 0.5 } },
-    vaseFlowers: { slots: [hand('vaseFlowers')], caps: ODD, kinds: { docDesk: 1, overbed: 3, seat: 0.8, chair: 0.8, bedside: 4, reception: 2, lowTable: 2, nurseDesk: 1, kiosk: 0.5, sill: 1, roundTable: 1 } },
-    teddy: { caps: ODD, kinds: { overbed: 2, seat: 2, chair: 1.5, armchair: 1, bedside: 2, lowTable: 1.5, wheelchair: 2, gurney: 1.5, reception: 1, sill: 1, sofa: 1 } },
-    pillBottle: { caps: { ...ODD, shelf: 12 }, kinds: { docDesk: 1.5, overbed: 2, pharmacy: 3, shelf: 3, cart: 3, bedside: 2, nurseDesk: 1, nurseBack: 1 } },
-    balloon: { slots: [hand('balloon')], caps: ODD, kinds: { overbed: 1.5, seat: 2, chair: 2, armchair: 1, bedside: 2, reception: 1, lowTable: 1, wheelchair: 1, sill: 0.5 } },
-    grapes: { caps: ODD, kinds: { overbed: 4, seat: 0.6, bedside: 4, lowTable: 2, kiosk: 1, roundTable: 1.5, reception: 0.5, counter: 0.6 } },
-    getWellCard: { caps: ODD, kinds: { overbed: 3, seat: 1, chair: 1, bedside: 4, sill: 2, reception: 1, lowTable: 1.5, nurseDesk: 1 } },
+    stethoscope: { slots: [hand('stethoscope'), { name: 'hang_stethoscope', chance: 0.5 }], caps: ODD, kinds: { docDesk: 3, chair: 1, armchair: 1, roundTable: 1, overbed: 1.5, seat: 1.5, sofa: 1.5, nurseDesk: 3, nurseBack: 2, bedside: 1.5, cart: 2.5, reception: 1.5, gurney: 1, pharmacy: 1, lowTable: 0.5, wheelchair: 0.5, counter: 0.5 } },
+    clipboard: { scale: [0.9, 1.2], slots: [hand('clipboard'), { name: 'hang_clipboard', chance: 0.45 }], caps: ODD, kinds: { docDesk: 3, chair: 1, armchair: 1, roundTable: 1, seat: 1.5, overbed: 1.5, sofa: 1.5, nurseDesk: 3, cart: 2, bedside: 2, reception: 2, pharmacy: 1.5, gurney: 1.5, lowTable: 1, kiosk: 0.5, counter: 0.5 } },
+    vaseFlowers: { scale: [0.8, 1.4], slots: [hand('vaseFlowers')], caps: ODD, kinds: { docDesk: 1, overbed: 3, seat: 0.8, chair: 0.8, bedside: 4, reception: 2, lowTable: 2, nurseDesk: 1, kiosk: 0.5, sill: 1, roundTable: 1 } },
+    teddy: { scale: [0.5, 2.2], big: { at: 1.6, kinds: { hospFloor: 1, seat: 2, chair: 1, sofa: 1 } }, slots: [hand('teddy'), { name: 'tuck_teddy', chance: 0.4 }], caps: ODD, kinds: { overbed: 2, seat: 2, chair: 1.5, armchair: 1, bedside: 2, lowTable: 1.5, wheelchair: 2, gurney: 1.5, reception: 1, sill: 1, sofa: 1 } },
+    pillBottle: { scale: [0.8, 1.4], caps: { ...ODD, shelf: 12 }, kinds: { docDesk: 1.5, overbed: 2, pharmacy: 3, shelf: 3, cart: 3, bedside: 2, nurseDesk: 1, nurseBack: 1 } },
+    balloon: { scale: [0.8, 1.5], slots: [hand('balloon'), { name: 'hang_balloon', chance: 0.4 }], caps: ODD, kinds: { overbed: 1.5, seat: 2, chair: 2, armchair: 1, bedside: 2, reception: 1, lowTable: 1, wheelchair: 1, sill: 0.5 } },
+    grapes: { scale: [0.8, 1.3], slots: [hand('grapes')], caps: ODD, kinds: { overbed: 4, seat: 0.6, bedside: 4, lowTable: 2, kiosk: 1, roundTable: 1.5, reception: 0.5, counter: 0.6 } },
+    getWellCard: { scale: [0.8, 1.8], caps: ODD, kinds: { overbed: 3, seat: 1, chair: 1, bedside: 4, sill: 2, reception: 1, lowTable: 1.5, nurseDesk: 1 } },
   }, 0.5);
-  for (const k of ['hand_balloon', 'hand_vaseFlowers']) for (const sl of w.slots[k] || []) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
+  for (const [k, list] of Object.entries(w.slots)) if (k.startsWith('hand_')) for (const sl of list) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
   decorate(w.targets.map((t) => t.pbAbs));
   w.flush();
 

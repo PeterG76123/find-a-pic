@@ -97,8 +97,12 @@ def('hospitalBed', (b, rng, o = {}) => {
     b.box(-W / 2 + 4, 92, -L / 2 + 78, W / 2 - 4, 93, -L / 2 + 92, C.white);
   }
   b.box(-12, 82, L / 2 + 4, 12, 98, L / 2 + 5, C.white);
+  // a clipboard hangs on the foot board, a balloon can be tied to the rail, a teddy tucked
+  // in beside the patient
+  const slots = { hang_clipboard: [[0, 84, L / 2 + 6, 0, 1.2, P / 2, 0]], hang_balloon: [[W / 2 + 3, 84, -L / 2 + 40, 0, 1]] };
+  if (!o.empty) slots.tuck_teddy = [[30, 68, -L / 2 + 40, 0.4, 0.85]];
   // below the over-bed table's height, plus the head and foot boards
-  return { solids: [[-W / 2 - 4, 0, -L / 2 - 4, W / 2 + 4, 93, L / 2 + 5], [-W / 2 - 2, 93, -L / 2 - 4, W / 2 + 2, 100, -L / 2]] };
+  return { slots, solids: [[-W / 2 - 4, 0, -L / 2 - 4, W / 2 + 4, 93, L / 2 + 5], [-W / 2 - 2, 93, -L / 2 - 4, W / 2 + 2, 100, -L / 2]] };
 });
 def('bedside', (b, rng) => {
   const col = pick(rng, [C.white, C.woodL, H.mint]);
@@ -354,3 +358,36 @@ def('overbedTable', (b, rng) => {
   b.box(-34, 96, -22, 34, 100, 22, c);
   return { tops: [[-32, 32, -20, 20, 100, 1, 'overbed', 2]], solids: [[-31, 0, -21, -23, 96, 21], [-34, 96, -22, 34, 100, 22]] };
 });
+
+// ================================================================= more hospital life
+// Coat stand with white coats; stethoscopes can hang from its hooks.
+def('coatStand', (b, rng) => {
+  b.cyl(0, 0, 0, 3, 24, C.greyD, 14); b.cyl(0, 0, 3, 180, 2, C.metal, 8);
+  const slots = [];
+  for (let i = 0; i < 4; i++) {
+    const a = i * P / 2 + 0.4;
+    b.tube([0, 172, 0], [Math.sin(a) * 14, 176, Math.cos(a) * 14], 1, C.metal, 6);
+    if (i < 2) { b.push(new M4().makeTranslation(Math.sin(a) * 12, 0, Math.cos(a) * 12).multiply(new M4().makeRotationY(a))); b.box(-14, 90, -4, 14, 172, 4, C.white); b.box(-3, 110, 4, 3, 170, 5, C.greyL); b.pop(); }
+    else slots.push([Math.sin(a) * 15, 150, Math.cos(a) * 15, a, 1.2, P / 2, 0]);
+  }
+  return { solids: [[-26, 0, -26, 26, 182, 26]], slots: { hang_stethoscope: slots } };
+});
+def('oxygenTank', (b) => { b.box(-16, 0, -12, 16, 6, 12, C.greyD); for (const z of [-8, 8]) b.sph(-12, 3, z, 3, C.dark); b.cyl(0, 0, 6, 90, 9, C.lime, 14); b.lathe('o2top', [9, 0, 6, 8, 2, 12, 0.01, 12], C.lime, 12); b.parts[b.parts.length - 1].m.premultiply(new M4().makeTranslation(0, 90, 0)); b.cyl(0, 0, 102, 110, 2.4, C.metal, 8); b.cyl(4, 0, 104, 107, 3, C.white, 10); b.tube([-16, 6, 0], [-18, 70, 0], 1.2, C.metal, 6); return {}; });
+def('privacyScreen', (b, rng) => { const c = pick(rng, [C.sky, H.mint, C.lilac]); for (let i = 0; i < 3; i++) { const x = -60 + i * 60, a = i === 1 ? 0 : (i ? 0.4 : -0.4); b.at(x, 0, i === 1 ? 0 : 10, a); b.box(-29, 15, -1, 29, 170, 1, c); b.box(-30, 10, -2, 30, 15, 2, C.metal); b.box(-30, 170, -2, 30, 174, 2, C.metal); for (const s of [-1, 1]) b.box(s * 29 - 1, 0, -2, s * 29 + 1, 174, 2, C.metal); b.pop(); } return { solids: [[-92, 0, -14, 92, 175, 24]] }; });
+def('mealTrolley', (b, rng) => {
+  b.box(-45, 10, -30, 45, 120, 30, C.metal);
+  for (let i = 0; i < 6; i++) { b.box(-42, 18 + i * 16, 30, 42, 28 + i * 16, 31, C.greyL); b.box(-38, 26 + i * 16, 30.5, 38, 28 + i * 16, 33, pick(rng, [C.orange, C.blue, C.green])); }
+  for (const x of [-38, 38]) for (const z of [-24, 24]) b.sph(x, 5, z, 5, C.dark);
+  b.box(-46, 120, -31, 46, 124, 31, C.greyL);
+  return { tops: [[-43, 43, -28, 28, 124, 0.8, 'cart', 2]], solids: [[-46, 0, -31, 46, 124, 34]] };
+});
+def('linenCart', (b, rng) => {
+  b.box(-40, 10, -25, 40, 90, 25, C.white); b.box(-40, 70, -25, 40, 90, 25, C.sky);
+  for (let i = 0; i < 4; i++) b.box(-34 + i * 17, 90, -18, -20 + i * 17, 90 + rr(rng, 8, 14), 18, pick(rng, [C.white, C.sky, H.mint]));
+  for (const x of [-34, 34]) for (const z of [-20, 20]) b.sph(x, 5, z, 5, C.dark);
+  return {};
+});
+def('tissue', (b, rng) => { b.sph(rr(rng, -2, 2), 1.5, 0, 4, C.white, 1.8, 3.4, 10, 6); b.sph(3, 1.2, 2, 2.6, C.white, 1.2, 2.4, 8, 5); return {}; });
+def('petals', (b, rng) => { for (let i = 0; i < 6; i++) b.at(rr(rng, -8, 8), 0.2, rr(rng, -8, 8), rng() * P).sph(0, 0, 0, 1.6, pick(rng, [C.pink, C.red, C.yellow, C.white]), 0.2, 1, 6, 4).pop(); return {}; });
+def('cottonBalls', (b, rng) => { for (let i = 0; i < 3; i++) b.sph(rr(rng, -4, 4), 1.4, rr(rng, -4, 4), 1.6, C.white); return {}; });
+def('wrapper', (b, rng) => { const c = pick(rng, [C.red, C.yellow, C.blue, C.purple]); b.at(0, 0.4, 0, rng() * P).box(-4, 0, -2, 4, 0.6, 2, c).sph(-4.5, 0.3, 0, 1, c, 0.6, 1.4, 6, 4).sph(4.5, 0.3, 0, 1, c, 0.6, 1.4, 6, 4).pop(); return {}; });
