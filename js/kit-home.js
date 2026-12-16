@@ -152,13 +152,14 @@ def('washer', (b, rng) => {
 def('laundryBasket', (b, rng) => {
   b.cyl(0, 0, 0, 40, 22, C.cream, 16); b.ringFlat(0, 40, 0, 22, 1.5, C.woodL, 16);
   for (let i = 0; i < 5; i++) b.sph(rr(rng, -12, 12), rr(rng, 38, 48), rr(rng, -12, 12), rr(rng, 8, 12), pick(rng, [...BRIGHT, C.white]), 4, 10);
-  return {};
+  return { slots: { tuck_oddSock: [[rr(rng, -6, 6), 47, rr(rng, -6, 6), rng() * P, 1]] } };
 });
 def('clothesRack', (b, rng) => {
   for (const x of [-60, 60]) { b.tube([x, 0, -20], [x, 100, 0], 1.2, C.metal, 6); b.tube([x, 0, 20], [x, 100, 0], 1.2, C.metal, 6); }
   for (const y of [100, 85]) b.tube([-60, y, y > 90 ? 0 : 10], [60, y, y > 90 ? 0 : 10], 1, C.metal, 6);
-  for (let i = 0; i < 6; i++) b.box(-54 + i * 19, 60, -1, -40 + i * 19, 100, 1, pick(rng, [...BRIGHT, C.white]));
-  return {};
+  const slots = [];
+  for (let i = 0; i < 6; i++) { if (rng() < 0.4) { slots.push([-47 + i * 19, 91, 1, 0, 1, P / 2, 0]); continue; } b.box(-54 + i * 19, 60, -1, -40 + i * 19, 100, 1, pick(rng, [...BRIGHT, C.white])); }
+  return { slots: { hang_oddSock: slots } }; // an odd sock can hang on the airer
 });
 def('catTree', (b, rng) => {
   const c = pick(rng, [C.tan, C.grey, C.cream]);
@@ -264,3 +265,44 @@ def('bathCabinet', (b, rng) => {
   b.box(-22, 90, -15, -4, 104, 0, pick(rng, [C.pink, C.sky, C.yellow])); b.box(-22, 104, -15, -4, 112, 0, pick(rng, [C.white, C.lime]));
   return { tops: [[-24, 24, 2, 17, 90, 1, 'bathShelf', 2]], solids: [[-25, 0, -18, 25, 90, 19], [-23, 90, -16, -3, 113, 1]] };
 });
+
+// ================================================================= more home life
+// A living-room corner: rug, sofa facing a TV, coffee table, armchair, side table, and the
+// people relaxing there (watching TV with the remote, gaming, knitting). A remote can be
+// lost down the side of the sofa cushions.
+function sub(b, rng, out, name, x, y, z, rot = 0, o = {}, kind = name) {
+  b.at(x, y, z, rot);
+  const r = MODELS[name](b, rng, o) || {};
+  b.pop();
+  const c = Math.round(Math.cos(rot)), s = Math.round(Math.sin(rot));
+  const tf = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+  for (const t of r.tops || []) {
+    const [ax, az] = tf(t[0], t[2]), [bx, bz] = tf(t[1], t[3]);
+    out.tops.push([Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz), t[4] + y, t[5] ?? 1, t[6] || kind, t[7]]);
+  }
+  for (const [k, list] of Object.entries(r.slots || {})) for (const sl of list) { const [sx, sz] = tf(sl[0], sl[2]); (out.slots[k] ||= []).push([sx, sl[1] + y, sz, (sl[3] || 0) + rot, sl[4], sl[5], sl[6]]); }
+  if (o.noSolid) return r;
+  for (const sb of r.solids || []) { const [ax, az] = tf(sb[0], sb[2]), [bx, bz] = tf(sb[3], sb[5]); out.solids.push([Math.min(ax, bx), sb[1] + y, Math.min(az, bz), Math.max(ax, bx), sb[4] + y, Math.max(az, bz)]); }
+  return r;
+}
+def('homeLounge', (b, rng) => {
+  const out = { tops: [], solids: [], slots: {} }, col = pick(rng, [C.blue, C.red, C.green, C.orange, C.purple, C.teal, C.pink, C.yellow]);
+  sub(b, rng, out, 'rug', 0, 0, 0, 0, { w: 230, d: 190, col: pick(rng, [C.butter, C.mint, C.rose, C.sky, C.lilac]), noSolid: true });
+  sub(b, rng, out, 'sofa', 0, 0, -58, 0, { w: 160, col }, 'sofa');
+  out.solids.push([-80, 0, -100, 80, 82, -16]);
+  (out.slots.tuck_remote ||= []).push([rr(rng, -35, 35), 49.5, -44, P / 2 + 0.3, 1]); // down the side of a cushion
+  sub(b, rng, out, 'coffeeTable', 0, 0, 25, 0, { w: 90, d: 45 }, 'coffeeTable');
+  out.solids.push([-45, 0, 3, 45, 40, 47]);
+  sub(b, rng, out, 'tvUnit', 0, 0, 92, P, {}, 'tvStand');
+  const who = ['critterSitUse_remote', 'critterSitUse_gameController', 'critterSitUse_yarnBall', 'critterSit'];
+  if (rng() < 0.75) sub(b, rng, out, pick(rng, who), rr(rng, -35, 35), 0, -60, 0, { noSolid: true });
+  return out;
+});
+def('knittingBasket', (b, rng) => {
+  b.cyl(0, 0, 0, 22, 16, C.woodL, 16); b.ringFlat(0, 22, 0, 16, 1.5, C.wood, 16);
+  for (let i = 0; i < 2; i++) b.sph(rr(rng, -6, 6), 20, rr(rng, -6, 6), 6, pick(rng, [C.white, C.cream, C.greyL]), 5, 6); // plain wool skeins
+  b.tube([-4, 18, -8], [4, 34, -2], 0.5, C.woodL, 6); b.tube([4, 18, -8], [-2, 34, -2], 0.5, C.woodL, 6);
+  return { slots: { tuck_yarnBall: [[6, 20, 6, 0, 1]] } };
+});
+def('toyBrick', (b, rng) => { for (let i = 0; i < 3; i++) { const c = pick(rng, [C.red, C.blue, C.yellow, C.green]); b.at(rr(rng, -6, 6), 0, rr(rng, -6, 6), rng() * P).box(-3, 0, -1.5, 3, 2, 1.5, c).cyl(-1.5, 0, 2, 2.6, 0.8, c, 8).cyl(1.5, 0, 2, 2.6, 0.8, c, 8).pop(); } return {}; });
+def('cushion', (b, rng) => { const c = pick(rng, [C.pink, C.teal, C.yellow, C.purple, C.orange]); b.at(0, 0, 0, rng() * P).sph(0, 5, 0, 20, c, 5, 20, 12, 6).pop(); return {}; });

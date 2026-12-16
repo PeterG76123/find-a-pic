@@ -37,7 +37,7 @@ const VANITY = notTarget(['soapBottle', 'handGel', 'tissueBox', 'smallPlant']);
 const THEMES = {
   cats: [['catTree', 2, { max: 1 }], ['dogBed', 1, { max: 1, jitter: P }], ['armchair', 1, { max: 1, kind: 'sofa' }], ['plantBig', 0.6, { max: 1 }]],
   gamer: [['beanBag', 1.5, { max: 2, jitter: P }], ['pcTower', 1, { max: 1 }], ['boxStack', 0.6, { max: 1 }], ['standingFan', 0.5, { max: 1 }]],
-  family: [['toyChest', 1.5, { max: 1 }], ['dollHouse', 1, { max: 1, jitter: 0.5 }], ['rockingHorseBig', 1, { max: 1, jitter: P }], ['kid', 1.5, { max: 2, jitter: P }], ['kidWave', 1, { max: 1, jitter: P }]],
+  family: [['kidUse_gameController', 1, { face: 0.75, max: 1 }], ['toyChest', 1.5, { max: 1 }], ['dollHouse', 1, { max: 1, jitter: 0.5 }], ['rockingHorseBig', 1, { max: 1, jitter: P }], ['kid', 1.5, { max: 2, jitter: P }], ['kidWave', 1, { max: 1, jitter: P }]],
   plants: [['plantBig', 2, { max: 3 }], ['plantMonstera', 1.5, { max: 2 }], ['plantSnake', 1.5, { max: 2 }], ['plantPalm', 1, { max: 1 }], ['cactusBig', 1, { max: 1 }], ['planterBox', 1, { max: 1, o: { w: 120 } }]],
   music: [['piano', 1.5, { max: 1, wall: 1, kind: 'piano' }], ['drumKit', 1.2, { max: 1 }], ['guitarStand', 1.2, { max: 2, jitter: 0.6 }], ['musicStand', 0.8, { max: 1, jitter: 0.5 }], ['recordPlayer', 1, { max: 1, wall: 1, kind: 'sideboard' }]],
   books: [['bookshelf', 2, { max: 3, wall: 1, kind: 'bookshelf' }], ['readingNook', 1, { max: 1, wall: 1 }], ['floorLamp', 0.6, { max: 1 }], ['armchair', 1, { max: 1, kind: 'sofa' }]],
@@ -47,16 +47,17 @@ const THEMES = {
   retired: [['armchair', 1.5, { max: 2, kind: 'sofa', jitter: 0.4 }], ['grandfatherClock', 1, { max: 1, wall: 1 }], ['sideTable', 1, { max: 2, kind: 'sideTable' }], ['displayShelf', 1, { max: 1, wall: 1, kind: 'displayShelf' }], ['dogBed', 0.6, { max: 1 }]],
   student: [['laundryBasket', 1.5, { max: 2, jitter: P }], ['clothesRack', 1, { max: 1, jitter: 0.4 }], ['beanBag', 1.2, { max: 1, jitter: P }], ['boxStack', 1, { max: 1 }], ['guitarStand', 0.6, { max: 1, jitter: 0.6 }], ['bicycle', 0.6, { max: 1 }]],
 };
-const COMMON = [['seatingSet', 3, { max: 1 }], ['tvUnit', 2, { max: 1, wall: 1, kind: 'tvStand' }], ['cafeSet', 1.5, { max: 1 }], ['wardrobe', 1, { max: 1, wall: 1 }],
+const LITTER = notTarget(['crumbs', 'toyBrick', 'cushion', 'wrapper', 'chipPacket', 'droppedPaper', 'magazines', 'pizzaBox']);
+const COMMON = [['homeLounge', 3, { max: 1 }], ['clothesRack', 0.5, { max: 1, jitter: 0.3 }], ['knittingBasket', 0.4, { max: 1, jitter: P }], ['tvUnit', 2, { max: 1, wall: 1, kind: 'tvStand' }], ['cafeSet', 1.5, { max: 1 }], ['wardrobe', 1, { max: 1, wall: 1 }],
   ['washer', 1, { max: 1, wall: 1, kind: 'laundry' }], ['critter', 1.5, { max: 2, jitter: P }], ['critterWave', 0.4, { max: 1, jitter: P }], ['plantBig', 0.5, { max: 1 }],
   ['sideTable', 0.6, { max: 1, kind: 'sideTable' }], ['laundryBasket', 0.4, { max: 1, jitter: P }], ['bin', 0.3, { max: 1 }]];
 const OUTSIDE = [['critter', 1.5, { jitter: P, max: 3 }], ['kid', 1.5, { jitter: P, max: 3 }], ['sunLounger', 1.5, { max: 3, jitter: 0.3, kind: 'lounger' }],
   ['parasolTable', 1.2, { max: 2 }], ['schoolTree', 0.8, { max: 1 }], ['planterBox', 0.8, { max: 2, o: { w: 120 } }], ['bicycle', 0.6, { max: 1 }], ['bin', 0.3, { max: 1 }]];
-const CAPS = { seatingSet: 14, tvUnit: 14, piano: 2, drumKit: 2, catTree: 2, readingNook: 2, grandfatherClock: 2, sunLounger: 6, parasolTable: 4, schoolTree: 3, bicycle: 3, kid: 12 };
+const CAPS = { homeLounge: 14, clothesRack: 8, knittingBasket: 6, seatingSet: 14, tvUnit: 14, piano: 2, drumKit: 2, catTree: 2, readingNook: 2, grandfatherClock: 2, sunLounger: 6, parasolTable: 4, schoolTree: 3, bicycle: 3, kid: 12 };
 
 export const apartmentsLevel = {
   id: 'apartments',
-  version: 3,
+  version: 4,
   name: 'Apartments',
   blurb: 'A stepped apartment block with the roofs off: a dozen flats, each with its own tenant, and a pool.',
   targets: TYPES,
@@ -148,6 +149,8 @@ function buildScene(gl, seed) {
     w.put('doubleBed', x0 + 115, y, z0 + 450, P / 2, { kind: 'bed', sleeper: lay() < 0.25 });
     w.put('nightstand', x0 + 30, y, z0 + 320, P / 2, { kind: 'bedside' });
     w.put('nightstand', x0 + 30, y, z0 + 580, P / 2, { kind: 'bedside' });
+    // key hooks by the door, where the back of the flat is a solid wall
+    if (f.i === 0 || (f.i === 1 && f.j >= 1)) w.put('keyHooks', x0, y + 105, z0 + 690, P / 2, { force: true });
     // the rest of the flat
     // (the filler keeps out of the bathroom)
     for (const reg of [[x0 + 6, z0 + 266, x1 - 6, z1 - 6], [x0 + 306, z0 + 70, x1 - 6, z0 + 266]]) {
@@ -172,6 +175,7 @@ function buildScene(gl, seed) {
     w.decorate(['desk'], DESK, o(1500, 1, 3));
     w.decorate(['vanity'], VANITY, o(4000, 0, 1));
     w.decorate(['tvStand'], ['book', 'photoFrame', 'smallPlant', 'candyBowl'], o(r1 ? 4000 : 2000, 0, 1));
+    if (!r1) w.decorate(['flatFloor'], LITTER, o(70000, 0, 1));
   };
   decorate(null);
   w.flush();
@@ -179,15 +183,16 @@ function buildScene(gl, seed) {
   // ------------------------------------------------------------ the things to find
   const ODD = { '*': 12 };
   w.placeTargets(TYPES, apartmentsLevel.perType, {
-    remote: { caps: ODD, kinds: { coffeeTable: 3, sofa: 3, tvStand: 2, bedside: 1, bed: 0.5, roundTable: 0.8, sideTable: 1 } },
-    slipper: { caps: { ...ODD, flatFloor: 20 }, kinds: { flatFloor: 1, bed: 0.6, sofa: 0.3 } },
+    remote: { scale: [0.9, 1.2], slots: [{ name: 'hand_remote', chance: 1 }, { name: 'tuck_remote', chance: 0.4 }], caps: ODD, kinds: { coffeeTable: 3, sofa: 3, tvStand: 2, bedside: 1, bed: 0.5, roundTable: 0.8, sideTable: 1 } },
+    slipper: { scale: [0.7, 1.4], caps: { ...ODD, flatFloor: 20 }, kinds: { flatFloor: 1, bed: 0.6, sofa: 0.3 } },
     toothbrush: { caps: { ...ODD, vanity: 20, bathShelf: 20 }, kinds: { vanity: 5, bathShelf: 3, bathEdge: 2, cistern: 1.5, counter: 0.5 } },
-    gameController: { caps: ODD, kinds: { coffeeTable: 2.5, sofa: 2.5, tvStand: 2.5, desk: 3, bed: 1.5, sideTable: 1, roundTable: 0.5, lounger: 0.5 } },
-    yarnBall: { caps: ODD, kinds: { sofa: 3, coffeeTable: 1.5, bed: 1.5, sideTable: 1, bedside: 1, roundTable: 0.5, lounger: 0.5 } },
+    gameController: { scale: [0.9, 1.15], slots: [{ name: 'hand_gameController', chance: 1 }], caps: ODD, kinds: { coffeeTable: 2.5, sofa: 2.5, tvStand: 2.5, desk: 3, bed: 1.5, sideTable: 1, roundTable: 0.5, lounger: 0.5 } },
+    yarnBall: { scale: [0.6, 1.6], slots: [{ name: 'hand_yarnBall', chance: 1 }, { name: 'tuck_yarnBall', chance: 0.6 }], caps: ODD, kinds: { sofa: 3, coffeeTable: 1.5, bed: 1.5, sideTable: 1, bedside: 1, roundTable: 0.5, lounger: 0.5 } },
     specs: { caps: ODD, kinds: { bedside: 3, coffeeTable: 2, desk: 2, sofa: 1, bookshelf: 1, roundTable: 1, sideTable: 1.5, lounger: 1 } },
-    oddSock: { caps: ODD, kinds: { bed: 2, flatFloor: 0.6, laundry: 2.5, sofa: 1, lounger: 0.5 } },
-    carKeys: { caps: ODD, kinds: { counter: 2, bedside: 1.5, coffeeTable: 1.5, roundTable: 1.5, desk: 1, sideboard: 1, tvStand: 1 } },
+    oddSock: { scale: [0.7, 1.4], slots: [{ name: 'hang_oddSock', chance: 0.4 }, { name: 'tuck_oddSock', chance: 0.4 }], caps: ODD, kinds: { bed: 2, flatFloor: 0.6, laundry: 2.5, sofa: 1, lounger: 0.5 } },
+    carKeys: { scale: [0.9, 1.4], slots: [{ name: 'hang_carKeys', chance: 0.5 }], caps: ODD, kinds: { counter: 2, bedside: 1.5, coffeeTable: 1.5, roundTable: 1.5, desk: 1, sideboard: 1, tvStand: 1 } },
   }, 0.5);
+  for (const [k, list] of Object.entries(w.slots)) if (k.startsWith('hand_')) for (const sl of list) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
   decorate(w.targets.map((t) => t.pbAbs));
   w.flush();
 
