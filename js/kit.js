@@ -583,7 +583,8 @@ def('bookshelf', (b, rng, o = {}) => {
     if (gapAt === 'right') { x0 = limit; x1 = w / 2 - 4; }
     if (x1 - x0 > 8) tops.push([x0, x1, -d / 2 + 4, d / 2 - 1, y, 0.8]);
   }
-  return { tops, solids: [[-w / 2, 0, -d / 2, w / 2, h, d / 2]] };
+  // solids: the base and the frame only, so the shelves can hold things
+  return { tops, solids: [[-w / 2, 0, -d / 2, w / 2, 2, d / 2], [-w / 2, 0, -d / 2, -w / 2 + 3, h, d / 2], [w / 2 - 3, 0, -d / 2, w / 2, h, d / 2], [-w / 2, 0, -d / 2, w / 2, h, -d / 2 + 2]] };
 });
 
 def('metalShelf', (b, rng, o = {}) => {

@@ -87,7 +87,13 @@ function critter(b, rng, pose, o = {}) {
     b.box(-2, py + 26, 8, 2, py + 36, 12.5, '#3fa463');
     b.box(4, py + 24, 13.8, 10, py + 28, 14.6, C.yellow);
   }
-  const tie = !elf && !santa && !o.apron && rng() < 0.3;
+  if (o.backpack) { // a school bag on the back
+    const bc = pick(rng, [C.red, C.blue, C.yellow, C.green, C.purple, C.pink, C.orange]);
+    b.box(-11, py + 8, -24, 11, py + 34, -12, bc);
+    b.box(-9, py + 10, -26, 9, py + 22, -24, tint(bc, 0.25));
+    for (const s of [-1, 1]) b.box(s * 9 - 1.5, py + 14, -13, s * 9 + 1.5, py + 34, 13.5, tint(bc, -0.2));
+  }
+  const tie = !elf && !santa && !o.apron && !o.kid && rng() < 0.3;
   if (tie) {
     const tc = pick(rng, [C.red, C.navy, C.yellow, C.green, C.pink]);
     b.push(new M4().makeTranslation(0, py + 30, 12.6).multiply(new M4().makeRotationX(-0.45)));
@@ -295,6 +301,18 @@ def('critterWave', (b, rng, o) => critter(b, rng, 'wave', o));
 def('critterSit', (b, rng, o) => critter(b, rng, 'sit', o));
 def('critterCarry', (b, rng, o) => critter(b, rng, 'carry', o));
 def('critterPhone', (b, rng, o) => critter(b, rng, 'phone', o));
+// Children: the same critters, smaller, often with a school bag.
+const kid = (pose, bag) => (b, rng, o = {}) => {
+  b.push(new M4().makeScale(0.7, 0.7, 0.7));
+  const r = critter(b, rng, pose, { ...o, kid: true, backpack: bag && rng() < 0.6 });
+  b.pop();
+  r.solids = r.solids.map((s) => s.map((v) => v * 0.7));
+  return r;
+};
+def('kid', kid('stand', true));
+def('kidWave', kid('wave', true));
+def('kidSit', kid('sit', false));
+def('kidCarry', kid('carry', false));
 def('critterPush', (b, rng, o) => critter(b, rng, 'push', o));
 def('critterStaff', (b, rng, o) => critter(b, rng, 'stand', { ...o, apron: true }));
 def('critterStaffSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, apron: true }));

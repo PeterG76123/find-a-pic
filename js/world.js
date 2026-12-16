@@ -194,16 +194,19 @@ export class World {
   keepClear(x0, z0, x1, z1, h = 250) { this.solids.add([x0, 0, z0, x1, h, z1]); }
 
   // A coloured floor area; tile > 0 lays it in tiles (alternating col / col2).
-  floor(x0, z0, x1, z1, col, { tile = 0, col2 = null, topW = 0.035, kind = 'floor' } = {}) {
+  // lift: raise a floor laid over another one (a rug of tiles, a patch of grass) so the two
+  // never share a plane.
+  floor(x0, z0, x1, z1, col, { tile = 0, col2 = null, topW = 0.035, kind = 'floor', lift = 0 } = {}) {
     const b = new B();
-    if (!tile) b.box(x0, -3, z0, x1, 0, z1, col);
+    if (!tile) b.box(x0, -3, z0, x1, lift, z1, col);
     else {
       for (let x = x0, i = 0; x < x1 - 0.1; x += tile, i++) for (let z = z0, j = 0; z < z1 - 0.1; z += tile, j++) {
-        b.box(x, -3, z, Math.min(x1, x + tile), 0, Math.min(z1, z + tile), col2 && (i + j) % 2 ? col2 : col);
+        b.box(x, -3, z, Math.min(x1, x + tile), lift, Math.min(z1, z + tile), col2 && (i + j) % 2 ? col2 : col);
       }
     }
     this.putBuilt(b, { solids: [] }, 0, 0, 0, 0, { noSolid: true, force: true });
-    if (topW) this.addTop(x0 + 15, x1 - 15, z0 + 15, z1 - 15, 0, topW, kind);
+    // a floor's surface comes in patches of about 3 m, so things spread out over it
+    if (topW) for (let x = x0 + 15; x < x1 - 15 - 1; x += 300) for (let z = z0 + 15; z < z1 - 15 - 1; z += 300) this.addTop(x, Math.min(x1 - 15, x + 300), z, Math.min(z1 - 15, z + 300), lift, topW, kind);
   }
 
   // Wall along x (from x0 to x1 at z) or along z (from z0 to z1 at x), with gaps for doors.

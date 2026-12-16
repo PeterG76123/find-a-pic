@@ -111,7 +111,7 @@ def('gondola', (b, rng, o = {}) => {
     b.box(-w / 2, y - 3, d / 2, w / 2, y + 2, d / 2 + 1, S.tag); // price strip
     let x = -w / 2 + 3;
     while (x < w / 2 - 10) {
-      const run = rr(rng, 40, 90), gap = rng() < 0.2;
+      const run = rr(rng, 40, 90), gap = rng() < 0.3;
       const x1 = Math.min(w / 2 - 3, x + run);
       if (gap && x1 - x > 26) tops.push([x + 2, x + 30, 8, d / 2 - 3, y, 1, 'shelf']);
       else stock(b, rng, x, x1, y, d / 2 - 2, 36, 30);

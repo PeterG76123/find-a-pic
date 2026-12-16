@@ -65,9 +65,9 @@ function build(gl, seed) {
 
   // ------------------------------------------------------------ floors
   w.floor(0, 0, L, FRONT, C.white, { tile: 60, col2: '#e6ebf0', topW: 0 });
-  w.floor(0, 380, 480, 1500, C.woodL, { tile: 60, col2: tint(C.woodL, -0.07), topW: 0 }); // fruit and veg
-  w.floor(0, 0, 420, 380, C.peach, { tile: 60, col2: tint(C.peach, -0.07), topW: 0 }); // bakery corner
-  w.floor(6, 1760, 560, FRONT, C.butter, { tile: 60, col2: tint(C.butter, -0.07), topW: 0 }); // café
+  w.floor(0, 380, 480, 1500, C.woodL, { tile: 60, col2: tint(C.woodL, -0.07), topW: 0, lift: 0.3 }); // fruit and veg
+  w.floor(0, 0, 420, 380, C.peach, { tile: 60, col2: tint(C.peach, -0.07), topW: 0, lift: 0.3 }); // bakery corner
+  w.floor(6, 1760, 560, FRONT, C.butter, { tile: 60, col2: tint(C.butter, -0.07), topW: 0, lift: 0.3 }); // café
   w.floor(0, FRONT, L, FRONT + 160, C.greyL, { tile: 80, col2: tint(C.greyL, -0.06), topW: 0 }); // footpath
   w.floor(0, FRONT + 160, L, L, S.asphalt, { tile: 0, topW: 0 });
   w.put('rug', 1530, 0, 1450, 0, { w: 1500, d: 70, col: '#e85a50', noSolid: true }); // red line in front of the tills
@@ -94,6 +94,7 @@ function build(gl, seed) {
   for (const x of [600, 1100, 1600, 2100, 2500]) if (lay() < 0.7) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 160, P / 2 + (lay() < 0.5 ? P : 0));
   // special-offer tables in the wide back aisle
   for (const x of [820, 1340, 1860]) w.put('offerTable', x, 0, 300, 0, { kind: 'display' });
+  w.put('offerTable', 600, 0, 1560, 0, { kind: 'display' }); w.put('offerTable', 2420, 0, 1560, 0, { kind: 'display' });
   // bakery corner
   w.put('breadRack', 210, 0, 34, 0, { w: 200 }); w.put('breadRack', 34, 0, 210, P / 2, { w: 200 });
   w.put('roundTable', 230, 0, 230, 0, { r: 55, col: C.woodL, kind: 'bakeryTable' });
@@ -157,7 +158,7 @@ function build(gl, seed) {
   w.flush();
 
   // ------------------------------------------------------------ the things to find
-  const ODD = { '*': 10 };
+  const ODD = { '*': 10, shelf: 16 };
   const hand = (t) => ({ name: 'hand_' + t, chance: 1 });
   w.placeTargets(TYPES, shopLevel.perType, {
     carKeys: { caps: { ...ODD }, kinds: { display: 2, checkout: 3, service: 2, trolley: 2.5, carRoof: 2, bonnet: 1, shelf: 0.8, produce: 0.8, freezer: 1, deli: 0.6, roundTable: 1.5, bakeryTable: 1 } },

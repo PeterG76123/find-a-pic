@@ -4,9 +4,10 @@ import { modelIcon } from './world.js';
 import { officeLevel } from './levels/office.js';
 import { xmasLevel } from './levels/xmas.js';
 import { shopLevel } from './levels/shop.js';
+import { schoolLevel } from './levels/school.js';
 import { sfx, setSound, soundOn, unlockAudio } from './audio.js';
 
-const LEVELS = [xmasLevel, officeLevel, shopLevel];
+const LEVELS = [xmasLevel, officeLevel, shopLevel, schoolLevel];
 const HINTS = 3, PENALTY = 5, AD_HINTS = 3, AD_SECONDS = 5;
 const $ = (id) => document.getElementById(id);
 
