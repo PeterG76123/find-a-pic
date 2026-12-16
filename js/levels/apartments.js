@@ -57,7 +57,7 @@ const CAPS = { homeLounge: 14, clothesRack: 8, knittingBasket: 6, seatingSet: 14
 
 export const apartmentsLevel = {
   id: 'apartments',
-  version: 5,
+  version: 6,
   name: 'Apartments',
   blurb: 'A stepped apartment block with the roofs off: a dozen flats, each with its own tenant, and a pool.',
   targets: TYPES,
@@ -151,13 +151,14 @@ function buildScene(gl, seed) {
     w.put('nightstand', x0 + 30, y, z0 + 580, P / 2, { kind: 'bedside' });
     // key hooks by the door, where the back of the flat is a solid wall
     if (f.i === 0 || (f.i === 1 && f.j >= 1)) w.put('keyHooks', x0, y + 105, z0 + 690, P / 2, { force: true });
+    // the gamer's desk goes in first, so the furniture fills round it
+    if (f.theme === 'gamer') { w.put('desk', x1 - 120, y, z1 - 60, P, { kind: 'desk', top: C.dark, frame: C.red }); w.put('monitor', x1 - 140, y + 75, z1 - 80, P); w.put('monitor', x1 - 90, y + 75, z1 - 80, P - 0.3); }
     // the rest of the flat
     // (the filler keeps out of the bathroom)
     for (const reg of [[x0 + 6, z0 + 266, x1 - 6, z1 - 6], [x0 + 306, z0 + 70, x1 - 6, z0 + 266]]) {
       w.fill(reg, THEMES[f.theme], { walls: ['z1', 'x1'], tries: 90, caps: CAPS, y });
       w.fill(reg, COMMON, { walls: ['z1', 'x1'], tries: 120, caps: CAPS, y });
     }
-    if (f.theme === 'gamer') { w.put('desk', x1 - 120, y, z1 - 60, P, { kind: 'desk', top: C.dark, frame: C.red }); w.put('monitor', x1 - 140, y + 75, z1 - 80, P); w.put('monitor', x1 - 90, y + 75, z1 - 80, P - 0.3); }
   }
 
   // ------------------------------------------------------------ the courtyard

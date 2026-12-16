@@ -52,7 +52,7 @@ const CAPS = { trolleyFamily: 5, pramParent: 3, rollCage: 3, cleaner: 1, grocery
 
 export const shopLevel = {
   id: 'shop',
-  version: 8,
+  version: 9,
   name: 'Supermarket',
   blurb: 'Long aisles, fridges, a deli, fruit and veg, checkouts and the car park outside.',
   targets: TYPES,
@@ -105,7 +105,7 @@ function buildScene(gl, seed) {
   for (const x of [600, 1100, 1600, 2100, 2500]) if (lay() < 0.7) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 160, P / 2 + (lay() < 0.5 ? P : 0));
   w.put('palletJack', 1060, 0, 185, P / 2);
   w.put('sampleStand', 1560, 0, 330, 0);
-  for (const [x, z, c] of [[480, 430, C.green], [400, 110, C.orange], [1430, 250, C.red]]) w.put('bannerPole', x, 0, z, P / 4, { col: c });
+  for (const [x, z, c] of [[480, 430, C.green], [330, 190, C.orange], [1430, 250, C.red]]) w.put('bannerPole', x, 0, z, P / 4, { col: c });
   onWallX('salePoster', 1580, 178, { w: 150 }); onWallX('salePoster', 380, 205, { w: 120 });
   // special-offer tables in the wide back aisle
   for (const x of [820, 1300]) w.put('offerTable', x, 0, 300, 0, { kind: 'display' });
@@ -157,7 +157,7 @@ function buildScene(gl, seed) {
 
   // ------------------------------------------------------------ outside: footpath and car park
   w.put('parkingLines', 1300, 0, FRONT + 420, 0, { n: 6 });
-  for (let i = 0; i < 6; i++) if (lay() < 0.75) w.put('car', 520 + 130 + i * 260, 0, FRONT + 430, P + rr(lay, -0.05, 0.05));
+  for (let i = 0; i < 6; i++) if (lay() < 0.75 && i !== 4) w.put('car', 520 + 130 + i * 260, 0, FRONT + 430, P + rr(lay, -0.05, 0.05));
   w.put('trolleyBay', 1650, 0, FRONT + 250, P / 2);
   // garden centre corner on the footpath
   w.put('plantTiers', 300, 0, FRONT + 80, 0, { kind: 'gardenTier' });

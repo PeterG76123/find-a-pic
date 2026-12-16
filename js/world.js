@@ -75,6 +75,13 @@ function tiltM(tilt, s) {
 }
 
 // Axis-aligned world box of a local box [x0,y0,z0,x1,y1,z1] under translation + turn.
+// People, and the middle of a person's box (no arms or tails) used to keep them apart.
+const PERSON = /^(critter|kid(?!neyDish|sArt|dieRide)|santa(Sit|Wave)|cleaner|pramParent|trolleyFamily|trolleyShopper|dogTied|skippingKids|snowballFight|ladderElf)/;
+const SITTING = /Sit|sit[A-Z]|^santaSit|patient|Bed/;
+function bodyOf(b, k = 0.22) {
+  const sx = (b[3] - b[0]) * k, sz = (b[5] - b[2]) * k;
+  return [b[0] + sx, b[1] + 2, b[2] + sz, b[3] - sx, b[4], b[5] - sz];
+}
 function xformBox(bx, x, y, z, rot, s = 1) {
   const c = Math.cos(rot), sn = Math.sin(rot);
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -94,11 +101,12 @@ class SolidGrid {
   }
   add(b) { for (const k of this.cells(b)) { let s = this.map.get(k); if (!s) this.map.set(k, s = new Set()); s.add(b); } return b; }
   remove(b) { for (const k of this.cells(b)) this.map.get(k)?.delete(b); }
-  hits(b, pad = 0) {
+  hits(b, pad = 0, people = false) {
     for (const k of this.cells(b)) {
       const s = this.map.get(k);
       if (!s) continue;
       for (const o of s) {
+        if (people && o.walk) continue; // people may stand in walkways kept clear of furniture
         if (o[0] < b[3] - pad && o[3] > b[0] + pad && o[1] < b[4] - pad && o[4] > b[1] + pad && o[2] < b[5] - pad && o[5] > b[2] + pad) return true;
       }
     }
@@ -119,6 +127,7 @@ export class World {
     this.nextId = 1;
     this.meshes = [];
     this.targets = [];
+    this.placed = []; // every model put in the scene, for the overlap audit (tools/audit.js)
   }
 
   inPic(pb, margin = 0) {
@@ -154,12 +163,36 @@ export class World {
   }
 
   // Builds a model and adds it to the fixed scenery. Returns null if it is off the picture.
+  // People put by hand wait until the furniture round them is in (the first fill, decorate
+  // or hiding), then step aside if they would stand inside something: see placePeople.
   put(name, x, y, z, rot = 0, o = {}) {
     const fn = MODELS[name];
     if (!fn) throw new Error('No model ' + name);
+    if (PERSON.test(name) && !this.peopleDone) { (this.peopleQ ||= []).push([name, x, y, z, rot, o]); return null; }
+    return this.putPerson(name, x, y, z, rot, o);
+  }
+  putPerson(name, x, y, z, rot, o) {
     const b = new B();
-    const info = fn(b, this.rng, o) || {};
+    const info = MODELS[name](b, this.rng, o) || {};
+    if (PERSON.test(name) && !SITTING.test(name) && !o.noClear) {
+      // standing: find the nearest spot (up to 1.2 m away) where the body is clear
+      const lb = bake(b.parts, new M4()).box, s = o.s || 1;
+      const body = (px, pz) => { const w = xformBox([lb.min.x, lb.min.y, lb.min.z, lb.max.x, lb.max.y, lb.max.z], px, y, pz, rot, s); return bodyOf(w); };
+      let spot = null;
+      for (let r = 0; r <= 120 && !spot; r += 15) for (let k = 0; k < (r ? 12 : 1) && !spot; k++) {
+        const a = k * Math.PI / 6, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (!this.solids.hits(body(px, pz), 0.3, true)) spot = [px, pz];
+      }
+      if (!spot) return null;
+      [x, z] = spot;
+    }
     return this.putBuilt(b, info, x, y, z, rot, o, name);
+  }
+  placePeople() {
+    if (this.peopleDone) return;
+    this.peopleDone = true;
+    for (const q of this.peopleQ || []) this.putPerson(...q);
+    this.peopleQ = null;
   }
 
   putBuilt(b, info, x, y, z, rot, o = {}, name = '') {
@@ -168,12 +201,13 @@ export class World {
     const baked = bake(b.parts, W);
     const pb = projBox(baked.box);
     if (!o.force && !this.inPic(pb, 30)) return null;
+    const id0 = this.nextId;
     this.append(baked);
     const lb = [baked.box.min.x, baked.box.min.y, baked.box.min.z, baked.box.max.x, baked.box.max.y, baked.box.max.z];
-    if (!o.noSolid) {
-      if (info.solids) for (const sb of info.solids) this.solids.add(xformBox(sb, x, y, z, rot, s));
-      else this.solids.add(lb);
-    }
+    const sol = info.solids ? info.solids.map((sb) => xformBox(sb, x, y, z, rot, s)) : [lb];
+    if (!o.noSolid) for (const sb of sol) this.solids.add(sb);
+    else if (PERSON.test(name)) { const pb = bodyOf(lb, -0.12); pb.person = true; this.solids.add(pb); } // a little personal space round each person
+    this.placed.push({ name, x, y, z, rot, box: lb, sol, noSolid: !!o.noSolid, dropped: !!o.noTops, n: this.placed.length, id0 });
     const square = Math.abs(Math.sin(2 * rot)) < 0.02;
     if (square && !o.noTops) for (const t of info.tops || []) {
       const wb = xformBox([t[0], t[4], t[2], t[1], t[4], t[3]], x, y, z, rot, s);
@@ -203,7 +237,7 @@ export class World {
     return sl;
   }
   // Keeps an area of floor free of filler (walkways, doorways).
-  keepClear(x0, z0, x1, z1, h = 250, y = 0) { this.solids.add([x0, y, z0, x1, y + h, z1]); }
+  keepClear(x0, z0, x1, z1, h = 250, y = 0) { const b = [x0, y, z0, x1, y + h, z1]; b.walk = true; this.solids.add(b); }
 
   // A coloured floor area; tile > 0 lays it in tiles (alternating col / col2).
   // lift: raise a floor laid over another one (a rug of tiles, a patch of grass) so the two
@@ -249,6 +283,7 @@ export class World {
   //   jitter: random turn in radians (0 = square to the walls).
   // caps: {name: n} limits for the whole level, across all fill calls.
   fill(region, items, { walls = ['x0', 'z0'], tries = 400, maxFails = 60, gap = 1, caps = {}, y = 0 } = {}) {
+    this.placePeople();
     const all = (this.fillCounts ||= new Map());
     const [rx0, rz0, rx1, rz1] = region;
     const counts = new Map();
@@ -309,6 +344,7 @@ export class World {
   // at least min and at most max per surface, no repeats on the same surface.
   // avoid: picture boxes to keep clear (so nothing new hides an object to find).
   decorate(kinds, names, { per = 1500, min = 1, max = 6, avoid = null, maxTries = 12 } = {}) {
+    this.placePeople();
     const tops = this.tops.filter((t) => kinds.includes(t.kind));
     let placed = 0;
     for (const t of tops) {
@@ -326,6 +362,7 @@ export class World {
 
   // Scatter decoy clutter on surfaces.
   scatter(names, count, { kinds = null, floorOnly = false, floorW = 1, maxTries = 30 } = {}) {
+    this.placePeople();
     const tops = this.tops.filter((t) => (!floorOnly || t.y < 1) && (!kinds || kinds.includes(t.kind)))
       .map((t) => (t.y < 1 && floorW !== 1 ? { ...t, w: t.w * floorW } : t));
     let placed = 0;
@@ -378,6 +415,7 @@ export class World {
   }
 
   drop(name, tops, opts = {}) {
+    this.placePeople();
     if (!tops.length) return null;
     const b = new B();
     const info = MODELS[name](b, this.rng, {}) || {};
@@ -390,6 +428,7 @@ export class World {
 
   // Turns the merged scenery into meshes.
   flush() {
+    this.placePeople();
     for (const buf of this.chunks.values()) {
       if (!buf.n) continue;
       const mesh = new THREE.Mesh(buf.geometry(), this.gl.colMat);
@@ -403,6 +442,7 @@ export class World {
   // Hides perType of each target type. prefs[type] = {kinds: {kind: weight}, slot: 'name', slotChance}.
   // perType: one number for all, or {type: n}.
   placeTargets(types, perType, prefs = {}, minVis = 0.5) {
+    this.placePeople();
     const want = (t) => (typeof perType === 'number' ? perType : perType[t]);
     const total = types.reduce((n, t) => n + want(t), 0);
     const freeIdx = Array.from({ length: total }, (_, i) => total - 1 - i);

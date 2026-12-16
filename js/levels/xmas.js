@@ -86,7 +86,7 @@ const CAPS = {
 
 export const xmasLevel = {
   id: 'xmas',
-  version: 8,
+  version: 9,
   name: "Santa's Workshop",
   blurb: 'Elves making, baking and wrapping: the workshop, bakery, post room, stable and sleigh.',
   targets: TYPES,
@@ -247,7 +247,7 @@ function buildScene(gl, seed) {
   w.put('santaSack', 2700, 0, 760, 0.3); w.put('presentPile', 2580, 0, 640, 0.2, { n: 6 }); w.put('stallSign', 2900, 0, 900, 0);
   w.put('icePond', 1750, 0, 1760, 0, { r: 230 });
   for (let i = 0; i < 4; i++) { const a = rr(lay, 0, P * 2), r = rr(lay, 40, 150); w.put('critter', 1750 + Math.sin(a) * r, 2, 1760 + Math.cos(a) * r * 0.8, rr(lay, -P, P), { noSolid: true }); }
-  w.solids.add([1520, 0, 1560, 1980, 30, 1960]); // nothing else on the pond
+  w.keepClear(1520, 1560, 1980, 1960, 30); // nothing else on the pond (skaters may stand on it)
   w.put('fence', 1250, 0, 2040, 0, { w: 440 }); w.put('fence', 1250, 0, 2470, 0, { w: 440 });
   w.put('fence', 1030, 0, 2255, P / 2, { w: 420 }); w.put('fence', 1470, 0, 2170, P / 2, { w: 250 });
   w.put('igloo', 1800, 0, 2180, -0.4);

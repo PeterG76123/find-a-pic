@@ -57,7 +57,7 @@ const CAPS = { kidUse_apple: 4, kidUse_soccerBall: 4, kidUse_lunchbox: 4, kidUse
 
 export const schoolLevel = {
   id: 'school',
-  version: 5,
+  version: 6,
   name: 'School',
   blurb: 'Classrooms, the art room, science lab, library, music room, canteen and a big playground.',
   targets: TYPES,
@@ -180,7 +180,7 @@ function build(gl, seed) {
   w.put('goalPosts', 2500, 0, 1600, 0); w.keepClear(2150, 1560, 2850, 2100);
   w.put('flagpole', 980, 0, 980, 0);
   w.put('bikeRack', 2300, 0, 1000, 0);
-  w.put('sportsShed', 2650, 0, 1130, 0);
+  w.put('sportsShed', 2650, 0, 1235, 0);
   w.put('dryingRack', 990, 0, 690, 0);
   for (const [x, z] of [[1100, 1450], [1900, 1650], [2050, 2150]]) w.put('schoolTree', x, 0, z, 0);
   for (const [x, z] of [[1950, 1000], [2550, 1000], [1000, 1250], [1000, 2700]]) w.put('picnicTable', x, 0, z + 80, x === 1000 ? P / 2 : 0, { kind: 'picnic' });

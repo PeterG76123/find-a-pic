@@ -333,13 +333,13 @@ def('sportsShed', (b, rng) => {
   b.box(-100, 6, -60, 100, 200, -56, C.green);
   for (const x of [-100, 100]) b.box(x - 3, 6, -60, x + 3, 200, 60, C.green);
   b.profile('shedRoof', [-110, 0, 110, 0, 0, 40], -66, 66, C.red); b.parts[b.parts.length - 1].m.premultiply(new M4().makeTranslation(0, 200, 0));
-  for (const s of [-1, 1]) b.at(s * 100, 6, 60, -s * 2.3).box(s > 0 ? -98 : 0, 0, -2, s > 0 ? 0 : 98, 190, 2, tint(C.green, 0.15)).pop();
+  for (const s of [-1, 1]) b.at(s * 100, 6, 60, s * 2.0).box(s > 0 ? -98 : 0, 0, -2, s > 0 ? 0 : 98, 190, 2, tint(C.green, 0.15)).pop();
   for (let i = 0; i < 3; i++) b.at(-60 + i * 12, 6, -45, 0).ring(0, 60, 0, 40, 2, pick(rng, BRIGHT), 18).pop();
   for (let i = 0; i < 5; i++) b.cone(20 + (i % 3) * 14, -30 + Math.floor(i / 3) * 14, 6 + Math.floor(i / 3) * 0, 26, 7, 0.8, C.orange, 10);
   for (let i = 0; i < 3; i++) b.tube([60 + i * 8, 6, -50], [55 + i * 8, 90, -54], 2.5, C.woodL, 6);
   b.box(30, 6, 10, 90, 50, 50, C.blue); for (let i = 0; i < 4; i++) b.box(36 + i * 13, 50, 16, 46 + i * 13, 56, 44, pick(rng, [C.red, C.yellow, C.green]));
   b.curve('rope', [[-80, 120, -55], [-70, 80, -50], [-60, 110, -52], [-50, 70, -50]], 1, C.red, 10);
-  return { tops: [[32, 88, 12, 48, 56, 0.8, 'shed', 1]], solids: [[-104, 0, -62, 104, 6, 62], [-104, 6, -62, 104, 200, -54], [-104, 6, -62, -96, 200, 62], [96, 6, -62, 104, 200, 62], [-100, 6, -60, 100, 120, 0], [28, 6, 8, 92, 50, 52]] };
+  return { tops: [[32, 88, 12, 48, 56, 0.8, 'shed', 1]], solids: [[-104, 0, -62, 104, 6, 62], [-104, 6, -62, 104, 200, -54], [-104, 6, -62, -96, 200, 62], [96, 6, -62, 104, 200, 62], [-100, 6, -60, 100, 120, 0], [28, 6, 8, 92, 50, 52], [96, 0, 56, 146, 196, 152], [-146, 0, 56, -96, 196, 152]] };
 });
 def('paperPlane', (b, rng) => { const c = pick(rng, [C.white, C.sky, C.yellow, C.pink]); b.at(0, 0, 0, rng() * P).slab('plane', [-6, 0, 6, -3, 6, 3], 0, 0.4, c).slab('plane2', [-6, 0, 6, -0.6, 6, 0.6], 0.4, 2.4, tint(c, -0.1)).pop(); return {}; });
 def('crayon', (b, rng) => { b.at(0, 1, 0, rng() * P).rot(0, 0, P / 2).cyl(0, 0, -4, 3, 0.9, pick(rng, BRIGHT), 8).cone(0, 0, 3, 5, 0.9, 0.2, C.greyD, 6).pop().pop(); return {}; });

@@ -54,7 +54,7 @@ const CAPS = { critterUse_clipboard: 4, critterUse_stethoscope: 3, kidUse_teddy:
 
 export const hospitalLevel = {
   id: 'hospital',
-  version: 5,
+  version: 6,
   name: 'Hospital',
   blurb: 'A round reception, wards, the nursery, X-ray, an operating theatre, and a helicopter outside.',
   targets: TYPES,
@@ -167,7 +167,7 @@ function build(gl, seed) {
 
   // ------------------------------------------------------------ atrium: round reception and waiting areas
   w.put('roundDesk', 1350, 0, 1300, 0, { r: 140 });
-  for (const [x, z] of [[1310, 1270], [1390, 1330]]) w.put('critterNurse', x, 0, z, rr(lay, -P, P));
+  for (const [x, z] of [[1310, 1270], [1390, 1330]]) w.put('critterNurse', x, 0, z, rr(lay, -P, P), { noClear: true }); // inside the ring
   w.put('waitingSeats', 1350, 0, 1720, P, { n: 4 });
   w.put('waitingSeats', 1790, 0, 1300, -P / 2, { n: 4 });
   w.put('waitingSeats', 1350, 0, 880, 0, { n: 4 });
