@@ -62,6 +62,8 @@ export const HOLD = {
   yarnBall: [0, PY + 14, 25, 0, 1.2],
   gameController: [0, PY + 22, 24, 0, 1.7],
   remote: [10, PY + 24, 22, -0.5, 1.4],
+  globeDesk: [0, PY + 12, 25, 0.785, 1.0],
+  trophyStar: [0, PY + 22, 24, 0.785, 1.0], // held up proudly
 };
 function critter(b, rng, pose, o = {}) {
   const santa = !!o.santa, elf = THEME === 'elf' && !santa;
@@ -338,7 +340,7 @@ function critter(b, rng, pose, o = {}) {
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
     out.slots = { ['hand_' + o.use]: [[h[0], h[1] - PY + py, h[2], h[3], h[4], h[5] || 0, h[6] || 0]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad', gingerbread: 'cupcake', toyDrum: 'present', snowmanToy: 'presentSmall', jackInBox: 'presentSmall', rubiksCube: 'book', rubberDuck: 'book', soccerBall: 'book', stethoscope: 'notepad', apple: 'sandwich', lunchbox: 'book', clipboard: 'notepad', remote: 'book', gameController: 'book', yarnBall: 'book' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad', gingerbread: 'cupcake', toyDrum: 'present', snowmanToy: 'presentSmall', jackInBox: 'presentSmall', rubiksCube: 'book', rubberDuck: 'book', soccerBall: 'book', trophyStar: 'book', globeDesk: 'book', stethoscope: 'notepad', apple: 'sandwich', lunchbox: 'book', clipboard: 'notepad', remote: 'book', gameController: 'book', yarnBall: 'book' }[o.use] || null;
   }
   return out;
 }
@@ -362,7 +364,10 @@ def('kidSit', kid('sit', false));
 def('kidCarry', kid('carry', false));
 def('kidUse_teddy', kid('use', false, 'teddy')); // a child hugging a teddy (a small one)
 def('kidUse_toyCar', kid('use', false, 'toyCar'));
-for (const t of ['apple', 'soccerBall', 'lunchbox', 'rubberDuck', 'snowmanToy', 'gingerbread', 'gameController', 'teddy']) def('kidUse_' + t, kid('use', false, t));
+for (const t of ['apple', 'soccerBall', 'lunchbox', 'rubberDuck', 'snowmanToy', 'gingerbread', 'gameController', 'teddy', 'trophyStar', 'globeDesk']) {
+  def('kidUse_' + t, kid('use', false, t));
+  def('kidSitUse_' + t, (b, rng, o = {}) => kid('use', false, t)(b, rng, { ...o, seated: true }));
+}
 def('critterPush', (b, rng, o) => critter(b, rng, 'push', o));
 def('critterNurse', (b, rng, o) => critter(b, rng, 'stand', { ...o, scrubs: '#5cb8c9' }));
 def('critterNurseCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, scrubs: '#5cb8c9' }));

@@ -13,6 +13,7 @@ import '../kit-groups.js';
 import '../kit-critters.js';
 import '../kit-xmas.js';
 import { SC } from '../kit-school.js';
+import '../kit-shop.js';
 
 const SETS = [['apple', 20], ['lunchbox', 20], ['soccerBall', 20], ['globeDesk', 20], ['trophyStar', 20], ['paintPot', 15], ['alarmClock', 12], ['microscope', 10]];
 const TYPES = SETS.map((s) => s[0]);
@@ -40,20 +41,23 @@ const SILL = notTarget(['smallPlant', 'cactus', 'succulent', 'book', 'pencilPot'
 const CUBBY = notTarget(['book', 'exerciseBook', 'pencilCase', 'smallPlant']);
 const PICNIC = notTarget(['sandwich', 'foodTray', 'milkCartonSmall', 'banana']);
 
-const kids = (n) => [['kid', 2, { jitter: P, max: n }], ['kidWave', 0.7, { jitter: P, max: 2 }], ['kidCarry', 0.6, { jitter: P, max: 1 }]];
+const kids = (n) => [['kid', 2, { jitter: P, max: n }], ['kidWave', 0.7, { jitter: P, max: 2 }], ['kidCarry', 0.6, { jitter: P, max: 1 }],
+  ['kidUse_apple', 0.4, { face: 0.75, max: 1 }], ['kidUse_soccerBall', 0.35, { face: 0.75, max: 1 }], ['kidUse_lunchbox', 0.35, { face: 0.75, max: 1 }], ['kidUse_trophyStar', 0.2, { face: 0.75, max: 1 }]];
+const LITTER = notTarget(['paperPlane', 'paperPlane', 'crayon', 'crayon', 'pencilShavings', 'droppedPaper', 'stickyNote', 'paperBall']);
+const YARD_LITTER = notTarget(['leafLitter', 'leafLitter', 'chipPacket', 'paperPlane', 'receipt']);
 const ZONE_FILL = {
   room: [...kids(3), ['critter', 0.4, { jitter: P, max: 1 }], ['cubbies', 0.8, { wall: 1, max: 1, o: { w: 160 } }], ['plantBig', 0.4, { max: 1 }], ['bin', 0.4, { max: 1 }],
     ['bookshelf', 0.5, { wall: 1, max: 1, kind: 'bookshelf', o: { w: 90 } }], ['beanBag', 0.3, { max: 1, jitter: P }]],
   verandah: [...kids(3), ['cubbies', 1.2, { wall: 1, max: 2, o: { w: 200 } }], ['bench', 0.8, { wall: 1, max: 1, kind: 'bench' }], ['drinkFountain', 0.4, { max: 1 }],
     ['lostProperty', 0.4, { max: 1 }], ['bin', 0.4, { max: 1 }], ['lockers', 0.6, { wall: 1, max: 1, o: { n: 3 }, kind: 'lockers' }]],
-  playground: [...kids(10), ['bench', 0.6, { max: 2, kind: 'bench', jitter: 0.3 }], ['drinkFountain', 0.3, { max: 1 }], ['picnicTable', 1, { max: 2, jitter: 0.3 }], ['schoolTree', 0.8, { max: 1 }], ['gardenBed', 0.5, { max: 1 }], ['bin', 0.3, { max: 1 }],
+  playground: [...kids(10), ['skippingKids', 0.6, { max: 1 }], ['bench', 0.6, { max: 2, kind: 'bench', jitter: 0.3 }], ['drinkFountain', 0.3, { max: 1 }], ['picnicTable', 1, { max: 2, jitter: 0.3 }], ['schoolTree', 0.8, { max: 1 }], ['gardenBed', 0.5, { max: 1 }], ['bin', 0.3, { max: 1 }],
     ['critter', 0.5, { jitter: P, max: 1 }]],
 };
-const CAPS = { kid: 90, kidWave: 20, kidCarry: 10, cubbies: 8, bench: 6, drinkFountain: 2, lostProperty: 2, picnicTable: 8, schoolTree: 6, gardenBed: 3, bookshelf: 6, beanBag: 4, plantBig: 4, lockers: 3, bin: 6 };
+const CAPS = { kidUse_apple: 4, kidUse_soccerBall: 4, kidUse_lunchbox: 4, kidUse_trophyStar: 2, skippingKids: 1, kid: 90, kidWave: 20, kidCarry: 10, cubbies: 8, bench: 6, drinkFountain: 2, lostProperty: 2, picnicTable: 8, schoolTree: 6, gardenBed: 3, bookshelf: 6, beanBag: 4, plantBig: 4, lockers: 3, bin: 6 };
 
 export const schoolLevel = {
   id: 'school',
-  version: 3,
+  version: 4,
   name: 'School',
   blurb: 'Classrooms, the art room, science lab, library, music room, canteen and a big playground.',
   targets: TYPES,
@@ -69,7 +73,7 @@ function build(gl, seed) {
   const lay = mulberry32(seed ^ 0x5c4001);
 
   // ------------------------------------------------------------ floors
-  const room = (x0, z0, x1, z1, c, c2, tile = 50) => w.floor(x0, z0, x1, z1, c, { tile, col2: c2, topW: 0 });
+  const room = (x0, z0, x1, z1, c, c2, tile = 50) => w.floor(x0, z0, x1, z1, c, { tile, col2: c2, topW: 0.03, kind: 'schoolFloor' });
   room(0, 0, V, V, C.sky, tint(C.sky, -0.07)); // canteen
   room(V, 0, 1500, D, C.cream, tint(C.cream, -0.07)); // art room
   room(1500, 0, 2150, D, C.lilac, tint(C.lilac, -0.06), 100); // classroom
@@ -79,7 +83,7 @@ function build(gl, seed) {
   room(0, 2150, D, L, C.butter, tint(C.butter, -0.06), 100); // music room
   w.floor(V, D, L, V, C.greyL, { tile: 60, col2: tint(C.greyL, -0.06), topW: 0 }); // verandahs
   w.floor(D, V, V, L, C.greyL, { tile: 60, col2: tint(C.greyL, -0.06), topW: 0 });
-  w.floor(V, V, L, L, '#b9bcc2', { tile: 0, topW: 0 }); // asphalt playground
+  w.floor(V, V, L, L, '#b9bcc2', { tile: 0, topW: 0.03, kind: 'yard' }); // asphalt playground
   w.floor(2000, 1500, L, L, SC.grass, { tile: 120, col2: SC.grassD, topW: 0.05, kind: 'grass', lift: 0.4 }); // the field
   w.floor(1050, 1800, 1900, 2600, SC.mulch, { tile: 0, topW: 0.05, kind: 'mulch', lift: 0.4 }); // under the play equipment
 
@@ -110,7 +114,7 @@ function build(gl, seed) {
   onWallZ('menuBoard', 680, 200); onWallX('alphabet', 420, 230, { w: 360 }); onWallZ('wallClockSchool', 140, 220);
   for (const [x, z] of [[300, 330], [300, 580], [620, 580]]) {
     w.put('lunchTable', x, 0, z, 0, { w: 240, kind: 'lunchTable' });
-    for (const s of [-1, 1]) for (const dx of [-80, 0, 80]) if (lay() < 0.5) w.put('kidSit', x + dx, 0, z + s * 58 + s * 4, s > 0 ? P : 0);
+    for (const s of [-1, 1]) for (const dx of [-80, 0, 80]) if (lay() < 0.5) w.put(lay() < 0.3 ? 'kidSitUse_' + pick(lay, ['apple', 'lunchbox']) : 'kidSit', x + dx, 0, z + s * 58 + s * 4, s > 0 ? P : 0);
   }
 
   // ------------------------------------------------------------ art room
@@ -123,13 +127,14 @@ function build(gl, seed) {
   w.put('easelArt', 1400, 0, 620, -0.6);
 
   // ------------------------------------------------------------ classroom along the back wall (pupils face the board)
-  onWallZ('chalkboard', 1850, 110, { w: 300 }); onWallZ('wallClockSchool', 1600, 230); onWallZ('alphabet', 1850, 240, { w: 560 });
+  onWallZ('chalkboard', 1850, 110, { w: 300 }); onWallZ('wallClockSchool', 1600, 230); onWallZ('bagHooks', 2060, 120, { n: 4 });
+  w.put('table', 1560, 0, 690, 0, { w: 100, d: 60, col: C.woodL, kind: 'sideTable' }); w.put('petCage', 1560, 75, 690, 0); onWallZ('alphabet', 1850, 240, { w: 560 });
   w.put('teacherDesk', 1640, 0, 140, 0, { kind: 'teacherDesk' });
   w.put('critter', 1900, 0, 90, 0);
   for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
     const x = 1620 + c * 140, z = 300 + r * 115;
     w.put('pupilDesk', x, 0, z, P, { kind: 'pupilDesk' });
-    if (lay() < 0.7) w.put('kidSit', x, 0, z + 40, P);
+    if (lay() < 0.7) w.put(lay() < 0.12 ? 'kidSitUse_apple' : 'kidSit', x, 0, z + 40, P);
   }
 
   // ------------------------------------------------------------ science lab
@@ -150,7 +155,7 @@ function build(gl, seed) {
   for (const [x, z] of [[600, 1200], [250, 1200]]) w.put('beanBag', x, 0, z, rr(lay, -P, P));
 
   // ------------------------------------------------------------ classroom along the side wall (pupils face the board on the wall)
-  onWallX('chalkboard', 1850, 110, { w: 300 }); onWallX('kidsArt', 2060, 120, { w: 120 }); onWallX('wallClockSchool', 1600, 230); onWallX('alphabet', 1830, 240, { w: 560 });
+  onWallX('chalkboard', 1850, 110, { w: 300 }); onWallX('bagHooks', 1600, 120, { n: 5 }); onWallX('kidsArt', 2060, 120, { w: 120 }); onWallX('wallClockSchool', 1600, 230); onWallX('alphabet', 1830, 240, { w: 560 });
   w.put('teacherDesk', 140, 0, 1640, P / 2, { kind: 'teacherDesk' });
   for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
     const x = 290 + r * 115, z = 1620 + c * 140;
@@ -175,6 +180,8 @@ function build(gl, seed) {
   w.put('goalPosts', 2500, 0, 1600, 0); w.keepClear(2150, 1560, 2850, 2100);
   w.put('flagpole', 980, 0, 980, 0);
   w.put('bikeRack', 2300, 0, 1000, 0);
+  w.put('sportsShed', 2650, 0, 1130, 0);
+  w.put('dryingRack', 990, 0, 690, 0);
   for (const [x, z] of [[1100, 1450], [1900, 1650], [2050, 2150]]) w.put('schoolTree', x, 0, z, 0);
   for (const [x, z] of [[1950, 1000], [2550, 1000], [1000, 1250], [1000, 2700]]) w.put('picnicTable', x, 0, z + 80, x === 1000 ? P / 2 : 0, { kind: 'picnic' });
   w.put('gardenBed', 1050, 0, 2250, P / 2, { kind: 'gardenBed' });
@@ -207,6 +214,7 @@ function build(gl, seed) {
     w.decorate(['sill'], SILL, o(700, 0, 2));
     w.decorate(['cubbyTop'], CUBBY, o(1800, 0, 2));
     w.decorate(['picnic'], PICNIC, o(r1 ? 4000 : 1500, 0, 2));
+    if (!r1) { w.decorate(['schoolFloor'], LITTER, o(45000, 0, 2)); w.decorate(['yard'], YARD_LITTER, o(60000, 0, 2)); }
   };
   decorate(null);
   w.flush();
@@ -214,15 +222,16 @@ function build(gl, seed) {
   // ------------------------------------------------------------ the things to find
   const ODD = { '*': 10 };
   w.placeTargets(TYPES, schoolLevel.perType, {
-    apple: { caps: ODD, kinds: { pupilDesk: 3, teacherDesk: 3, lunchTable: 2, picnic: 1.5, servery: 1, libraryTable: 1, cubbyTop: 0.5, sill: 1 } },
-    lunchbox: { caps: ODD, kinds: { lunchTable: 3, picnic: 3, pupilDesk: 3, cubbyTop: 2, bench: 1.5, sill: 0.5, libraryTable: 1, lockers: 1, servery: 0.5 } },
-    soccerBall: { caps: ODD, kinds: { grass: 3, mulch: 1.5, picnic: 1, cubbyTop: 1.5, sandpit: 1, bench: 1, lockers: 1 } },
-    globeDesk: { caps: ODD, kinds: { teacherDesk: 3, libraryTable: 2, bookshelf: 2, sill: 1.5, pupilDesk: 1, labBench: 1, cubbyTop: 1, piano: 1 } },
-    trophyStar: { caps: ODD, kinds: { cubbyTop: 2, teacherDesk: 2, piano: 2, sill: 2, libraryTable: 1, bookshelf: 1.5, servery: 0.5, lockers: 1 } },
-    paintPot: { caps: ODD, kinds: { artTable: 4, artSink: 1.5, sill: 1, cubbyTop: 1, pupilDesk: 0.5 } },
-    alarmClock: { caps: ODD, kinds: { teacherDesk: 2, piano: 1.5, sill: 2, libraryTable: 1.5, cubbyTop: 1.5, pupilDesk: 0.5, labBench: 1, musicTable: 1 } },
+    apple: { scale: [0.8, 1.25], slots: [{ name: 'hand_apple', chance: 1 }], caps: ODD, kinds: { pupilDesk: 3, teacherDesk: 3, lunchTable: 2, picnic: 1.5, servery: 1, libraryTable: 1, cubbyTop: 0.5, sill: 1 } },
+    lunchbox: { scale: [0.8, 1.3], slots: [{ name: 'hand_lunchbox', chance: 1 }, { name: 'hang_lunchbox', chance: 0.5 }], caps: ODD, kinds: { lunchTable: 3, picnic: 3, pupilDesk: 3, cubbyTop: 2, bench: 1.5, sill: 0.5, libraryTable: 1, lockers: 1, servery: 0.5 } },
+    soccerBall: { scale: [0.7, 1.3], slots: [{ name: 'hand_soccerBall', chance: 1 }], caps: ODD, kinds: { shed: 2, yard: 1, grass: 3, mulch: 1.5, picnic: 1, cubbyTop: 1.5, sandpit: 1, bench: 1, lockers: 1 } },
+    globeDesk: { scale: [0.7, 1.6], caps: ODD, kinds: { teacherDesk: 3, libraryTable: 2, bookshelf: 2, sill: 1.5, pupilDesk: 1, labBench: 1, cubbyTop: 1, piano: 1 } },
+    trophyStar: { scale: [0.6, 2], slots: [{ name: 'hand_trophyStar', chance: 1 }], caps: ODD, kinds: { cubbyTop: 2, teacherDesk: 2, piano: 2, sill: 2, libraryTable: 1, bookshelf: 1.5, servery: 0.5, lockers: 1 } },
+    paintPot: { scale: [0.7, 1.5], caps: ODD, kinds: { artTable: 4, artSink: 1.5, sill: 1, cubbyTop: 1, pupilDesk: 0.5 } },
+    alarmClock: { scale: [0.8, 1.6], caps: ODD, kinds: { cageTop: 0.5, sideTable: 1, teacherDesk: 2, piano: 1.5, sill: 2, libraryTable: 1.5, cubbyTop: 1.5, pupilDesk: 0.5, labBench: 1, musicTable: 1 } },
     microscope: { caps: ODD, kinds: { labBench: 4, teacherDesk: 1, libraryTable: 1, sill: 0.8, pupilDesk: 0.4 } },
   }, 0.5);
+  for (const [k, list] of Object.entries(w.slots)) if (k.startsWith('hand_')) for (const sl of list) if (!sl.used && sl.fallback) w.drop(sl.fallback, [{}], { slot: sl });
   decorate(w.targets.map((t) => t.pbAbs));
   w.flush();
 

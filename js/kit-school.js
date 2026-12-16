@@ -310,3 +310,58 @@ def('lostProperty', (b, rng) => { // lost property box
   for (let i = 0; i < 4; i++) b.sph(rr(rng, -22, 22), 50, rr(rng, -14, 14), rr(rng, 8, 12), pick(rng, BRIGHT), 5, 10);
   return {};
 });
+
+// ================================================================= more school life
+// Row of bag hooks on a wall (verandah): school bags hang there, lunchboxes can too.
+def('bagHooks', (b, rng, o = {}) => {
+  const n = o.n || 6, w = n * 34;
+  b.box(-w / 2, 0, 0, w / 2, 12, 2.5, C.woodL);
+  const slots = [];
+  for (let i = 0; i < n; i++) {
+    const x = -w / 2 + 17 + i * 34;
+    b.box(x - 0.8, 4, 2.5, x + 0.8, 6, 9, C.metal);
+    if (rng() < 0.55) { const c = pick(rng, BRIGHT); b.box(x - 12, -34, 3, x + 12, 2, 13, c); b.box(x - 9, -28, 13, x + 9, -14, 16, tint(c, 0.3)); }
+    else slots.push([x, -14, 8, 0, 1]);
+  }
+  return { solids: [[-w / 2, -36, 0, w / 2, 12, 18]], slots: { hang_lunchbox: slots } };
+});
+// Sports shed with its doors open: hoops, cones, bats, skipping ropes; a ball can sit in the bin.
+def('sportsShed', (b, rng) => {
+  b.box(-100, 0, -60, 100, 6, 60, C.greyL);
+  b.box(-100, 6, -60, 100, 200, -56, C.green);
+  for (const x of [-100, 100]) b.box(x - 3, 6, -60, x + 3, 200, 60, C.green);
+  b.profile('shedRoof', [-110, 0, 110, 0, 0, 40], -66, 66, C.red); b.parts[b.parts.length - 1].m.premultiply(new M4().makeTranslation(0, 200, 0));
+  for (const s of [-1, 1]) b.at(s * 100, 6, 60, -s * 2.3).box(s > 0 ? -98 : 0, 0, -2, s > 0 ? 0 : 98, 190, 2, tint(C.green, 0.15)).pop();
+  for (let i = 0; i < 3; i++) b.at(-60 + i * 12, 6, -45, 0).ring(0, 60, 0, 40, 2, pick(rng, BRIGHT), 18).pop();
+  for (let i = 0; i < 5; i++) b.cone(20 + (i % 3) * 14, -30 + Math.floor(i / 3) * 14, 6 + Math.floor(i / 3) * 0, 26, 7, 0.8, C.orange, 10);
+  for (let i = 0; i < 3; i++) b.tube([60 + i * 8, 6, -50], [55 + i * 8, 90, -54], 2.5, C.woodL, 6);
+  b.box(30, 6, 10, 90, 50, 50, C.blue); for (let i = 0; i < 4; i++) b.box(36 + i * 13, 50, 16, 46 + i * 13, 56, 44, pick(rng, [C.red, C.yellow, C.green]));
+  b.curve('rope', [[-80, 120, -55], [-70, 80, -50], [-60, 110, -52], [-50, 70, -50]], 1, C.red, 10);
+  return { tops: [[32, 88, 12, 48, 56, 0.8, 'shed', 1]], solids: [[-104, 0, -62, 104, 6, 62], [-104, 6, -62, 104, 200, -54], [-104, 6, -62, -96, 200, 62], [96, 6, -62, 104, 200, 62], [-100, 6, -60, 100, 120, 0], [28, 6, 8, 92, 50, 52]] };
+});
+def('paperPlane', (b, rng) => { const c = pick(rng, [C.white, C.sky, C.yellow, C.pink]); b.at(0, 0, 0, rng() * P).slab('plane', [-6, 0, 6, -3, 6, 3], 0, 0.4, c).slab('plane2', [-6, 0, 6, -0.6, 6, 0.6], 0.4, 2.4, tint(c, -0.1)).pop(); return {}; });
+def('crayon', (b, rng) => { b.at(0, 1, 0, rng() * P).rot(0, 0, P / 2).cyl(0, 0, -4, 3, 0.9, pick(rng, BRIGHT), 8).cone(0, 0, 3, 5, 0.9, 0.2, C.greyD, 6).pop().pop(); return {}; });
+def('pencilShavings', (b, rng) => { for (let i = 0; i < 4; i++) b.at(rr(rng, -4, 4), 0.3, rr(rng, -4, 4), rng() * P).arc(0, 0, 0, 1.6, 0.4, pick(rng, [C.woodL, C.yellow]), 4, 0).pop(); return {}; });
+def('leafLitter', (b, rng) => { for (let i = 0; i < 6; i++) b.at(rr(rng, -14, 14), 0.3, rr(rng, -14, 14), rng() * P).sph(0, 0, 0, 3, pick(rng, [C.orange, C.yellow, C.brown, C.lime]), 0.3, 1.6, 8, 4).pop(); return {}; });
+def('chipPacket', (b, rng) => { const c = pick(rng, BRIGHT); b.at(0, 1.5, 0, rng() * P).sph(0, 0, 0, 7, c, 1.5, 5, 10, 6).sph(0, 1.4, 0, 2.5, C.white, 0.3, 2.5, 8, 4).pop(); return {}; });
+def('petCage', (b, rng) => { // class hamster
+  b.box(-40, 0, -25, 40, 6, 25, C.blue); b.box(-38, 6, -23, 38, 7, 23, C.butter);
+  for (let x = -40; x <= 40; x += 8) { b.box(x - 0.4, 6, -25, x + 0.4, 50, -24.6, C.metal); b.box(x - 0.4, 6, 24.6, x + 0.4, 50, 25, C.metal); }
+  for (let z = -25; z <= 25; z += 8) { b.box(-40, 6, z - 0.4, -39.6, 50, z + 0.4, C.metal); b.box(39.6, 6, z - 0.4, 40, 50, z + 0.4, C.metal); }
+  b.box(-40, 50, -25, 40, 52, 25, C.blue);
+  b.at(-15, 7, 0, 0).ring(0, 14, 0, 12, 1.4, C.red, 16).pop();
+  b.sph(15, 13, 5, 7, C.tan, 6, 9); b.sph(15, 15, 13, 4, C.tan); b.sph(13.5, 17, 16.5, 0.7, C.ink, 0.7, 0.4, 6, 4); b.sph(16.5, 17, 16.5, 0.7, C.ink, 0.7, 0.4, 6, 4);
+  return { tops: [[-38, 38, -23, 23, 52, 0.6, 'cageTop', 1]], solids: [[-40, 0, -25, 40, 52, 25]] };
+});
+def('dryingRack', (b, rng) => { // art drying rack with wet paintings on each shelf
+  for (const x of [-35, 35]) for (const z of [-25, 25]) b.box(x - 1.5, 0, z - 1.5, x + 1.5, 110, z + 1.5, C.metal);
+  for (let i = 0; i < 7; i++) { const y = 15 + i * 13; b.box(-35, y, -25, 35, y + 0.8, 25, C.greyL); b.box(-28, y + 0.8, -18, 28, y + 1, 18, C.white); for (let k = 0; k < 3; k++) b.sph(rr(rng, -20, 20), y + 1, rr(rng, -12, 12), rr(rng, 4, 8), pick(rng, BRIGHT), 0.2, rr(rng, 4, 8), 8, 4); }
+  return {};
+});
+def('skippingKids', (b, rng) => {
+  b.at(-90, 0, 0, P / 2); MODELS.kid(b, rng, {}); b.pop();
+  b.at(90, 0, 0, -P / 2); MODELS.kid(b, rng, {}); b.pop();
+  b.at(0, 0, 0, 0); MODELS.kidWave(b, rng, {}); b.pop();
+  b.curve('skipRope', [[-80, 35, 0], [-40, 75, 6], [0, 95, 8], [40, 75, 6], [80, 35, 0]], 0.8, C.red, 16);
+  return { solids: [[-110, 0, -30, 110, 110, 30]] };
+});
