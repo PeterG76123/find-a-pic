@@ -11,6 +11,7 @@ A hidden-object game. You get one giant colouring-book picture, and you zoom dee
 - **Santa's Workshop**: the Great Hall with the big tree and fireplace, a gingerbread bakery, the post room, Santa's office, the toy workshop, a paint and test room, the reindeer stable and the sleigh loading bay, full of elves. Find candy canes, bells, gingerbread, cocoa mugs, snowmen, drums, rubber ducks and jack-in-the-boxes.
 - **Supermarket**: one wide open hall with long shelf aisles, fridges and a deli along the back, a bakery corner, fruit and veg, chest freezers, a line of checkouts, the entrance and café, and the car park outside. Find the things shoppers lose: car keys, wallets, sunglasses, phones, toy cars, teddies, umbrellas, and the staff's price guns.
 - **School**: an L-shaped school round a big playground: the canteen, art room, a classroom and the science lab along one side, the library, another classroom and the music room along the other, a covered verandah, and outside a basketball court, climbing frame, swings, sandpit, hopscotch, a grass field and picnic tables. Find apples, lunchboxes, footballs, globes, trophies, paint pots, alarm clocks and microscopes.
+- **Hospital**: a square hospital with a round reception in a big atrium, waiting areas, consultation desks, three wards, the baby nursery, pharmacy, X-ray, an operating theatre and the staff room; outside, the ambulance bay and a helicopter on the helipad. Find stethoscopes, clipboards, flower vases, teddies, pill bottles, balloons, grapes and get-well cards.
 - **Busy Office**: a whole office floor with lifts, a reception desk, corridors, a kitchen, a meeting room, the manager's office, desk pods, a copy room and a lounge, packed with furniture and lots of cute animal office workers. Find mugs, staplers, pens, keyboards, scissors, puzzle cubes, rubber ducks and lava lamps.
 - Every desk has its owner's things on it: photo frames with different pictures, holiday souvenirs (Eiffel tower, snow globe, windmill, lucky cat, palm island), fish tanks, vases of flowers, bonsai, toys, lunch and more. Nothing in the clutter looks like one of the objects to find (no pencils, markers, cups or pen pots).
 - The objects to find only sit where they belong: keyboards in front of monitors, mugs on desks, counters and tables, pens and staplers on desks, reception and filing cabinets. Never on the floor.
@@ -48,5 +49,6 @@ npx serve -p 5180
 | `js/levels/xmas.js` | Santa's Workshop floor plan |
 | `js/kit-shop.js`, `js/levels/shop.js` | Supermarket models and floor plan |
 | `js/kit-school.js`, `js/levels/school.js` | School models and floor plan |
+| `js/kit-hospital.js`, `js/levels/hospital.js` | Hospital models and floor plan |
 | `tools/stamp.mjs` | Run before each deploy: writes content hashes for every script into `index.html`, so browsers never mix old and new files |
 | `js/audio.js` | Synthesised sound effects |

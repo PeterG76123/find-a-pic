@@ -37,6 +37,8 @@ export const HOLD = {
   bell: [21, PY + 27, 15, 0.5, 1.4], // rung up beside the head
   cocoaMug: [4, PY + 21, 23, 0, 1.35],
   phone: [0, PY + 23, 22, P / 2, 1.4], // reading a phone held in both paws
+  balloon: [31, PY + 21, 8, 0, 1], // holding a balloon's ribbon out to the side
+  vaseFlowers: [0, PY + 14, 30, 0, 1], // carrying flowers in front
 };
 function critter(b, rng, pose, o = {}) {
   const santa = !!o.santa, elf = THEME === 'elf' && !santa;
@@ -47,6 +49,8 @@ function critter(b, rng, pose, o = {}) {
   const paw = sp === 'panda' ? C.ink : fur;
   if (elf) { shirt = pick(rng, ELF_SHIRT); pants = pick(rng, ELF_PANTS.filter((c) => c !== shirt)); }
   if (santa) { shirt = C.red; pants = C.red; }
+  if (o.scrubs) { shirt = o.scrubs; pants = o.scrubs; }
+  if (o.coat) { shirt = C.white; pants = pick(rng, [C.navy, C.greyD, C.dark]); }
   const sit = pose === 'sit';
   const py = sit ? 54 : 34; // pelvis
   const sph = (x, y, z, rx, col, ry = rx, rz = rx, s = S_MD) => b.sph(x, y, z, rx, col, ry, rz, s[0], s[1]);
@@ -81,6 +85,11 @@ function critter(b, rng, pose, o = {}) {
       b.cone(0, 0, 0, 8, 3.2, 0.05, i % 2 ? cc : C.white, 4);
       b.pop();
     }
+  }
+  if (o.coat) { // doctor's white coat: open front, long tails
+    b.box(-17, py - 4, -14, 17, py + 10, 14, C.white);
+    b.box(-3, py - 4, 13, 3, py + 30, 15.5, tint(shirt, -0.08));
+    b.box(6, py + 22, 13.6, 12, py + 26, 14.4, C.sky);
   }
   if (o.apron) { // shop staff: a green apron and a name badge
     sph(0, py + 13, 10.5, 13.5, '#3fa463', 17, 6, S_HI);
@@ -120,6 +129,8 @@ function critter(b, rng, pose, o = {}) {
         case 'stapler': hands = [[-13, py + 18, 24], [7.5, py + 26, 25]]; break;
         case 'keyboard': hands = [[-24, py + 20.5, 24], [24, py + 20.5, 24]]; break;
         case 'phone': hands = [[-9, py + 24, 22], [9, py + 24, 22]]; break;
+        case 'balloon': hands = [[-20, py + 6, 5], [31, py + 24, 8]]; break;
+        case 'vaseFlowers': hands = [[-9, py + 20, 30], [9, py + 20, 30]]; break;
         case 'bell': hands = [[-20, py + 6, 5], [22.6, py + 40.5, 15.5]]; break;
         default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
       }
@@ -285,6 +296,10 @@ function critter(b, rng, pose, o = {}) {
     for (let i = 0; i < 5; i++) { const a = i * P * 2 / 5; sph(-13 + Math.cos(a) * 2.8, hy + 13 + Math.sin(a) * 2.8, fz(13, 13) - 1, 2.2, col, 2.2, 1.2, S_LO); }
     sph(-13, hy + 13, fz(13, 13), 1.6, C.yellow, 1.6, 1.2, S_LO);
   }
+  if (o.mask) { // surgeon's mask and cap
+    sph(0, hy - 6, fz(0, -6) - 1.5, 11, C.sky, 7, 4);
+    sph(0, hy + 10, hz, R * 0.95, o.scrubs || C.sky, R * 0.55, R * 0.93, S_HI);
+  }
   const top = hy + R + (elf ? 32 : sp === 'bunny' ? 34 : sp === 'cat' || sp === 'fox' ? 14 : 8);
   const out = { tops: [], solids: [[-24, 0, -24, 24, top, sit ? 36 : 24]] };
   if (pose === 'use' && HOLD[o.use]) {
@@ -292,7 +307,7 @@ function critter(b, rng, pose, o = {}) {
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
     out.slots = { ['hand_' + o.use]: [[h[0], h[1], h[2], h[3], h[4]]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake' }[o.use] || null;
   }
   return out;
 }
@@ -314,6 +329,11 @@ def('kidWave', kid('wave', true));
 def('kidSit', kid('sit', false));
 def('kidCarry', kid('carry', false));
 def('critterPush', (b, rng, o) => critter(b, rng, 'push', o));
+def('critterNurse', (b, rng, o) => critter(b, rng, 'stand', { ...o, scrubs: '#5cb8c9' }));
+def('critterNurseCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, scrubs: '#5cb8c9' }));
+def('critterDoctor', (b, rng, o) => critter(b, rng, 'stand', { ...o, coat: true }));
+def('critterDoctorSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, coat: true }));
+def('critterSurgeon', (b, rng, o) => critter(b, rng, 'stand', { ...o, scrubs: '#5aa58a', mask: true }));
 def('critterStaff', (b, rng, o) => critter(b, rng, 'stand', { ...o, apron: true }));
 def('critterStaffSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, apron: true }));
 def('critterStaffCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, apron: true }));

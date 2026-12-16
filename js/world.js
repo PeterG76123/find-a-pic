@@ -170,7 +170,7 @@ export class World {
     const square = Math.abs(Math.sin(2 * rot)) < 0.02;
     if (square && !o.noTops) for (const t of info.tops || []) {
       const wb = xformBox([t[0], t[4], t[2], t[1], t[4], t[3]], x, y, z, rot, s);
-      this.addTop(wb[0], wb[3], wb[2], wb[5], wb[1], (t[5] ?? 1) * (o.topWeight ?? 1), t[6] || o.kind || name);
+      this.addTop(wb[0], wb[3], wb[2], wb[5], wb[1], (t[5] ?? 1) * (o.topWeight ?? 1), t[6] || o.kind || name, t[7]);
     }
     if (info.slots) for (const [k, list] of Object.entries(info.slots)) for (const sl of list) {
       const made = this.slot(k, ...xformBox([sl[0], sl[1], sl[2], sl[0], sl[1], sl[2]], x, y, z, rot, s).slice(0, 3), rot + (sl[3] || 0));
@@ -180,9 +180,10 @@ export class World {
     return { box: baked.box, pbox: pb, info };
   }
 
-  addTop(x0, x1, z0, z1, y, w = 1, kind = '') {
+  // cap: how many things to find may go on this surface (default: by its size)
+  addTop(x0, x1, z0, z1, y, w = 1, kind = '', cap = undefined) {
     if (x1 - x0 < 6 || z1 - z0 < 6) return;
-    this.tops.push({ id: this.tops.length, x0, x1, z0, z1, y, w, kind, area: (x1 - x0) * (z1 - z0) });
+    this.tops.push({ id: this.tops.length, x0, x1, z0, z1, y, w, kind, cap, area: (x1 - x0) * (z1 - z0) });
   }
   // A named spot (e.g. where a keyboard belongs). res: a box kept free until the spot is used.
   slot(name, x, y, z, rot, res = null) {
@@ -437,7 +438,7 @@ export class World {
       // and at most a few things to find on any one surface, whatever their type
       const onTop = {};
       for (const c of [...accepted, ...cands]) if (c.topId >= 0) onTop[c.topId] = (onTop[c.topId] || 0) + 1;
-      const topCap = (t) => Math.max(1, Math.min(3, Math.round(t.area / 2500)));
+      const topCap = (t) => t.cap ?? Math.max(1, Math.min(3, Math.round(t.area / 2500)));
       tops = this.tops.map((t) => ({ ...t, w: (used[t.kind] || 0) >= capOf(t.kind) || (onTop[t.id] || 0) >= topCap(t) ? 0 : t.w * (pref.kinds[t.kind] ?? pref.kinds['*'] ?? 0) })).filter((t) => t.w > 0);
     }
     const slotList = pref.slots || (pref.slot ? [{ name: pref.slot, chance: pref.slotChance ?? 0.6 }] : []);
