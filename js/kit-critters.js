@@ -46,6 +46,22 @@ export const HOLD = {
   teddy: [0, PY + 10, 22, 0, 1.1], // hugged to the tummy
   toyCar: [0, PY + 22, 25, P / 2, 1.6], // held up in both paws
   priceGun: [17, PY + 24, 22, -0.4, 1.3], // pricing stock
+  // [x, y, z, turn, scale, tilt about x, tilt about z]; held in both paws unless the
+  // pose below says otherwise
+  rubiksCube: [0, PY + 22, 23, 0.5, 1.4],
+  rubberDuck: [0, PY + 14, 24, 0, 1.3],
+  gingerbread: [11, PY + 31, 21, 0, 1.4, P / 2, 0], // about to take a bite
+  toyDrum: [0, PY + 4, 23, 0, 1.4],
+  snowmanToy: [0, PY + 14, 25, 0, 1.0],
+  jackInBox: [0, PY + 12, 25, 0, 0.9],
+  apple: [12, PY + 29, 20, 0, 1.4],
+  soccerBall: [0, PY + 16, 25, 0, 1.6],
+  lunchbox: [0, PY + 15, 25, 0, 1.1],
+  clipboard: [0, PY + 22, 24, 0, 1.4, -0.7, 0],
+  stethoscope: [12, PY + 20, 22, 0.4, 1.3],
+  yarnBall: [0, PY + 14, 25, 0, 1.2],
+  gameController: [0, PY + 22, 24, 0, 1.7],
+  remote: [10, PY + 24, 22, -0.5, 1.4],
 };
 function critter(b, rng, pose, o = {}) {
   const santa = !!o.santa, elf = THEME === 'elf' && !santa;
@@ -58,7 +74,7 @@ function critter(b, rng, pose, o = {}) {
   if (santa) { shirt = C.red; pants = C.red; }
   if (o.scrubs) { shirt = o.scrubs; pants = o.scrubs; }
   if (o.coat) { shirt = C.white; pants = pick(rng, [C.navy, C.greyD, C.dark]); }
-  const sit = pose === 'sit';
+  const sit = pose === 'sit' || !!o.seated; // seated: sitting down while using something
   const py = sit ? 54 : 34; // pelvis
   const sph = (x, y, z, rx, col, ry = rx, rz = rx, s = S_MD) => b.sph(x, y, z, rx, col, ry, rz, s[0], s[1]);
 
@@ -142,7 +158,12 @@ function critter(b, rng, pose, o = {}) {
         case 'balloon': hands = [[-20, py + 6, 5], [31, py + 24, 8]]; break;
         case 'vaseFlowers': hands = [[-9, py + 20, 30], [9, py + 20, 30]]; break;
         case 'bell': hands = [[-20, py + 6, 5], [22.6, py + 40.5, 15.5]]; break;
-        default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
+        case 'gingerbread': case 'apple': case 'stethoscope': case 'remote': { const h = HOLD[o.use]; hands = [[-20, py + 6, 5], [h[0] + 2, py + (h[1] - PY) - 3, h[2]]]; break; }
+        case 'toyDrum': hands = [[-9, py + 28, 26], [9, py + 28, 26]]; break; // drumming
+        default: { // both paws either side of the thing
+          const h = HOLD[o.use];
+          hands = h ? [[h[0] - 11, py + (h[1] - PY) + 4, h[2]], [h[0] + 11, py + (h[1] - PY) + 4, h[2]]] : [[-20, py + 6, 5], [20, py + 6, 5]];
+        }
       }
       break;
     default: hands = [[-20, py + 6, 5], [20, py + 6, 5]];
@@ -315,9 +336,9 @@ function critter(b, rng, pose, o = {}) {
   if (pose === 'use' && HOLD[o.use]) {
     const h = HOLD[o.use];
     out.solids.push([o.use === 'keyboard' ? -32 : -26, py + 12, 10, o.use === 'keyboard' ? 32 : 26, py + 36, 42]);
-    out.slots = { ['hand_' + o.use]: [[h[0], h[1], h[2], h[3], h[4]]] };
+    out.slots = { ['hand_' + o.use]: [[h[0], h[1] - PY + py, h[2], h[3], h[4], h[5] || 0, h[6] || 0]] };
     // if no object to find ends up in its hands, it holds this instead
-    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad' }[o.use] || null;
+    out.fallback = { mug: 'cupcake', cocoaMug: 'cupcake', keyboard: 'pizzaBox', bell: 'lantern', phone: 'shoppingList', vaseFlowers: 'cupcake', teddy: 'rubberDuck', toyCar: 'toyRobot', priceGun: 'notepad', gingerbread: 'cupcake', apple: 'sandwich', lunchbox: 'book', clipboard: 'notepad', remote: 'book', gameController: 'book', yarnBall: 'book' }[o.use] || null;
   }
   return out;
 }
@@ -332,7 +353,7 @@ const kid = (pose, bag, use) => (b, rng, o = {}) => {
   const r = critter(b, rng, pose, { ...o, kid: true, backpack: bag && rng() < 0.6, use });
   b.pop();
   r.solids = r.solids.map((s) => s.map((v) => v * 0.7));
-  if (r.slots) for (const k of Object.keys(r.slots)) r.slots[k] = r.slots[k].map((sl) => [sl[0] * 0.7, sl[1] * 0.7, sl[2] * 0.7, sl[3], (sl[4] || 1) * 0.7]);
+  if (r.slots) for (const k of Object.keys(r.slots)) r.slots[k] = r.slots[k].map((sl) => [sl[0] * 0.7, sl[1] * 0.7, sl[2] * 0.7, sl[3], (sl[4] || 1) * 0.7, sl[5] || 0, sl[6] || 0]);
   return r;
 };
 def('kid', kid('stand', true));
@@ -341,6 +362,7 @@ def('kidSit', kid('sit', false));
 def('kidCarry', kid('carry', false));
 def('kidUse_teddy', kid('use', false, 'teddy')); // a child hugging a teddy (a small one)
 def('kidUse_toyCar', kid('use', false, 'toyCar'));
+for (const t of ['apple', 'soccerBall', 'lunchbox', 'rubberDuck', 'snowmanToy', 'gingerbread', 'gameController', 'teddy']) def('kidUse_' + t, kid('use', false, t));
 def('critterPush', (b, rng, o) => critter(b, rng, 'push', o));
 def('critterNurse', (b, rng, o) => critter(b, rng, 'stand', { ...o, scrubs: '#5cb8c9' }));
 def('critterNurseCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, scrubs: '#5cb8c9' }));
@@ -353,4 +375,7 @@ def('critterStaffSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, apron: true
 def('critterStaffCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, apron: true }));
 def('santaSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, santa: true }));
 def('santaWave', (b, rng, o) => critter(b, rng, 'wave', { ...o, santa: true }));
-for (const t of Object.keys(HOLD)) def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t, apron: o?.apron ?? t === 'priceGun' }));
+for (const t of Object.keys(HOLD)) {
+  def('critterUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t, apron: o?.apron ?? t === 'priceGun' }));
+  def('critterSitUse_' + t, (b, rng, o) => critter(b, rng, 'use', { ...o, use: t, seated: true }));
+}

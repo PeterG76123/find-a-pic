@@ -859,3 +859,62 @@ def('parcelPile', (b, rng) => {
   }
   return {};
 });
+
+// Wall rack of mug hooks (kitchen): mugs hang by their handles.
+def('mugHooks', (b, rng, o = {}) => {
+  const n = o.n || 6, w = n * 16 + 10;
+  b.box(-w / 2, 0, 0, w / 2, 10, 2.5, C.woodL);
+  const slots = [];
+  for (let i = 0; i < n; i++) {
+    const x = -w / 2 + 13 + i * 16;
+    b.box(x - 0.6, 3, 2.5, x + 0.6, 4.2, 7, C.metal); b.box(x - 0.6, 4.2, 6, x + 0.6, 6.5, 7, C.metal);
+    slots.push([x, -4.5, 6.5, P / 2, 1, 0, P / 2]);
+  }
+  return { solids: [[-w / 2, -16, 0, w / 2, 10, 14]], slots: { hang_mug: slots } };
+});
+// Stationery cupboard (open doors): shelves of paper, boxes and files with gaps (surfaces),
+// and a row of hooks inside one door where scissors hang.
+def('stationeryCupboard', (b, rng) => {
+  const w = 110, h = 200, d = 50, col = pick(rng, [C.greyL, C.white, C.woodL]);
+  b.box(-w / 2, 0, -d / 2, w / 2, h, -d / 2 + 3, col);
+  for (const x of [-w / 2, w / 2]) b.box(x - 1.5, 0, -d / 2, x + 1.5, h, d / 2, col);
+  const tops = [];
+  for (let r = 0; r < 5; r++) {
+    const y = 5 + r * 38;
+    b.box(-w / 2, y - 2.5, -d / 2, w / 2, y, d / 2, col);
+    let x = -w / 2 + 4;
+    const gap = rr(rng, -w / 2 + 10, w / 2 - 40);
+    while (x < w / 2 - 10) {
+      if (x > gap && x < gap + 28) { x = gap + 28; continue; }
+      const k = rng(), bw = rr(rng, 12, 22);
+      if (k < 0.4) for (let i = 0; i < 4; i++) b.box(x, y + i * 5, -d / 2 + 6, x + bw, y + i * 5 + 5, d / 2 - 8, i % 2 ? C.white : C.paper); // reams
+      else if (k < 0.7) b.box(x, y, -d / 2 + 6, x + bw, y + rr(rng, 15, 30), d / 2 - 8, pick(rng, [C.card, C.blue, C.red, C.green])); // boxes
+      else for (let i = 0; i < 4; i++) b.box(x + i * 4, y, -d / 2 + 8, x + i * 4 + 3.5, y + 28, d / 2 - 10, pick(rng, [C.red, C.blue, C.yellow, C.green])); // files
+      x += bw + 2;
+    }
+    tops.push([gap + 2, gap + 26, -d / 2 + 6, d / 2 - 3, y, 1, 'stationery', 1]);
+  }
+  // open doors
+  b.at(-w / 2, 0, d / 2, -2.2).box(0, 2, -1, w / 2, h - 2, 1, tint(col, -0.05)).pop();
+  b.at(w / 2, 0, d / 2, 2.2).box(-w / 2, 2, -1, 0, h - 2, 1, tint(col, -0.05)).pop();
+  const slots = [];
+  for (let i = 0; i < 3; i++) { const z = d / 2 + 14 + i * 13; b.box(w / 2 + 14, 140, z - 0.5, w / 2 + 19, 141, z + 0.5, C.metal); slots.push([w / 2 + 17, 128, z, P / 2, 1, 0, -P / 2]); }
+  return { tops, solids: [[-w / 2 - 2, 0, -d / 2, w / 2 + 2, 2, d / 2], [-w / 2 - 2, 0, -d / 2, -w / 2 + 2, h, d / 2], [w / 2 - 2, 0, -d / 2, w / 2 + 2, h, d / 2], [-w / 2, 0, -d / 2, w / 2, h, -d / 2 + 3]], slots: { hang_scissors: slots } };
+});
+// Birthday table in the kitchen: a cake, plates, balloons tied to the chairs.
+def('partyTable', (b, rng) => {
+  MODELS.table(b, rng, { w: 180, d: 90, col: C.white });
+  b.cyl(0, 0, 75, 87, 22, C.pink, 20); b.cyl(0, 0, 87, 89, 22.5, C.white, 20);
+  for (let i = 0; i < 5; i++) { const a = i * 1.26; b.cyl(Math.sin(a) * 12, Math.cos(a) * 12, 89, 97, 0.8, pick(rng, [C.yellow, C.sky, C.lime]), 6); b.cone(Math.sin(a) * 12, Math.cos(a) * 12, 97, 100, 0.8, 0.1, '#ffb03b', 5); }
+  for (let i = 0; i < 6; i++) { const x = -70 + i * 28; b.cyl(x, 28, 75, 76, 9, pick(rng, [C.yellow, C.sky, C.pink]), 14); }
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = s * 80 + rr(rng, -6, 6); b.tube([x, 75, -40], [x + rr(rng, -10, 10), 150 + i * 12, -40], 0.3, C.white, 4); b.sph(x + rr(rng, -10, 10), 158 + i * 12, -40, 11, pick(rng, [C.red, C.yellow, C.blue, C.pink]), 13, 11); }
+  b.box(-60, 190, -46, 60, 210, -44, C.yellow); for (let i = 0; i < 6; i++) b.box(-54 + i * 19, 194, -44, -42 + i * 19, 206, -43.6, pick(rng, [C.red, C.blue, C.green]));
+  for (const s of [-1, 1]) b.box(s * 62 - 1, 75, -46, s * 62 + 1, 210, -44, C.greyD);
+  return { tops: [[-86, 86, 20, 43, 75, 1, 'table']], solids: [[-90, 0, -45, 90, 75, 45], [-30, 75, -30, 30, 100, 30], [-95, 75, -50, 95, 212, -34]] };
+});
+// Litter for office floors.
+def('droppedPaper', (b, rng) => { b.at(0, 0, 0, rng() * P).box(-10.5, 0, -14.8, 10.5, 0.2, 14.8, C.paper).box(-8, 0.2, -12, rr(rng, -2, 7), 0.3, -11, C.greyD).box(-8, 0.2, -8, rr(rng, -2, 7), 0.3, -7, C.greyD).pop(); return {}; });
+def('stickyNote', (b, rng) => { b.at(0, 0, 0, rng() * P).box(-3.8, 0, -3.8, 3.8, 0.15, 3.8, pick(rng, [C.yellow, C.pink, C.lime, C.sky])).pop(); return {}; });
+def('coffeeSpill', (b, rng) => { b.cyl(0, 0, 0, 0.2, rr(rng, 8, 14), C.coffee, 14, rr(rng, 6, 10)); return {}; });
+def('rubberBands', (b, rng) => { for (let i = 0; i < 3; i++) b.ringFlat(rr(rng, -4, 4), 0.3, rr(rng, -4, 4), 2, 0.3, pick(rng, [C.red, C.yellow, C.blue]), 10); return {}; });
+def('cableTie', (b, rng) => { b.curve('cableBit', [[-12, 0.6, 0], [-4, 0.6, 5], [4, 0.6, -3], [12, 0.6, 2]], 0.6, C.dark, 10); b.box(10, 0, 0, 16, 2.4, 3.6, C.greyL); return {}; });

@@ -842,7 +842,9 @@ def('plantBig', (b, rng, o = {}) => {
     for (let i = 0; i < 6; i++) { const a = i * 1.05; b.sph(Math.sin(a) * 16, 115 + (i % 2) * 14, Math.cos(a) * 16, 17, i % 2 ? C.leaf : C.leafD, 15, 17, 12, 8); }
     b.sph(0, 140, 0, 16, C.leaf, 14, 16, 12, 8);
   }
-  return { tops: [], solids: [[-22, 0, -22, 22, 120, 22]] };
+  // a little thing can be tucked into the pot, on the soil at the front
+  const tuck = [[9, 41, 11, 0.4, 0.9]];
+  return { tops: [], solids: [[-22, 0, -22, 22, 120, 22]], slots: { tuck_rubberDuck: tuck, tuck_rubiksCube: tuck, tuck_snowmanToy: tuck } };
 });
 
 def('bin', (b, rng, o = {}) => {

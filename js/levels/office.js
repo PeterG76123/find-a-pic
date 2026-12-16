@@ -17,6 +17,7 @@ import '../kit-decor.js';
 import '../kit-furn.js';
 import '../kit-critters.js';
 import '../kit-groups.js';
+import '../kit-shop.js';
 
 // The sets of objects to find, in the order they come up (3 on the list at a time; when one
 // set is done the next takes its place). Nothing in the scenery may be one of these.
@@ -53,7 +54,9 @@ const TOPS = notTarget(['trailingPlant', 'archiveBox', 'smallPlant', 'photoFrame
 // Some workers are busy using one of the objects to find (sipping from a mug, cutting paper,
 // writing on a clipboard...). They stand turned towards the viewer so it is plain to see.
 const USERS = ['mug', 'pen', 'stapler', 'keyboard'].map((t) => ['critterUse_' + t, 0.45, { face: 0.75, max: 1 }]);
-const walkers = (n) => [['critter', 2, { jitter: P, max: n }], ['critterWave', 0.7, { jitter: P, max: 2 }], ['critterCarry', 1, { jitter: P, max: 2 }], ['critterPhone', 0.7, { jitter: P, max: 2 }], ...USERS];
+const walkers = (n) => [['critter', 2, { jitter: P, max: n }], ['critterWave', 0.7, { jitter: P, max: 2 }], ['critterCarry', 1, { jitter: P, max: 2 }], ['critterPhone', 0.7, { jitter: P, max: 2 }], ...USERS,
+  ['critterUse_rubiksCube', 0.3, { face: 0.75, max: 1 }], ['critterUse_rubberDuck', 0.2, { face: 0.75, max: 1 }]];
+const LITTER = notTarget(['paperBall', 'paperBall', 'droppedPaper', 'stickyNote', 'stickyNote', 'coffeeSpill', 'rubberBands', 'cableTie', 'receipt', 'flyer']);
 const ROOM_FILL = {
   lobby: [...walkers(6), ['seatingSet', 3, { max: 2 }], ['cafeSet', 1.5, { max: 2 }], ['plantCorner', 1.5, { max: 3 }], ['benchSet', 1, { max: 2 }],
     ['coatCorner', 1, { max: 1, wall: 1 }], ['waterStation', 1, { max: 1, wall: 1 }], ['magazineRack', 0.6, { wall: 1, max: 1 }], ['statue', 0.6, { max: 1 }],
@@ -69,7 +72,7 @@ const ROOM_FILL = {
     ['floorLamp', 0.5, { max: 1 }], ['critterPhone', 0.4, { jitter: P, max: 1 }], ['bin', 0.4, { max: 1 }], ['storageCorner', 0.3, { max: 1 }]],
   office: [...walkers(8), ['printStation', 1.2, { max: 4 }], ['filingRow', 1.2, { max: 4 }], ['plantCorner', 1, { max: 4 }], ['waterStation', 0.6, { max: 2 }],
     ['coatCorner', 0.6, { max: 2 }], ['planterBox', 0.8, { o: { w: 120 }, max: 4 }], ['lockers', 0.5, { o: { n: 3 }, kind: 'lockers', max: 2 }],
-    ['storageCorner', 0.5, { max: 2 }], ['bicycle', 0.3, { max: 1 }], ['dogBed', 0.3, { max: 1, jitter: P }], ['cleaningCart', 0.2, { max: 1 }], ['mailCart', 0.3, { max: 1, jitter: 0.4 }],
+    ['storageCorner', 0.5, { max: 2 }], ['bicycle', 0.3, { max: 1 }], ['dogBed', 0.3, { max: 1, jitter: P }], ['cleaningCart', 0.2, { max: 1 }], ['cleaner', 0.25, { max: 1 }], ['mailCart', 0.3, { max: 1, jitter: 0.4 }],
     ['parcelPile', 0.4, { max: 1, jitter: 0.5 }], ['suitcase', 0.3, { max: 1, jitter: 0.8 }], ['fishBowlStand', 0.3, { max: 1 }]],
   copy: [...walkers(3), ['copier', 1, { kind: 'copier', max: 1 }], ['printStation', 1, { max: 2 }], ['supplyShelf', 1.2, { wall: 1, kind: 'supplyShelf', max: 3 }],
     ['storageCorner', 1.2, { max: 3 }], ['filingRow', 1, { max: 2, wall: 1 }], ['pigeonholes', 0.8, { wall: 1, kind: 'pigeonholes', max: 1 }],
@@ -110,7 +113,7 @@ const CAPS = {
   stackedChairs: 2, stepLadder: 2, bin: 16, mailCart: 3, suitcase: 4, easelArt: 3, sculpture: 2, fishBowlStand: 2, parcelPile: 4,
   vending: 1, sideboard: 8, displayShelf: 5, bookshelf: 4, lockers: 3, globeStand: 1, golfBag: 1, magazineRack: 2, cactusBig: 3, plantMonstera: 4,
   plantSnake: 8, plantBig: 8, waterCooler: 2, recycleBins: 3, toolbox: 2, cableCoil: 2, shoppingBag: 3, handbag: 4, backpack: 5,
-  critterUse_mug: 3, critterUse_pen: 3, critterUse_stapler: 3, critterUse_keyboard: 2,
+  critterUse_mug: 3, critterUse_pen: 3, critterUse_stapler: 3, critterUse_keyboard: 2, critterUse_rubiksCube: 2, critterUse_rubberDuck: 2, cleaner: 1, mailCart: 3,
   filingRow: 7, planterBox: 5, storageCorner: 5, readingNook: 2, seatingSet: 4, beanbagSet: 2, cafeSet: 6, plantCorner: 12,
 };
 
@@ -118,7 +121,7 @@ export const officeLevel = {
   // id stays the same as the picture changes, so saves and best times carry over;
   // version goes up whenever the picture changes (see loadSave in main.js).
   id: 'office',
-  version: 11,
+  version: 12,
   oldIds: ['office4'],
   name: 'Busy Office',
   blurb: 'A whole office floor: lifts, kitchen, meeting room, desks and a lounge.',
@@ -144,7 +147,7 @@ function build(gl, seed) {
   corridor(1000, 2000, 2000, 2200);
   corridor(0, 2000, 800, 2200);
   corridor(2200, 2000, L, 2200);
-  const room = (x0, z0, x1, z1, col, col2, tile = 100) => w.floor(x0, z0, x1, z1, col, { tile, col2, topW: 0 });
+  const room = (x0, z0, x1, z1, col, col2, tile = 100) => w.floor(x0, z0, x1, z1, col, { tile, col2, topW: 0.03, kind: 'officeFloor' });
   room(1000, 0, 2000, 800, C.paper, C.peach, 40); // kitchen
   room(2200, 0, L, 800, C.mint, tint(C.mint, -0.06)); // meeting room
   room(0, 1000, 800, 2000, C.woodL, tint(C.woodL, -0.08), 50); // manager
@@ -186,6 +189,7 @@ function build(gl, seed) {
   // Kitchen wall: cupboards over the counters, window over the sink
   onWallZ('upperCab', 1160, 150, { w: 250, cab: C.white, kind: 'upperCab' });
   onWallZ('upperCab', 1610, 150, { w: 250, cab: C.white, kind: 'upperCab' });
+  onWallZ('mugHooks', 1385, 150, { n: 6 });
   onWallZ('clock', 1080, 247);
   onWallZ('menuBoard', 1915, 205);
   onWallZ('firstAid', 1800, 205);
@@ -255,6 +259,8 @@ function build(gl, seed) {
   w.put('vending', 1046, 0, 120, P / 2, { kind: 'vending' });
   w.put('vending', 1046, 0, 215, P / 2, { kind: 'vending' });
   w.put('waterCooler', 1026, 0, 300, P / 2);
+  w.put('partyTable', 1500, 0, 560, 0);
+  for (const [x, r] of [[1440, P], [1560, P]]) { w.put('chair', x, 0, 625, r, { col: C.red }); w.put('critterSitUse_' + pick(lay, ['mug', 'mug', 'rubberDuck']), x, 0, 625, r); }
   w.put('miniFridge', 1033, 0, 365, P / 2, { kind: 'miniFridge' });
   w.put('recycleBins', 1030, 0, 465, P / 2);
   w.keepClear(1006, 90, 1500, 130);
@@ -318,7 +324,7 @@ function build(gl, seed) {
       const [cx, cz] = at(rr(lay, -15, 15), 66);
       w.put('officeChair', cx, 0, cz, chairRot, {});
       const k = lay();
-      if (k < 0.6) w.put(k < 0.07 ? 'critterWave' : k < 0.12 ? 'critterPhone' : 'critterSit', cx, 0, cz, chairRot);
+      if (k < 0.6) w.put(k < 0.07 ? 'critterWave' : k < 0.12 ? 'critterPhone' : k < 0.2 ? 'critterSitUse_' + pick(lay, ['mug', 'mug', 'pen', 'rubiksCube', 'stapler']) : 'critterSit', cx, 0, cz, chairRot);
     }
     if (!d) return;
     if (lay() < 0.62) {
@@ -345,6 +351,7 @@ function build(gl, seed) {
   for (const pz of [1170, 1500, 1830]) for (const px of [1170, 1500, 1830]) pod(px, pz);
   for (const pz of [1170, 1500]) for (const px of [2400, 2730]) pod(px, pz);
   w.put('whiteboard', 2560, 0, 1030, 0, { kind: 'board' });
+  w.put('stationeryCupboard', 2340, 0, 1040, 0);
 
   // ------------------------------------------------------------ lounge (back corner in the picture)
   w.put('rug', 1420, 0, 2480, 0, { w: 520, d: 420, col: C.mint, round: true, noSolid: true });
@@ -381,6 +388,7 @@ function build(gl, seed) {
   const decorate = (avoid) => {
     const o = (per, min, max) => ({ per, min, max, avoid });
     w.decorate(['desk'], DESK, o(avoid ? 1500 : 2600, 2, avoid ? 5 : 4));
+    if (avoid) w.decorate(['officeFloor'], LITTER, o(60000, 0, 2));
     w.decorate(['counter'], KITCHEN, o(1600, 1, 5));
     w.decorate(['roundTable'], CAFE, o(1500, 1, 3));
     w.decorate(['table'], MEETING, o(2200, 2, 8));
@@ -403,24 +411,24 @@ function build(gl, seed) {
   const hand = (t) => ({ name: 'hand_' + t, chance: 1 });
   w.placeTargets(TYPES, officeLevel.perType, {
     mug: {
-      slots: [hand('mug')], caps: { ...ODD, counter: 5, table: 4, roundTable: 3, coffeeTable: 3 },
+      scale: [0.8, 1.3], slots: [hand('mug'), { name: 'hang_mug', chance: 0.4 }], caps: { ...ODD, counter: 5, table: 4, roundTable: 3, coffeeTable: 3 },
       kinds: { desk: 3, counter: 3, roundTable: 2, table: 2, coffeeTable: 2, sideTable: 1.5, sill: 1, sideboard: 1.5, reception: 1, filing: 0.6, pantry: 0.6, bookshelf: 0.5, shelf: 0.4, printerStand: 0.5, copier: 0.4, boxStack: 0.4, displayShelf: 0.4, lockers: 0.3 },
     },
     stapler: {
-      slots: [hand('stapler')], caps: { ...ODD, copier: 3, supplyShelf: 3, filing: 3 },
-      kinds: { desk: 3, reception: 2, copier: 2, printerStand: 1.5, filing: 2, supplyShelf: 2, shelf: 1, bookshelf: 0.8, table: 1, sideboard: 0.8, pigeonholes: 0.6, sill: 0.4, boxStack: 0.4 },
+      scale: [0.85, 1.4], slots: [hand('stapler')], caps: { ...ODD, copier: 3, supplyShelf: 3, filing: 3 },
+      kinds: { stationery: 2, desk: 3, reception: 2, copier: 2, printerStand: 1.5, filing: 2, supplyShelf: 2, shelf: 1, bookshelf: 0.8, table: 1, sideboard: 0.8, pigeonholes: 0.6, sill: 0.4, boxStack: 0.4 },
     },
     keyboard: { slots: [hand('keyboard'), { name: 'kb', chance: 0.8 }], kinds: { desk: 2, supplyShelf: 2, shelf: 1.5, boxStack: 0.5, table: 0.3, bookshelf: 0.4 }, caps: { ...ODD, supplyShelf: 3, desk: 20 } },
     scissors: {
-      caps: { ...ODD, supplyShelf: 3 },
-      kinds: { desk: 2.5, counter: 1, reception: 1.5, copier: 1.5, printerStand: 1, supplyShelf: 1.5, filing: 1, table: 1, shelf: 0.8, bookshelf: 0.6, sill: 0.4, sideboard: 0.6, pigeonholes: 0.5, boxStack: 0.4 },
+      scale: [0.8, 1.4], slots: [{ name: 'hang_scissors', chance: 0.5 }], caps: { ...ODD, supplyShelf: 3 },
+      kinds: { stationery: 1.5, desk: 2.5, counter: 1, reception: 1.5, copier: 1.5, printerStand: 1, supplyShelf: 1.5, filing: 1, table: 1, shelf: 0.8, bookshelf: 0.6, sill: 0.4, sideboard: 0.6, pigeonholes: 0.5, boxStack: 0.4 },
     },
-    rubiksCube: { caps: { ...ODD }, kinds: { desk: 3, coffeeTable: 1.5, sideTable: 1, table: 1, shelf: 1, bookshelf: 0.8, displayShelf: 1, sill: 1, reception: 1, sofa: 0.4, filing: 0.6 } },
-    rubberDuck: { caps: { ...ODD }, kinds: { desk: 3, sill: 1.5, counter: 1, shelf: 1, bookshelf: 0.8, displayShelf: 1, coffeeTable: 1, reception: 0.8, filing: 0.6, sideboard: 0.6 } },
-    lavaLamp: { caps: { ...ODD }, kinds: { desk: 3, sideTable: 1.5, sideboard: 1.2, filing: 1, sill: 1, shelf: 0.8, bookshelf: 0.8, reception: 0.8, coffeeTable: 0.6 } },
+    rubiksCube: { scale: [0.7, 1.5], slots: [hand('rubiksCube'), { name: 'tuck_rubiksCube', chance: 0.25 }], caps: { ...ODD }, kinds: { stationery: 1, desk: 3, coffeeTable: 1.5, sideTable: 1, table: 1, shelf: 1, bookshelf: 0.8, displayShelf: 1, sill: 1, reception: 1, sofa: 0.4, filing: 0.6 } },
+    rubberDuck: { scale: [0.6, 2.6], big: { at: 1.9, kinds: { officeFloor: 1, sofa: 1 } }, slots: [hand('rubberDuck'), { name: 'tuck_rubberDuck', chance: 0.4 }], caps: { ...ODD }, kinds: { desk: 3, sill: 1.5, counter: 1, shelf: 1, bookshelf: 0.8, displayShelf: 1, coffeeTable: 1, reception: 0.8, filing: 0.6, sideboard: 0.6 } },
+    lavaLamp: { scale: [0.8, 1.6], caps: { ...ODD }, kinds: { desk: 3, sideTable: 1.5, sideboard: 1.2, filing: 1, sill: 1, shelf: 0.8, bookshelf: 0.8, reception: 0.8, coffeeTable: 0.6 } },
     pen: {
       slots: [hand('pen')], caps: { ...ODD, table: 4, reception: 3 },
-      kinds: { desk: 3, reception: 2, table: 2, roundTable: 0.6, coffeeTable: 0.6, filing: 1, supplyShelf: 1, sideboard: 0.6, boardLedge: 1.5, board: 1.5, sill: 0.6, bookshelf: 0.6, shelf: 0.5, counter: 0.4, pigeonholes: 0.6, copier: 0.6, printerStand: 0.6, sideTable: 0.4, displayShelf: 0.3 },
+      kinds: { stationery: 1.5, desk: 3, reception: 2, table: 2, roundTable: 0.6, coffeeTable: 0.6, filing: 1, supplyShelf: 1, sideboard: 0.6, boardLedge: 1.5, board: 1.5, sill: 0.6, bookshelf: 0.6, shelf: 0.5, counter: 0.4, pigeonholes: 0.6, copier: 0.6, printerStand: 0.6, sideTable: 0.4, displayShelf: 0.3 },
     },
   }, 0.5);
 
