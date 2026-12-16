@@ -1016,8 +1016,10 @@ def('backWall', (b, rng, o = {}) => {
   b.box(-w / 2, h, -T, w / 2, h + 4, 2, o.winter ? C.white : C.slate);
   if (o.winter) for (let x = -w / 2 + 20; x < w / 2 - 20; x += rr(rng, 40, 90)) b.sph(x, h + 4, -6, rr(rng, 20, 40), C.white, rr(rng, 4, 7), 9, 10, 6);
   b.box(-w / 2, 0, 0, w / 2, 10, 1.5, tint(col, -0.3));
-  // windows: [x0, x1]
-  for (const [x0, x1] of o.windows || []) {
+  // windows: [x0, x1] (or [x0, x1, storey] on a building with o.storeyH)
+  for (const win of o.windows || []) {
+    const [x0, x1] = win, sy = (win[2] || 0) * (o.storeyH || 0);
+    if (sy) b.push(new M4().makeTranslation(0, sy, 0));
     b.box(x0, 95, 0, x1, 250, 0.4, o.winter ? '#9db9e6' : C.sky);
     if (o.winter) { // snowy hills, little pine trees and falling snow outside
       for (let x = x0; x < x1 - 1; x += 30) b.box(x, 95, 0.4, Math.min(x1, x + 30), 95 + rr(rng, 14, 30), 0.7, C.white);
@@ -1044,8 +1046,10 @@ def('backWall', (b, rng, o = {}) => {
       b.box(cx - 4, 95, 0.4, cx + 18, 95 + rr(rng, 30, 70), 0.6, tint(C.sky, -0.12));
       if (rng() < 0.7) b.sph(cx + rr(rng, -15, 15), rr(rng, 205, 235), 0.6, rr(rng, 10, 16), C.white, 6, 0.2, 10, 6);
     }
+    if (sy) b.pop();
   }
-  return { tops: (o.windows || []).map(([x0, x1]) => [x0, x1, 1, 8.5, 95, 0.7]), solids: [[-w / 2, 0, -T, w / 2, h + 4, 2]].concat((o.windows || []).map(([x0, x1]) => [x0 - 4, 90, 0, x1 + 4, 95, 9])) };
+  const sy = (win) => (win[2] || 0) * (o.storeyH || 0);
+  return { tops: (o.windows || []).map((wn) => [wn[0], wn[1], 1, 8.5, 95 + sy(wn), 0.7]), solids: [[-w / 2, 0, -T, w / 2, h + 4, 2]].concat((o.windows || []).map((wn) => [wn[0] - 4, 90 + sy(wn), 0, wn[1] + 4, 95 + sy(wn), 9])) };
 });
 
 // Lift doors on a wall face (front at z=0).

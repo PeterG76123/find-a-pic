@@ -48,7 +48,7 @@ const CAPS = { trolley: 8, trolleyShopper: 22, critterUse_phone: 3, trolleyRow: 
 
 export const shopLevel = {
   id: 'shop',
-  version: 1,
+  version: 2,
   name: 'Supermarket',
   blurb: 'Long aisles, fridges, a deli, fruit and veg, checkouts and the car park outside.',
   targets: TYPES,

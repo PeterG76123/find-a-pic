@@ -192,22 +192,25 @@ export class World {
     return sl;
   }
   // Keeps an area of floor free of filler (walkways, doorways).
-  keepClear(x0, z0, x1, z1, h = 250) { this.solids.add([x0, 0, z0, x1, h, z1]); }
+  keepClear(x0, z0, x1, z1, h = 250, y = 0) { this.solids.add([x0, y, z0, x1, y + h, z1]); }
 
   // A coloured floor area; tile > 0 lays it in tiles (alternating col / col2).
   // lift: raise a floor laid over another one (a rug of tiles, a patch of grass) so the two
   // never share a plane.
-  floor(x0, z0, x1, z1, col, { tile = 0, col2 = null, topW = 0.035, kind = 'floor', lift = 0 } = {}) {
+  // y: the floor's height (upper storeys); under: how thick the slab below it is.
+  floor(x0, z0, x1, z1, col, { tile = 0, col2 = null, topW = 0.035, kind = 'floor', lift = 0, y = 0, under = 3, underCol = '#b9b4aa' } = {}) {
     const b = new B();
-    if (!tile) b.box(x0, -3, z0, x1, lift, z1, col);
+    const top = y + lift;
+    if (!tile) b.box(x0, y - under, z0, x1, top, z1, col);
     else {
       for (let x = x0, i = 0; x < x1 - 0.1; x += tile, i++) for (let z = z0, j = 0; z < z1 - 0.1; z += tile, j++) {
-        b.box(x, -3, z, Math.min(x1, x + tile), lift, Math.min(z1, z + tile), col2 && (i + j) % 2 ? col2 : col);
+        b.box(x, y - 3, z, Math.min(x1, x + tile), top, Math.min(z1, z + tile), col2 && (i + j) % 2 ? col2 : col);
       }
+      if (under > 3) b.box(x0, y - under, z0, x1, y - 3, z1, underCol);
     }
     this.putBuilt(b, { solids: [] }, 0, 0, 0, 0, { noSolid: true, force: true });
     // a floor's surface comes in patches of about 3 m, so things spread out over it
-    if (topW) for (let x = x0 + 15; x < x1 - 15 - 1; x += 300) for (let z = z0 + 15; z < z1 - 15 - 1; z += 300) this.addTop(x, Math.min(x1 - 15, x + 300), z, Math.min(z1 - 15, z + 300), lift, topW, kind);
+    if (topW) for (let x = x0 + 15; x < x1 - 15 - 1; x += 300) for (let z = z0 + 15; z < z1 - 15 - 1; z += 300) this.addTop(x, Math.min(x1 - 15, x + 300), z, Math.min(z1 - 15, z + 300), top, topW, kind);
   }
 
   // Wall along x (from x0 to x1 at z) or along z (from z0 to z1 at x), with gaps for doors.
@@ -220,8 +223,8 @@ export class World {
     for (const [p0, p1] of segs) {
       const mid = (p0 + p1) / 2, len = p1 - p0;
       const model = o.glass ? 'glassWall' : 'wall';
-      if (ax === 'x') this.put(model, mid, 0, at, 0, { ...o, w: len, kind: 'wallTop', topWeight: 0.3 });
-      else this.put(model, at, 0, mid, Math.PI / 2, { ...o, w: len, kind: 'wallTop', topWeight: 0.3 });
+      if (ax === 'x') this.put(model, mid, o.y || 0, at, 0, { ...o, w: len, kind: 'wallTop', topWeight: 0.3 });
+      else this.put(model, at, o.y || 0, mid, Math.PI / 2, { ...o, w: len, kind: 'wallTop', topWeight: 0.3 });
     }
   }
 
@@ -230,7 +233,7 @@ export class World {
   //   wall: 'back' puts it with its back to one of opts.walls ('x0', 'z0', 'x1', 'z1'),
   //   jitter: random turn in radians (0 = square to the walls).
   // caps: {name: n} limits for the whole level, across all fill calls.
-  fill(region, items, { walls = ['x0', 'z0'], tries = 400, maxFails = 60, gap = 1, caps = {} } = {}) {
+  fill(region, items, { walls = ['x0', 'z0'], tries = 400, maxFails = 60, gap = 1, caps = {}, y = 0 } = {}) {
     const all = (this.fillCounts ||= new Map());
     const [rx0, rz0, rx1, rz1] = region;
     const counts = new Map();
@@ -270,7 +273,7 @@ export class World {
           z = rr(this.rng, rz0 - w0[2], rz1 - w0[5]);
         }
         if (!(x === x) || !(z === z)) continue;
-        const wb = xformBox(lb, x, 0, z, rot);
+        const wb = xformBox(lb, x, y, z, rot);
         if (wb[0] < rx0 - 0.5 || wb[3] > rx1 + 0.5 || wb[2] < rz0 - 0.5 || wb[5] > rz1 + 0.5) continue;
         if (this.solids.hits(wb, 0.3)) continue;
         const pb = projBox(new THREE.Box3(new V3(wb[0], wb[1], wb[2]), new V3(wb[3], wb[4], wb[5])));
@@ -279,7 +282,7 @@ export class World {
       }
       if (!ok) { fails++; continue; }
       fails = 0;
-      this.putBuilt(b, info, ok.x, 0, ok.z, ok.rot, { kind: opt.kind || name }, name);
+      this.putBuilt(b, info, ok.x, y, ok.z, ok.rot, { kind: opt.kind || name }, name);
       counts.set(name, (counts.get(name) || 0) + 1);
       all.set(name, (all.get(name) || 0) + 1);
       placed++;
