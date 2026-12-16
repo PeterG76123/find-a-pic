@@ -36,9 +36,10 @@ const SERVICE = notTarget(['inTray', 'notepad', 'stickies', 'deskPhone', 'vaseFl
 
 const walkers = (n) => [['critter', 1.5, { jitter: P, max: n }], ['critterCarry', 0.6, { jitter: P, max: 1 }], ['trolleyShopper', 2, { jitter: 0.25, max: n }],
   ['critterStaffCarry', 0.6, { jitter: P, max: 1 }], ['critterUse_phone', 0.4, { face: 0.75, max: 1 }],
-  ['kidUse_teddy', 0.35, { face: 0.75, max: 1 }], ['kidUse_toyCar', 0.3, { face: 0.75, max: 1 }], ['kid', 0.6, { jitter: P, max: 1 }]];
+  ['kidUse_teddy', 0.35, { face: 0.75, max: 1 }], ['kidUse_toyCar', 0.3, { face: 0.75, max: 1 }], ['kid', 0.6, { jitter: P, max: 1 }],
+  ['trolleyFamily', 0.8, { jitter: 0.25, max: 1 }], ['pramParent', 0.5, { jitter: 0.25, max: 1 }]];
 const ZONE_FILL = {
-  aisle: [...walkers(3), ['critterUse_priceGun', 0.6, { face: 0.75, max: 1 }], ['shopBasket', 0.5, { jitter: P, max: 1 }], ['trolley', 1.2, { jitter: 0.3, max: 1, kind: 'trolley' }], ['critterStaff', 0.5, { jitter: P, max: 1 }], ['wetFloorSign', 0.2, { max: 1, jitter: 0.6 }], ['boxStack', 0.3, { max: 1, kind: 'boxStack' }]],
+  aisle: [...walkers(3), ['rollCage', 0.5, { jitter: 0.2, max: 1 }], ['cleaner', 0.25, { max: 1 }], ['critterUse_priceGun', 0.6, { face: 0.75, max: 1 }], ['shopBasket', 0.5, { jitter: P, max: 1 }], ['trolley', 1.2, { jitter: 0.3, max: 1, kind: 'trolley' }], ['critterStaff', 0.5, { jitter: P, max: 1 }], ['wetFloorSign', 0.2, { max: 1, jitter: 0.6 }], ['boxStack', 0.3, { max: 1, kind: 'boxStack' }]],
   produce: [...walkers(3), ['basketStack', 0.5, { max: 1 }], ['flowerBuckets', 0.6, { max: 1 }]],
   front: [...walkers(4), ['trolleyRow', 1, { max: 2, o: { n: 4 } }], ['basketStack', 1, { max: 2 }], ['gumball', 0.8, { max: 2 }], ['kiddieRide', 0.8, { max: 1 }],
     ['atm', 0.6, { max: 1, wall: 1 }], ['flowerBuckets', 0.6, { max: 1 }], ['plantBig', 0.6, { max: 2 }], ['promoStack', 0.8, { max: 2 }], ['bin', 0.5, { max: 2 }], ['groceryBag', 1, { jitter: P, max: 2 }]],
@@ -46,12 +47,12 @@ const ZONE_FILL = {
   back: [...walkers(3), ['critterStaff', 0.8, { jitter: P, max: 1 }], ['promoStack', 0.6, { max: 2 }], ['boxStack', 0.6, { max: 2, kind: 'boxStack' }]],
   outside: [['groceryBag', 0.6, { jitter: P, max: 1 }], ['critter', 1, { jitter: P, max: 2 }], ['trolleyShopper', 1.2, { jitter: P, max: 2 }], ['bicycle', 0.5, { max: 1 }], ['bin', 0.5, { max: 1 }], ['carParkTree', 0.4, { max: 1 }]],
 };
-const CAPS = { groceryBag: 10, shopBasket: 5, critterUse_priceGun: 4, kidUse_teddy: 3, kidUse_toyCar: 3, kid: 6, trolley: 8, trolleyShopper: 22, critterUse_phone: 3, trolleyRow: 2, basketStack: 3, gumball: 2, kiddieRide: 1, atm: 1, flowerBuckets: 2, promoStack: 6, cafeSet: 4,
+const CAPS = { trolleyFamily: 5, pramParent: 3, rollCage: 3, cleaner: 1, groceryBag: 10, shopBasket: 5, critterUse_priceGun: 4, kidUse_teddy: 3, kidUse_toyCar: 3, kid: 6, trolley: 8, trolleyShopper: 22, critterUse_phone: 3, trolleyRow: 2, basketStack: 3, gumball: 2, kiddieRide: 1, atm: 1, flowerBuckets: 2, promoStack: 6, cafeSet: 4,
   plantBig: 3, bin: 5, wetFloorSign: 2, boxStack: 4, critterStaff: 6, critterStaffCarry: 4, bicycle: 2, carParkTree: 2 };
 
 export const shopLevel = {
   id: 'shop',
-  version: 5,
+  version: 6,
   name: 'Supermarket',
   blurb: 'Long aisles, fridges, a deli, fruit and veg, checkouts and the car park outside.',
   targets: TYPES,
@@ -102,6 +103,10 @@ function buildScene(gl, seed) {
   w.keepClear(420, 70, 2960, 200);
   for (const x of [700, 1000, 1500, 2000, 2400]) if (lay() < 0.8) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 1400, P / 2 + (lay() < 0.5 ? P : 0));
   for (const x of [600, 1100, 1600, 2100, 2500]) if (lay() < 0.7) w.put('trolleyShopper', x + rr(lay, -40, 40), 0, 160, P / 2 + (lay() < 0.5 ? P : 0));
+  w.put('palletJack', 1060, 0, 185, P / 2);
+  w.put('sampleStand', 1560, 0, 330, 0);
+  for (const [x, z, c] of [[480, 430, C.green], [400, 110, C.orange], [1430, 250, C.red]]) w.put('bannerPole', x, 0, z, P / 4, { col: c });
+  onWallX('salePoster', 1580, 178, { w: 150 }); onWallX('salePoster', 380, 205, { w: 120 });
   // special-offer tables in the wide back aisle
   for (const x of [820, 1300]) w.put('offerTable', x, 0, 300, 0, { kind: 'display' });
   w.put('summerDisplay', 1820, 0, 330, 0);
@@ -139,6 +144,7 @@ function buildScene(gl, seed) {
 
   // ------------------------------------------------------------ checkouts
   for (const x of [900, 1150, 1400, 1650, 1900, 2150]) {
+    w.put('floorFeet', x - 70, 0, 1460, 0);
     w.put('checkout', x, 0, 1650, -P / 2);
     w.put('candyRack', x + 52, 0, 1580, -P / 2);
     if (lay() < 0.85) w.put('critterStaffSit', x, 0, 1795, P);
@@ -161,6 +167,9 @@ function buildScene(gl, seed) {
   w.put('flowerBuckets', 820, 0, FRONT + 100, 0);
   for (const x of [1000, 1560]) w.put('carParkTree', x, 0, FRONT + 90, 0);
   w.put('lampPost', 180, 0, FRONT + 150, 0);
+  w.put('dogTied', 900, 0, FRONT + 70, 0);
+  w.put('balloonArch', 660, 0, FRONT + 18, 0, { w: 250 });
+  w.put('critterGuard', 470, 0, 1900, P / 4);
 
   // ------------------------------------------------------------ fill the gaps
   const fill = (region, list, walls = [], tries = 200) => w.fill(region, ZONE_FILL[list], { walls, tries, caps: CAPS });

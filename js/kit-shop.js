@@ -754,3 +754,89 @@ def('wheelbarrow', (b, rng) => {
   b.sph(0, 58, 0, 30, C.brown, 4, 40);
   return {};
 });
+
+// ================================================================= people at work and play
+def('pramParent', (b, rng) => { // a parent pushing a pram with a baby in it
+  const c = pick(rng, [C.navy, C.red, C.teal, C.purple]);
+  for (const [x, z] of [[-18, -22], [18, -22], [-18, 30], [18, 30]]) b.at(x, 10, z, 0).rot(0, 0, P / 2).cyl(0, 0, -2, 2, 10, C.dark, 12).pop().pop();
+  b.box(-20, 20, -26, 20, 26, 34, C.greyD);
+  b.lathe('pram', [0.01, 0, 24, 0, 26, 20, 0.01, 22], c, 16); b.parts[b.parts.length - 1].m.premultiply(new M4().makeTranslation(0, 28, 8).multiply(new M4().makeScale(0.8, 1, 1.3)));
+  b.sph(0, 52, 30, 18, tint(c, -0.15), 16, 14); // hood
+  b.sph(0, 50, 12, 6, pick(rng, [C.tan, C.peach, C.pink, C.white]));
+  b.box(-12, 40, 0, 12, 48, 20, C.white);
+  b.tube([-16, 30, -26], [-16, 90, -44], 1.4, C.greyD, 6); b.tube([16, 30, -26], [16, 90, -44], 1.4, C.greyD, 6); b.tube([-16, 90, -44], [16, 90, -44], 1.6, C.greyD, 6);
+  b.at(0, 0, -72, 0); MODELS.critterPush(b, rng, {}); b.pop();
+  return { solids: [[-26, 0, -100, 26, 150, 42]] };
+});
+def('trolleyFamily', (b, rng) => { // a shopper with a child riding in the trolley seat
+  MODELS.trolley(b, rng, {});
+  b.at(0, 58, -33, 0); MODELS.kidSit(b, rng, {}); b.pop();
+  b.at(0, 0, -74, 0); MODELS.critterPush(b, rng, {}); b.pop();
+  return { tops: [], solids: [[-27, 0, -47, 27, 44, 41], [-24, 0, -100, 24, 150, -50], [-20, 44, -40, 20, 110, -20]] };
+});
+def('dogTied', (b, rng) => { // a dog waiting outside, tied to a post
+  b.cyl(0, 0, 0, 90, 3, C.greyD, 8); b.ringFlat(0, 60, 0, 4, 1, C.metal, 10);
+  b.curve('lead', [[3, 60, 0], [20, 40, 8], [34, 34, 16], [42, 40, 22]], 0.7, C.red, 10);
+  b.at(55, 0, 30, -0.8); MODELS.pupper(b, rng, {}); b.pop();
+  b.cyl(20, 40, 0, 6, 8, C.metal, 12); b.cyl(20, 40, 5, 6, 7, C.sky, 12); // water bowl
+  return { solids: [[-6, 0, -6, 6, 90, 6], [20, 0, 0, 90, 70, 70]] };
+});
+def('rollCage', (b, rng) => { // a cage trolley of boxes, pushed by staff
+  for (const [x, z] of [[-30, -24], [30, -24], [-30, 24], [30, 24]]) b.sph(x, 5, z, 5, C.dark);
+  b.box(-34, 8, -28, 34, 12, 28, C.greyD);
+  for (const x of [-34, 34]) for (const z of [-28, 28]) b.box(x - 1.2, 12, z - 1.2, x + 1.2, 160, z + 1.2, S.chrome);
+  for (let y = 30; y <= 160; y += 26) { b.box(-34, y - 1, -28, -32, y, 28, S.chrome); b.box(32, y - 1, -28, 34, y, 28, S.chrome); b.box(-34, y - 1, -28, 34, y, -26, S.chrome); }
+  for (let l = 0; l < 4; l++) for (let i = 0; i < 2; i++) if (rng() < 0.85) { const c = rng() < 0.6 ? C.card : pick(rng, PACK); b.box(-30 + i * 31, 12 + l * 34, -24, -2 + i * 31, 44 + l * 34, 24, c); b.box(-30 + i * 31, 26 + l * 34, 24, -2 + i * 31, 30 + l * 34, 24.3, C.cardD); }
+  b.at(0, 0, -70, 0); MODELS.critterStaff(b, rng, {}); b.pop();
+  return { solids: [[-36, 0, -96, 36, 162, 30]] };
+});
+def('palletJack', (b, rng) => {
+  MODELS.pallet(b, rng, { kind2: pick(rng, ['water', 'canPack']) });
+  for (const s of [-1, 1]) b.box(s * 30 - 8, 2, -50, s * 30 + 8, 6, 50, C.red);
+  b.box(-12, 0, 50, 12, 20, 66, C.red); b.tube([0, 20, 60], [0, 110, 80], 2, C.red, 6); b.box(-10, 108, 76, 10, 114, 84, C.dark);
+  b.at(0, 0, 110, P); MODELS.critterStaff(b, rng, {}); b.pop();
+  return { tops: [], solids: [[-62, 0, -52, 62, 120, 136]] };
+});
+def('mopBucket', (b, rng) => {
+  b.box(-22, 6, -16, 22, 36, 16, C.yellow); b.box(-20, 30, -14, 20, 36.2, 14, '#9fd3e8');
+  for (const [x, z] of [[-18, -12], [18, -12], [-18, 12], [18, 12]]) b.sph(x, 3, z, 3, C.dark);
+  b.box(8, 36, -14, 22, 46, 14, C.greyD);
+  return {};
+});
+def('cleaner', (b, rng) => { // staff mopping, with a bucket and a wet floor sign
+  b.at(0, 0, 0, 0); MODELS.critterStaff(b, rng, {}); b.pop();
+  b.tube([22, 40, 18], [30, 0, 44], 1.4, C.woodL, 6); b.box(18, 0, 38, 44, 4, 52, C.white);
+  for (let i = 0; i < 4; i++) b.sph(rr(rng, 10, 60), 0.2, rr(rng, 40, 90), rr(rng, 10, 18), '#cfeaf7', 0.2, rr(rng, 8, 14), 10, 5);
+  b.at(-50, 0, 30, 0.4); MODELS.mopBucket(b, rng, {}); b.pop();
+  b.at(60, 0, -30, -0.6); MODELS.wetFloorSign(b, rng, {}); b.pop();
+  return { solids: [[-75, 0, -50, 80, 140, 70]] };
+});
+def('sampleStand', (b, rng) => { // free samples: a little table, a tray of bites on sticks, a sign
+  b.box(-40, 0, -25, 40, 80, 25, C.red); b.box(-42, 80, -27, 42, 84, 27, C.white);
+  b.cyl(-10, 5, 84, 86, 16, C.metal, 16);
+  for (let i = 0; i < 9; i++) { const x = -18 + (i % 3) * 8, z = -3 + Math.floor(i / 3) * 8; b.box(x - 2, 86, z - 2, x + 2, 90, z + 2, pick(rng, [C.butter, C.tan, '#f08a8a'])); b.tube([x, 90, z], [x, 96, z], 0.3, C.woodL, 4); }
+  b.cyl(30, -20, 84, 120, 1, C.greyD, 6); b.box(16, 112, -22, 44, 132, -19, C.yellow); b.box(20, 116, -19, 40, 128, -18.6, C.red);
+  b.at(0, 0, -55, 0); MODELS.critterStaff(b, rng, {}); b.pop();
+  return { tops: [[-40, 40, 12, 25, 84, 0.8, 'display', 2]], solids: [[-42, 0, -27, 42, 84, 27], [14, 84, -24, 46, 134, -16], [-24, 0, -80, 24, 150, -28]] };
+});
+def('bannerPole', (b, rng, o = {}) => {
+  const c = o.col || pick(rng, [C.red, C.blue, C.green, C.orange, C.purple]);
+  b.cyl(0, 0, 0, 4, 22, C.greyD, 14); b.cyl(0, 0, 4, 250, 2, C.greyD, 8);
+  b.box(2, 150, -1, 72, 245, 1, c); b.box(10, 210, 1, 64, 232, 1.4, C.white); b.box(10, 170, 1, 50, 190, 1.4, C.yellow);
+  b.box(2, 244, -2, 74, 248, 2, C.greyD);
+  return { solids: [[-24, 0, -24, 76, 250, 24]] };
+});
+def('salePoster', (b, rng, o = {}) => { // big poster on a wall
+  const w = o.w || 160, c = pick(rng, [C.red, C.orange, C.blue, C.green]);
+  b.box(-w / 2, 0, 0, w / 2, 100, 2, c);
+  b.box(-w / 2 + 10, 55, 2, w / 2 - 10, 90, 2.4, C.white);
+  for (let i = 0; i < 3; i++) b.box(-w / 2 + 18 + i * (w - 36) / 3, 62, 2.4, -w / 2 + 12 + (i + 1) * (w - 36) / 3, 83, 2.8, c);
+  b.sph(-w / 4, 28, 2.5, 18, C.yellow, 18, 0.5, 14, 8); b.box(0, 15, 2, w / 2 - 12, 40, 2.6, C.white);
+  return { solids: [[-w / 2, 0, 0, w / 2, 100, 3]] };
+});
+def('balloonArch', (b, rng, o = {}) => { // clusters of party balloons on each side of the doors
+  const w = o.w || 220;
+  for (const s of [-1, 1]) { b.cyl(s * w / 2, 0, 0, 8, 14, C.greyD, 10); for (let i = 0; i < 12; i++) { const t = i / 11, y = 10 + t * 200; b.sph(s * (w / 2 - t * 30) + rr(rng, -8, 8), y, rr(rng, -6, 6), 14, pick(rng, [C.red, C.yellow, C.blue, C.white]), 16, 14); } }
+  return { solids: [[-w / 2 - 20, 0, -20, -w / 2 + 50, 220, 20], [w / 2 - 50, 0, -20, w / 2 + 20, 220, 20]] };
+});
+def('floorFeet', (b, rng) => { for (let i = 0; i < 4; i++) { const z = -60 + i * 40; b.box(-12, 0, z - 9, -3, 0.3, z + 9, C.yellow); b.box(3, 0, z - 9, 12, 0.3, z + 9, C.yellow); } return { tops: [], solids: [] }; });

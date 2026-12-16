@@ -348,6 +348,7 @@ def('critterDoctor', (b, rng, o) => critter(b, rng, 'stand', { ...o, coat: true 
 def('critterDoctorSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, coat: true }));
 def('critterSurgeon', (b, rng, o) => critter(b, rng, 'stand', { ...o, scrubs: '#5aa58a', mask: true }));
 def('critterStaff', (b, rng, o) => critter(b, rng, 'stand', { ...o, apron: true }));
+def('critterGuard', (b, rng, o) => critter(b, rng, 'stand', { ...o, scrubs: '#2f3b55' }));
 def('critterStaffSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, apron: true }));
 def('critterStaffCarry', (b, rng, o) => critter(b, rng, 'carry', { ...o, apron: true }));
 def('santaSit', (b, rng, o) => critter(b, rng, 'sit', { ...o, santa: true }));
