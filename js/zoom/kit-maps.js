@@ -116,9 +116,11 @@ def('cn_camper', (b, rng) => {
 // A shining gold statue of a hero on a plinth, about 6 tall.
 def('cn_statue', (b, rng) => {
   const g = '#f2c230', gd = '#d9a514';
-  b.box(-1.3, 0, -1.3, 1.3, 1.4, 1.3, pick(rng, [C.greyL, C.cream, C.white]));
-  b.box(-1.5, 0, -1.5, 1.5, 0.4, 1.5, C.grey);
-  b.box(-0.7, 0.6, 1.28, 0.7, 1.0, 1.34, gd);
+  b.box(-1.4, 0, -1.4, 1.4, 1.0, 1.4, pick(rng, [C.greyL, C.cream, C.white]));
+  b.box(-1.6, 0, -1.6, 1.6, 0.35, 1.6, C.grey);
+  b.box(-0.7, 0.45, 1.38, 0.7, 0.8, 1.44, gd);
+  // the hero, drawn big on its plinth
+  b.push(new M4().makeTranslation(0, 1.0, 0).multiply(new M4().makeScale(1.45, 1.45, 1.45)).multiply(new M4().makeTranslation(0, -1.4, 0)));
   b.capsule([-0.3, 1.5, 0], [-0.3, 2.9, 0], 0.26, g); b.capsule([0.3, 1.5, 0], [0.3, 2.9, 0], 0.26, g);
   b.sph(0, 3.5, 0, 0.75, g, 0.95, 0.6);
   b.sph(0, 4.85, 0, 0.55, g);
@@ -127,7 +129,9 @@ def('cn_statue', (b, rng) => {
   b.tube([1.0, 5.4, 0.1], [1.05, 6.4, 0.1], 0.09, gd, 6); b.cone(1.05, 0.1, 6.4, 7.0, 0.3, 0.02, gd, 7); // a torch with a flame
   b.sph(1.05, 6.7, 0.1, 0.28, C.orange);
   b.cone(0, 0, 5.3, 5.8, 0.5, 0.15, gd, 7);
-  b.glow(); for (const [x, y] of [[-1.3, 5.6], [1.6, 4.4], [-1.0, 2.2]]) b.sph(x, y, 0.6, 0.14, C.white); b.glow(false);
+  b.box(-0.75, 1.4, -0.35, 0.75, 1.55, 0.35, gd);
+  b.pop();
+  b.glow(); for (const [x, y] of [[-1.6, 7.0], [2.0, 5.6], [-1.3, 3.0]]) b.sph(x, y, 0.8, 0.16, C.white); b.glow(false);
   return {};
 });
 // A racing car with a big number and a wing (front along +x), about 6 long.
@@ -171,7 +175,12 @@ def('cn_dragon', (b, rng) => {
   for (const s of [-1, 1]) for (const x of [-0.8, 0.8]) b.capsule([x, 0.9, s * 0.8], [x, 0.2, s * 0.9], 0.32, col);
   b.curve('cnDragonTail', [[-1.4, 1.7, 0], [-2.6, 1.2, 0.3], [-3.4, 1.5, 0], [-3.8, 2.3, -0.2]], 0.3, col, 12);
   b.cone(-3.85, -0.2, 2.2, 2.9, 0.4, 0.02, belly, 6);
-  for (const s of [-1, 1]) b.push(new M4().makeTranslation(-0.2, 3.0, s * 0.7).multiply(new M4().makeRotationX(s * -0.6))).profile('cnWing', [0, 0, -1.6, 2.4, -0.6, 1.6, 0.2, 2.6, 0.7, 1.2], -0.05, 0.05, tint(col, 0.3)).pop();
+  for (const s of [-1, 1]) {
+    b.push(new M4().makeTranslation(-0.2, 2.9, s * 0.75).multiply(new M4().makeRotationX(s * -0.95)));
+    b.profile('cnBatWing', [0.6, 0, 1.2, 1.4, 0.9, 3.4, 0.2, 2.6, -0.5, 3.1, -1.0, 2.2, -1.8, 2.5, -1.6, 1.3, -0.6, 0.2], -0.06, 0.06, tint(col, 0.35));
+    for (const [x, y] of [[0.9, 3.4], [-0.5, 3.1], [-1.8, 2.5]]) b.tube([0.2, 0.2, 0], [x, y, 0], 0.09, tint(col, -0.2), 5);
+    b.pop();
+  }
   for (let i = 0; i < 4; i++) b.cone(-0.6 + i * 0.6, 0, 3.0 + Math.sin(i) * 0.2, 3.6, 0.25, 0.02, C.butter, 5);
   b.glow(); b.sph(3.9, 4.5, 0, 0.32, C.greyL); b.sph(4.4, 4.8, 0, 0.24, C.greyL); b.glow(false);
   return {};

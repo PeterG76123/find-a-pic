@@ -15,7 +15,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && url.pathname === '/save') {
       const rel = url.searchParams.get('path') || '';
-      if (!/^(layouts\/[\w-]+\.json|icon-\d+\.png)$/.test(rel)) { res.writeHead(400); res.end('bad path'); return; }
+      if (!/^(layouts\/[\w-]+\.json|icon-\d+\.png|review\/[\w-]+\.png)$/.test(rel)) { res.writeHead(400); res.end('bad path'); return; }
       const chunks = []; for await (const c of req) chunks.push(c);
       const file = join(root, rel);
       await mkdir(dirname(file), { recursive: true });

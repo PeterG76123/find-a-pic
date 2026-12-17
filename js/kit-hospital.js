@@ -19,11 +19,18 @@ TARGET_INFO.grapes = { label: 'Bunches of grapes', icon: { rot: 0.5 } };
 TARGET_INFO.getWellCard = { label: 'Get-well cards', icon: { rot: 0.785 } };
 TARGET_INFO.vaseFlowers = TARGET_INFO.vaseFlowers || { label: 'Flower vases', icon: { rot: 0.785 } };
 
+// A doctor's stethoscope lying flat: two metal ear tubes with black ear tips joining in a Y,
+// one coloured tube winding down to the round chest piece. About 22 long.
 def('stethoscope', (b, rng) => {
-  const col = pick(rng, [C.blue, C.red, C.purple, C.teal, C.pink]);
-  b.curve('steth', [[-5, 0.6, -6], [-6, 0.6, 0], [-3, 0.6, 5], [2, 0.6, 6], [5, 0.6, 2], [4, 0.6, -3], [1, 0.6, -6], [-2, 0.6, -9]], 0.6, col, 20);
-  b.cyl(-2.5, -10.5, 0, 1.6, 2.4, C.metal, 12); b.cyl(-2.5, -10.5, 1.6, 2, 1.8, C.greyL, 12);
-  for (const s of [-1, 1]) { b.tube([-5 + s * 0, 0.6, -6], [-5 + s * 3, 0.6, -11], 0.35, C.metal, 6); b.sph(-5 + s * 3, 0.8, -11.6, 0.8, C.dark); }
+  const col = pick(rng, [C.blue, C.red, C.purple, C.teal, C.pink]), y = 0.6;
+  for (const s of [-1, 1]) {
+    b.curve('stethEar' + s, [[s * 3.4, y, -11], [s * 3.0, y, -8.5], [s * 1.6, y, -6.2], [0, y, -4.6]], 0.32, C.metal, 12);
+    b.sph(s * 3.5, y + 0.25, -11.5, 0.75, C.dark);
+  }
+  b.sph(0, y, -4.6, 0.6, C.metal);
+  b.curve('stethTube', [[0, y, -4.6], [-1.8, y, -1.5], [-2.6, y, 2.5], [-0.5, y, 6], [3.5, y, 6.2], [5.2, y, 3.0], [4.6, y, 0.6]], 0.55, col, 26);
+  b.tube([4.6, y, 0.6], [4.6, y, -0.6], 0.42, C.metal, 8);
+  b.cyl(4.6, -2.4, 0, 1.3, 2.6, C.metal, 18); b.cyl(4.6, -2.4, 1.3, 1.6, 2.15, C.greyL, 18); b.cyl(4.6, -2.4, 1.6, 1.7, 1.3, C.white, 14);
   return {};
 });
 def('clipboard', (b, rng) => {

@@ -112,34 +112,40 @@ def('robot', (b, rng) => {
   return { face: true };
 });
 
-// A dog in a space suit with a round glass bubble helmet, about 5 units long.
+// A space dog (front along +x), about 5 long: a furry pup in a little space vest with an air
+// tank, floppy ears, a big head with goggles up and an antenna, and a wagging tail.
 def('spaceDog', (b, rng) => {
-  const fur = pick(rng, [C.tan, C.brown, '#f3e2c4', C.wood, '#c98a5a', C.cream]);
-  const suit = pick(rng, [C.white, C.orange, C.sky, C.red, C.lime]);
-  const ear = tint(fur, -0.3);
-  b.capsule([-1.3, 1.6, 0], [1.1, 1.7, 0], 0.95, suit);
-  b.box(-1.0, 2.35, -0.7, 0.4, 2.95, 0.7, pick(rng, [C.greyL, C.red, C.blue]));
-  for (const [x, s] of [[-1.3, -1], [-1.3, 1], [1.0, -1], [1.0, 1]]) { b.capsule([x, 1.3, s * 0.5], [x + 0.1, 0.3, s * 0.55], 0.3, suit); b.sph(x + 0.15, 0.22, s * 0.55, 0.34, fur, 0.3, 0.3); }
-  b.capsule([-2.2, 1.9, 0], [-3.0, 2.9, 0], 0.2, fur);
-  // the head, looking out of the front
+  const fur = pick(rng, [C.tan, '#d9a06a', '#f3e2c4', C.wood, '#c98a5a', C.cream]);
+  const suit = pick(rng, [C.orange, C.sky, C.red, C.lime, C.purple]);
+  const ear = tint(fur, -0.35);
+  // body and legs
+  b.sph(0, 1.5, 0, 1.55, fur, 0.85, 0.8, 14, 10);
+  for (const [x, s] of [[-0.9, -1], [-0.9, 1], [0.9, -1], [0.9, 1]]) { b.capsule([x, 1.2, s * 0.45], [x, 0.3, s * 0.5], 0.28, fur); b.sph(x + 0.12, 0.22, s * 0.5, 0.32, suit, 0.24, 0.3); }
+  // the vest and its air tank
+  b.sph(0.1, 1.6, 0, 1.25, suit, 0.92, 0.88, 14, 10);
+  b.capsule([-0.7, 2.55, 0], [0.5, 2.55, 0], 0.32, C.greyL);
+  b.box(0.75, 1.75, 0.82, 1.15, 2.05, 0.9, C.yellow);
+  // tail up and wagging
+  b.curve('sdTail', [[-1.4, 1.8, 0], [-2.0, 2.4, 0.2], [-2.1, 3.1, 0.4]], 0.2, fur, 8);
+  // head: round with a snout, looking out of the front
   b.inkGroup();
-  b.sph(2.0, 2.75, 0, 0.95, fur, 0.9, 0.9);
-  b.sph(2.85, 2.55, 0, 0.55, fur, 0.42, 0.48);
+  b.sph(1.75, 2.75, 0, 1.05, fur);
+  b.sph(2.6, 2.5, 0, 0.6, tint(fur, 0.15), 0.45, 0.52);
   b.inkGroup(false);
-  b.sph(3.35, 2.68, 0, 0.18, C.ink);
+  b.sph(3.12, 2.62, 0, 0.2, C.ink);
+  b.capsule([2.85, 2.05, 0.05], [2.95, 1.85, 0.1], 0.13, C.pink);
   for (const s of [-1, 1]) {
-    b.sph(2.65, 3.05, s * 0.45, 0.14, C.ink); b.sph(2.75, 3.1, s * 0.5, 0.05, C.white);
-    b.capsule([1.7, 3.35, s * 0.6], [1.6, 2.5, s * 1.0], 0.22, ear);
+    b.sph(2.45, 3.1, s * 0.48, 0.17, C.ink); b.sph(2.57, 3.16, s * 0.53, 0.06, C.white);
+    b.push(new M4().makeTranslation(1.55, 3.3, s * 0.85).multiply(new M4().makeRotationX(s * 0.5))).sph(0, -0.45, 0, 0.32, ear, 0.75, 0.2).pop();
   }
-  b.capsule([3.0, 2.25, 0.1], [3.1, 1.95, 0.15], 0.12, C.pink);
-  // space goggles pushed up on its head, and a little antenna
-  b.tube([2.0, 3.55, -0.75], [2.0, 3.55, 0.75], 0.16, C.greyD, 8);
-  for (const z of [-0.4, 0.4]) { b.ring(2.35, 3.5, z, 0.25, 0.08, C.greyD, 10); b.sph(2.4, 3.5, z, 0.2, C.sky, 0.08, 0.2); }
-  b.tube([1.7, 3.6, 0], [1.4, 4.5, 0], 0.06, C.greyD, 6);
-  b.sph(1.38, 4.6, 0, 0.22, C.red);
-  b.ring(1.45, 2.6, 0, 0.9, 0.16, pick(rng, [C.greyL, C.yellow, C.metal]), 16);
-  b.parts[b.parts.length - 1].m.multiply(new M4().makeRotationY(Math.PI / 2));
-  return { face: true };
+  // space goggles pushed up, and an antenna with a light
+  b.tube([1.6, 3.7, -0.8], [1.6, 3.7, 0.8], 0.14, C.greyD, 8);
+  for (const z of [-0.4, 0.4]) { b.ring(1.95, 3.65, z, 0.27, 0.08, C.greyD, 10); b.sph(2.0, 3.65, z, 0.21, C.sky, 0.08, 0.21); }
+  b.tube([1.4, 3.75, 0], [1.1, 4.7, 0], 0.06, C.greyD, 6);
+  b.sph(1.08, 4.82, 0, 0.24, C.red);
+  // a collar with a star tag
+  b.ring(2.15, 2.0, 0, 0.75, 0.14, pick(rng, [C.yellow, C.metal]), 16); b.parts[b.parts.length - 1].m.multiply(new M4().makeRotationY(Math.PI / 2)).multiply(new M4().makeRotationX(0.5));
+  return {};
 });
 
 // A cartoon rocket, about 10 units from flame tip to nose, standing on +y.

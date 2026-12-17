@@ -13,8 +13,8 @@ const SOFT = [C.butter, C.mint, C.rose, C.sky, C.lilac, C.peach, C.cream];
 // ================================================================= things to find
 TARGET_INFO.remote = { label: 'TV remotes', icon: { rot: 0.5 } };
 TARGET_INFO.yarnBall = { label: 'Balls of wool', icon: { rot: 0.5 } };
-TARGET_INFO.gameController = { label: 'Game controllers', icon: { rot: 0.3 } };
-TARGET_INFO.slipper = { label: 'Slippers', icon: { rot: 0.6 } };
+TARGET_INFO.gameController = { label: 'Game controllers', icon: { rot: 0.9 } };
+TARGET_INFO.slipper = { label: 'Slippers', icon: { rot: 2.2 } };
 TARGET_INFO.toothbrush = { label: 'Toothbrushes', icon: { rot: 0.5 } };
 TARGET_INFO.specs = { label: 'Reading glasses', icon: { rot: 0.785 } };
 TARGET_INFO.oddSock = { label: 'Odd socks', icon: { rot: 0.4 } };
@@ -28,23 +28,32 @@ def('yarnBall', (b, rng) => {
   if (rng() < 0.6) { b.tube([-6, 9, -3], [6, 3, 4], 0.45, C.woodL, 6); b.tube([-5, 3, 5], [6, 9, -4], 0.45, C.woodL, 6); }
   return {};
 });
+// A game controller (front +z), about 15 wide: a rounded body with two grips curving down,
+// a cross pad, four coloured buttons, two thumb sticks and shoulder buttons.
 def('gameController', (b, rng) => {
-  const c = pick(rng, [C.red, C.blue, C.purple, C.teal, C.lime]);
-  b.box(-6, 0, -3.5, 6, 2.6, 3.5, c);
-  for (const s of [-1, 1]) b.sph(s * 6, 1.3, 1.5, 3.2, c, 1.5, 4.2, 10, 6);
-  for (const s of [-1, 1]) { b.cyl(s * 3.4, 1.6, 2.6, 3.6, 1.1, C.greyD, 8); b.cyl(s * 3.4, 1.6, 3.6, 3.9, 1.3, C.greyD, 8); }
-  b.box(-6.8, 2.6, -1.2, -5.2, 3.1, 0.2, C.greyD);
-  b.box(-6.6, 2.6, -1.3, -5.4, 3.0, 0.3, C.greyD);
-  const bc = [C.red, C.yellow, C.green, C.blue];
-  [[6, -1], [7, 0], [6, 0.9], [5, 0]].forEach(([x, z], i) => b.cyl(x, z - 0.6, 2.6, 3.2, 0.5, bc[i], 6));
+  const c = pick(rng, [C.red, C.blue, C.purple, C.teal, C.lime, C.white]), dk = c === C.white ? C.greyD : tint(c, -0.35);
+  b.inkGroup();
+  b.sph(0, 1.9, -0.4, 5.6, c, 1.7, 3.0, 18, 10);
+  for (const s of [-1, 1]) b.push(new M4().makeTranslation(s * 4.3, 1.5, 2.2).multiply(new M4().makeRotationY(s * 0.45))).sph(0, 0, 0, 2.3, c, 1.6, 3.6, 14, 8).pop();
+  b.inkGroup(false);
+  b.box(-5.6, 3.4, -1.3, -4.9, 3.95, 0.9, C.dark); b.box(-6.35, 3.4, -0.55, -4.15, 3.95, 0.15, C.dark);
+  const bc = [C.green, C.red, C.blue, C.yellow];
+  [[4.9, -1.2], [5.9, -0.2], [4.9, 0.8], [3.9, -0.2]].forEach(([x, z], i) => b.sph(x, 3.6, z, 0.55, bc[i], 0.4, 0.55));
+  for (const x of [-2.0, 2.0]) { b.cyl(x, 1.4, 3.2, 3.9, 1.05, dk, 12); b.cyl(x, 1.4, 3.9, 4.4, 0.9, C.greyD, 12); }
+  b.box(-0.9, 3.5, -1.6, -0.2, 3.65, -1.1, C.greyL); b.box(0.2, 3.5, -1.6, 0.9, 3.65, -1.1, C.greyL);
+  for (const s of [-1, 1]) b.box(s * 4.6 - 1.4, 2.3, -3.6, s * 4.6 + 1.4, 3.1, -2.7, dk);
   return {};
 });
+// A fluffy house slipper (front +z), about 22 long: a thick sole, a soft closed toe, the
+// opening at the heel with its pale lining, and a pom-pom on top.
 def('slipper', (b, rng) => {
   const c = pick(rng, [C.pink, C.sky, C.lilac, C.red, C.teal, C.lime]);
-  b.at(0, 0, 0, 0).sph(0, 1.8, 0, 5, tint(c, -0.15), 1.8, 11, 12, 6).pop();
-  b.sph(0, 3.4, 4, 4.8, c, 3.8, 6, 12, 8);
-  b.sph(0, 2.6, -4, 4.4, C.white, 1, 6.5, 10, 6);
-  if (rng() < 0.5) { b.sph(-2, 7, 7, 1.6, c); b.sph(2, 7, 7, 1.6, c); b.sph(-1.5, 6.5, 9.4, 0.5, C.ink, 0.5, 0.3, 6, 4); b.sph(1.5, 6.5, 9.4, 0.5, C.ink, 0.5, 0.3, 6, 4); }
+  b.cyl(0, 0, 0, 1.4, 4.3, tint(c, -0.3), 18, 10.5);
+  b.cyl(0, 0, 1.4, 1.9, 4.1, C.cream, 18, 10.2);
+  b.sph(0, 1.9, 4.4, 4.2, c, 3.2, 5.2, 16, 10); // the toe, closed over the front
+  b.cyl(0, -4.6, 1.9, 2.2, 3.4, tint(c, 0.6), 16, 4.4); // the soft lining at the open heel
+  b.box(-4.0, 1.9, -0.9, 4.0, 3.4, 0.0, c); // the edge of the toe cover
+  b.sph(0, 5.0, 7.0, 1.4, C.white, 1.2, 1.4, 10, 8);
   return {};
 });
 def('toothbrush', (b, rng) => {

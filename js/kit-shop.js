@@ -19,7 +19,7 @@ const PACK = [C.red, C.blue, C.yellow, C.green, C.orange, C.purple, C.teal, C.pi
 TARGET_INFO.carKeys = { label: 'Car keys', icon: { rot: 0.4 } };
 TARGET_INFO.wallet = { label: 'Wallets', icon: { rot: 0.5 } };
 TARGET_INFO.sunglasses = { label: 'Sunglasses', icon: { rot: 0.785 } };
-TARGET_INFO.umbrellaSmall = { label: 'Umbrellas', icon: { rot: -0.6 } };
+TARGET_INFO.umbrellaSmall = { label: 'Umbrellas', icon: { rot: 0.4 } };
 TARGET_INFO.priceGun = { label: 'Price guns', icon: { rot: 0.5 } };
 
 def('carKeys', (b, rng) => {
@@ -56,16 +56,21 @@ def('sunglasses', (b, rng) => {
   b.box(-0.9, 1.0, -0.4, 0.9, 1.5, 0.4, fr);
   return { face: true };
 });
-def('umbrellaSmall', (b, rng) => { // a folded umbrella lying down, with a hook handle
-  const col = pick(rng, [C.red, C.blue, C.purple, C.yellow, C.green, C.pink]);
+// A folded umbrella lying down (along x): gathered canopy with fold ridges and a strap, a
+// pointed tip and a big curved wooden handle. About 32 long.
+def('umbrellaSmall', (b, rng) => {
+  const col = pick(rng, [C.red, C.blue, C.purple, C.yellow, C.green, C.pink]), strap = col === C.yellow ? C.navy : C.yellow;
   b.push(new M4().makeTranslation(0, 2.6, 0).multiply(new M4().makeRotationZ(-P / 2)));
-  b.cone(0, 0, -12, 10, 2.6, 0.6, col, 10);
-  b.cyl(0, 0, 10, 13, 0.4, C.metal, 6);
-  b.cyl(0, 0, -14, -12, 1.2, C.dark, 8);
-  b.ringFlat(0, 2, 0, 2.8, 0.25, tint(col, -0.2), 10);
+  b.lathe('umbFold', [0.25, 11, 0.9, 8, 1.6, 3, 2.2, -3, 2.6, -8, 2.3, -10.6, 1.4, -11.4, 0.4, -11.6], col, 16);
+  // a frilly hem where the canopy is gathered, and pale stripes on the fabric
+  b.inkGroup(); for (let k = 0; k < 3; k++) b.cyl(0, 0, 3 - k * 4.2, 3.6 - k * 4.2, 1.75 + k * 0.32, tint(col, 0.45), 14); b.inkGroup(false);
+  b.cyl(0, 0, -0.6, 0.6, 1.95, strap, 14);
+  b.sph(1.9, 0, 0, 0.45, C.white);
+  b.cyl(0, 0, 11, 14, 0.32, C.metal, 6); b.sph(0, 14.2, 0, 0.42, C.metal);
   b.pop();
-  b.tube([-14, 2.6, 0], [-19, 2.6, 0], 0.9, C.woodD, 8);
-  b.at(-19, 2.6, 2, 0).rot(P / 2, 0, 0).arc(0, 0, 0, 2.1, 0.9, C.woodD, P, P / 2).pop().pop();
+  b.tube([-11.5, 2.6, 0], [-16, 2.6, 0], 0.5, C.metal, 6);
+  b.tube([-16, 2.6, 0], [-20, 2.6, 0], 1.0, C.woodD, 8);
+  b.at(-20, 2.6, -2.6, 0).rot(Math.PI / 2, 0, 0).arc(0, 0, 0, 2.6, 1.0, C.woodD, Math.PI, Math.PI / 2).pop().pop();
   return {};
 });
 def('priceGun', (b, rng) => { // a label gun: chunky body, grip, a roll of stickers

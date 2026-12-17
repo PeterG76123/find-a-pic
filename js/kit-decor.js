@@ -477,17 +477,23 @@ def('piggyBank', (b, rng) => {
   return { face: true };
 });
 
+// A chunky toy car (front along +z), about 16 long: a rounded body, a bubble cabin with
+// windows, fat wheels with white hubs, headlights and a number on the door.
 def('toyCar', (b, rng) => {
-  const col = pick(rng, BRIGHT);
-  b.box(-4, 1.6, -8, 4, 4.6, 8, col);
-  b.box(-3.6, 4.6, -4, 3.6, 7.4, 3, tint(col, 0.15));
-  b.box(-3.7, 4.9, 3, 3.7, 7, 3.2, C.sky); b.box(-3.7, 4.9, -4.2, 3.7, 7, -4, C.sky);
-  for (const x of [-4.2, 4.2]) for (const z of [-5, 5]) {
-    b.push(new M4().makeTranslation(x, 2, z).multiply(new M4().makeRotationZ(P / 2)));
-    b.cyl(0, 0, -1, 1, 2, C.ink, 14); b.cyl(0, 0, x > 0 ? 1 : -1.1, x > 0 ? 1.1 : -1, 1, C.metal, 10);
+  const col = pick(rng, BRIGHT), trim = col === C.white ? C.red : C.white;
+  b.sph(0, 3.4, 0, 4.4, col, 2.0, 8.2, 18, 10);
+  b.sph(0, 5.2, -0.8, 3.4, col, 2.5, 4.4, 16, 10);
+  for (const s of [-1, 1]) b.patch(0, 5.2, -0.8, [3.4, 2.5, 4.4], [s, 0.45, 0.15], 0.55, C.glass, 10);
+  b.patch(0, 5.2, -0.8, [3.4, 2.5, 4.4], [0, 0.55, 1], 0.6, C.glass, 10);
+  b.patch(0, 5.2, -0.8, [3.4, 2.5, 4.4], [0, 0.5, -1], 0.55, C.glass, 10);
+  for (const x of [-4.1, 4.1]) for (const z of [-4.8, 4.8]) {
+    b.push(new M4().makeTranslation(x, 2.3, z).multiply(new M4().makeRotationZ(P / 2)));
+    b.cyl(0, 0, -1.3, 1.3, 2.3, C.ink, 16); b.cyl(0, 0, x > 0 ? 1.3 : -1.42, x > 0 ? 1.42 : -1.3, 1.1, C.white, 12);
     b.pop();
   }
-  b.box(-3, 2.8, 8, -1.6, 3.8, 8.2, C.yellow); b.box(1.6, 2.8, 8, 3, 3.8, 8.2, C.yellow);
+  for (const s of [-1, 1]) { b.sph(s * 2.4, 3.6, 7.9, 0.75, C.yellow); b.sph(s * 2.6, 3.6, -7.9, 0.6, C.red); }
+  b.box(-3.6, 1.8, 7.6, 3.6, 2.6, 8.4, trim); b.box(-3.6, 1.8, -8.4, 3.6, 2.6, -7.6, trim);
+  for (const s of [-1, 1]) b.cyl(s * 4.3, 0.6, 3.2, 3.3, 1.2, trim, 12);
   return {};
 });
 

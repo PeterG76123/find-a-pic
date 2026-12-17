@@ -1,6 +1,6 @@
 // Offline play: keeps every file of the game (and the level layouts) on the device, so it
 // runs with no connection. tools/stamp.mjs fills in VERSION and FILES on every deploy.
-const VERSION = 'fa22334f726c';
+const VERSION = '02629ae35b9b';
 const FILES = [
   "./index.html",
   "./css/style.css",
@@ -13,15 +13,15 @@ const FILES = [
   "./js/editstore.js?v=ea95e64c3d",
   "./js/gl.js?v=e3d1e3c5bd",
   "./js/kit-critters.js?v=abd1c06793",
-  "./js/kit-decor.js?v=de5922e5b1",
+  "./js/kit-decor.js?v=4a723fbe25",
   "./js/kit-furn.js?v=39bc52a901",
   "./js/kit-groups.js?v=9eb5811984",
-  "./js/kit-home.js?v=692827e31b",
-  "./js/kit-hospital.js?v=233f2014f1",
-  "./js/kit-planet.js?v=02bef1a8da",
-  "./js/kit-school.js?v=888213051a",
-  "./js/kit-shop.js?v=36de427c76",
-  "./js/kit-space.js?v=03d8e45db3",
+  "./js/kit-home.js?v=a21c3e127a",
+  "./js/kit-hospital.js?v=b4885bdbea",
+  "./js/kit-planet.js?v=17b9e614a6",
+  "./js/kit-school.js?v=f1633d117c",
+  "./js/kit-shop.js?v=7458d8cf42",
+  "./js/kit-space.js?v=6bd3d1e1f3",
   "./js/kit-xmas.js?v=573bf28829",
   "./js/kit.js?v=5852f0c75e",
   "./js/layout.js?v=25ba6e959c",
@@ -45,9 +45,9 @@ const FILES = [
   "./js/zoom/house.js?v=04f1adecdc",
   "./js/zoom/kit-atom.js?v=22082f1222",
   "./js/zoom/kit-cell.js?v=0d67de1172",
-  "./js/zoom/kit-city.js?v=dd153a9078",
-  "./js/zoom/kit-house.js?v=e30f5f31a5",
-  "./js/zoom/kit-maps.js?v=fc989807b0",
+  "./js/zoom/kit-city.js?v=20e9183ff2",
+  "./js/zoom/kit-house.js?v=bdabf9a534",
+  "./js/zoom/kit-maps.js?v=152ef2d752",
   "./js/zoom/maps.js?v=3f46709121",
   "./js/zoom/molecule.js?v=fdd39909f0",
   "./js/zoom/person.js?v=1cbf1ca4fb",

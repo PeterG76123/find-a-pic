@@ -144,30 +144,40 @@ def('lighthouse', (b, rng) => {
   return {};
 });
 
-// A whale surfacing, about 11 units long (the sea hides its lower half).
+// A cartoon whale surfacing (front along +x), about 13 long: a smooth tapering body with a
+// pale grooved belly, long flippers, a little dorsal fin, wide tail flukes and a spout.
 def('whale', (b, rng) => {
-  const col = pick(rng, [C.slate, C.purple, '#8a7fb8', C.greyD, '#6f8fb0']);
-  const belly = tint(col, 0.55);
-  b.inkGroup();
-  b.sph(0, 0.2, 0, 5.0, col, 1.9, 2.3, 18, 12);
-  b.sph(3.2, 0.5, 0, 2.3, col, 2.0, 2.2, 14, 10);
-  b.inkGroup(false);
-  b.patch(0, 0.2, 0, [5.0, 1.9, 2.3], [0.6, -0.4, 1], 0.45, belly, 12);
-  b.patch(0, 0.2, 0, [5.0, 1.9, 2.3], [0.6, -0.4, -1], 0.45, belly, 12);
-  // tail rising out of the water
-  b.capsule([-4.5, 0.4, 0], [-6.2, 1.6, 0], 0.55, col);
-  b.at(-6.4, 1.9, 0, 0); b.push(new M4().makeRotationZ(0.5));
-  b.profile('whaleFluke', [0, 0, 1.2, 0.5, 2.1, 0.1, 1.2, 1.4, 0, 0.6, -1.2, 1.4, -2.1, 0.1, -1.2, 0.5], -0.18, 0.18, col);
-  b.pop(); b.pop();
-  b.parts[b.parts.length - 1].m.multiply(new M4().makeRotationY(Math.PI / 2)); // the fluke spans across the body
+  // (never sea blue: they must stand out from the water)
+  const col = pick(rng, ['#5a4a9a', '#4a4a5e', '#6a4a8f', '#3d3f55', '#7a4f86']);
+  const belly = tint(col, 0.6);
+  b.push(new M4().makeScale(1.1, 1.25, 1.3)); // a chunky, friendly whale
+  b.push(new M4().makeTranslation(0, 1.0, 0).multiply(new M4().makeScale(1, 0.85, 1)).multiply(new M4().makeRotationZ(-Math.PI / 2)));
+  b.lathe('whaleBody', [0.01, 6.0, 1.5, 5.7, 2.3, 4.6, 2.65, 2.6, 2.6, 0.4, 2.2, -2.2, 1.5, -4.4, 0.8, -6.0, 0.45, -6.9], col, 22);
+  b.pop();
+  // pale belly with grooves, under the front half
+  b.sph(2.2, -0.25, 0, 3.5, belly, 1.05, 2.0, 16, 10);
+  for (const z of [-1.0, -0.35, 0.35, 1.0]) b.box(0.4, -1.12, z - 0.06, 4.8, -1.02, z + 0.06, tint(col, 0.25));
+  b.push(new M4().makeTranslation(0, 0.5, 0)); // (everything rides as high as the body)
+  // flippers, sweeping back
+  for (const s of [-1, 1]) b.push(new M4().makeTranslation(1.6, -0.5, s * 2.0).multiply(new M4().makeRotationY(-s * 0.65)).multiply(new M4().makeRotationX(s * 0.35))).sph(-1.5, 0, 0, 2.5, tint(col, -0.08), 0.26, 0.85, 12, 6).pop();
+  b.profile('whaleDorsal', [-3.4, 1.6, -1.8, 1.6, -3.0, 2.6], -0.18, 0.18, col);
+  // tail flukes, flat and wide, tipped up a little
+  b.push(new M4().makeTranslation(-6.6, 0.85, 0).multiply(new M4().makeRotationZ(0.28)));
+  b.slab('whaleFluke', [0.4, 0, -0.7, 0.9, -2.1, 3.0, -2.8, 2.7, -2.0, 1.3, -2.4, 0, -2.0, -1.3, -2.8, -2.7, -2.1, -3.0, -0.7, -0.9], -0.16, 0.16, col);
+  b.pop();
+  // face: shiny eyes and a long smile
   for (const s of [-1, 1]) {
-    b.sph(3.9, 1.0, s * 1.98, 0.3, C.white, 0.3, 0.2); b.sph(4.0, 1.02, s * 2.14, 0.16, C.ink, 0.16, 0.08);
-    b.capsule([1.6, 0.2, s * 2.0], [0.5, -0.2, s * 3.1], 0.35, col);
+    b.sph(3.9, 0.55, s * 1.95, 0.38, C.white, 0.38, 0.22); b.sph(4.03, 0.6, s * 2.12, 0.2, C.ink, 0.2, 0.1); b.sph(4.08, 0.7, s * 2.2, 0.07, C.white);
+    b.curve('whaleSmile' + s, [[5.6, -0.15, s * 0.9], [4.7, -0.35, s * 1.75], [3.4, -0.3, s * 2.15], [2.6, -0.1, s * 2.25]], 0.07, C.ink, 10);
+    b.sph(4.3, -0.05, s * 2.0, 0.32, C.rose, 0.18, 0.1);
   }
-  b.at(5.45, 0.35, 0, Math.PI / 2); b.arc(0, 0, 0, 0.75, 0.08, C.ink, 1.6); b.pop();
-  // spout
-  b.tube([2.6, 2.3, 0], [2.6, 3.6, 0], 0.18, C.white, 6);
-  for (const [x, y, z] of [[2.6, 4.0, 0], [2.0, 3.8, 0.3], [3.2, 3.75, -0.3], [2.3, 3.4, -0.5], [2.9, 3.4, 0.5]]) b.sph(x, y, z, 0.38, C.white, 0.38, 0.38, 8, 6);
+  // blowhole spout
+  b.glow();
+  b.tube([2.4, 2.4, 0], [2.4, 3.9, 0], 0.16, '#d8f2ff', 6);
+  for (const [x, y, z, r] of [[2.4, 4.3, 0, 0.45], [1.8, 4.0, 0.4, 0.34], [3.0, 4.0, -0.4, 0.34], [2.0, 3.6, -0.5, 0.26], [2.8, 3.6, 0.5, 0.26]]) b.sph(x, y, z, r, '#d8f2ff', r, r, 8, 6);
+  b.glow(false);
+  b.pop();
+  b.pop();
   return {};
 });
 

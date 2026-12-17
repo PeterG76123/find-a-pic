@@ -788,7 +788,7 @@ def('ho_hoop', (b) => {
 // ================================================================= Person: the things to find
 // Person models are in the zoom stages' picture units: a thing to find is about 6 across.
 export const PERSON_TARGETS = {
-  pe_ant: { label: 'Ants', icon: { rot: 0.6 } },
+  pe_ant: { label: 'Ants', icon: { rot: 2.3 } },
   pe_ladybird: { label: 'Ladybirds', icon: { rot: 0.6 } },
   pe_bee: { label: 'Bees', icon: { rot: 0.5 } },
   pe_butterfly: { label: 'Butterflies', icon: { rot: 0.4 } },
@@ -800,15 +800,22 @@ export const PERSON_TARGETS = {
 Object.assign(TARGET_INFO, PERSON_TARGETS);
 const eyes = (b, x, y, z, r, gap) => { for (const s of [-1, 1]) { b.sph(x + s * gap, y, z, r, C.white, r, r * 0.7); b.sph(x + s * gap, y, z + r * 0.55, r * 0.55, C.ink, r * 0.55, r * 0.35); } };
 
-// A cartoon ant: three round body parts, six legs, feelers and big eyes. About 7 long.
+// A cartoon ant (front along +z), about 7 long: a big round rear, a thin waist, a small chest
+// with six bent legs, and a round head with big eyes and elbowed feelers.
 def('pe_ant', (b, rng) => {
   const col = pick(rng, [C.ink, '#4a2b23', '#c9412f']);
-  b.sph(0, 1.6, -2.2, 1.5, col, 1.3, 1.9);
-  b.sph(0, 1.6, 0, 0.9, col, 0.8, 1.1);
-  b.sph(0, 2, 1.8, 1.25, col);
-  for (let i = -1; i <= 1; i++) for (const s of [-1, 1]) { b.tube([s * 0.5, 1.5, i * 0.6], [s * 2, 1.9, i * 1.1], 0.18, col, 5); b.tube([s * 2, 1.9, i * 1.1], [s * 2.6, 0, i * 1.5], 0.18, col, 5); }
-  for (const s of [-1, 1]) { b.tube([s * 0.4, 2.8, 2.4], [s * 1.3, 4, 3.4], 0.14, col, 5); b.sph(s * 1.3, 4, 3.4, 0.3, col); }
-  eyes(b, 0, 2.3, 2.7, 0.45, 0.5);
+  b.sph(0, 1.9, -2.6, 1.55, col, 1.25, 1.85, 14, 10);
+  b.capsule([0, 1.55, -0.9], [0, 1.45, -0.3], 0.3, col);
+  b.sph(0, 1.55, 0.45, 0.85, col, 0.7, 1.05, 12, 8);
+  b.sph(0, 2.0, 2.15, 1.2, col, 1.1, 1.05, 14, 10);
+  for (const s of [-1, 1]) b.tube([s * 0.35, 1.5, 3.1], [s * 0.15, 1.3, 3.5], 0.14, col, 5); // jaws
+  // six legs from the chest: up to a knee, then down to the ground
+  for (const [z, kz, fz] of [[0.85, 1.6, 2.3], [0.45, 0.4, 0.4], [0.05, -0.9, -1.6]]) for (const s of [-1, 1]) {
+    const k = [s * 1.7, 2.3, kz], f = [s * 2.5, 0, fz];
+    b.tube([s * 0.45, 1.45, z], k, 0.16, col, 5); b.sph(k[0], k[1], k[2], 0.2, col); b.tube(k, f, 0.14, col, 5);
+  }
+  for (const s of [-1, 1]) { const e = [s * 0.9, 3.9, 2.6], t = [s * 1.6, 4.2, 3.9]; b.tube([s * 0.35, 2.9, 2.5], e, 0.12, col, 5); b.tube(e, t, 0.11, col, 5); b.sph(t[0], t[1], t[2], 0.22, col); }
+  eyes(b, 0, 2.35, 3.05, 0.42, 0.48);
   return {};
 });
 

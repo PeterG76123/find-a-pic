@@ -705,14 +705,14 @@ def('ci_market', (b, rng) => { // a canopy of food stands round a table, with pe
 });
 
 // ================================================================= city: things to find
-TARGET_INFO.ci_taxi = { label: 'Taxis', icon: { rot: 0.7 } };
-TARGET_INFO.ci_iceCream = { label: 'Ice-cream vans', icon: { rot: 0.7 } };
-TARGET_INFO.ci_fireEngine = { label: 'Fire engines', icon: { rot: 0.7 } };
-TARGET_INFO.ci_heli = { label: 'Helicopters', icon: { rot: 0.6 } };
+TARGET_INFO.ci_taxi = { label: 'Taxis', icon: { rot: 2.271 } };
+TARGET_INFO.ci_iceCream = { label: 'Ice-cream vans', icon: { rot: 2.271 } };
+TARGET_INFO.ci_fireEngine = { label: 'Fire engines', icon: { rot: 2.271 } };
+TARGET_INFO.ci_heli = { label: 'Helicopters', icon: { rot: 2.171 } };
 TARGET_INFO.ci_hotdog = { label: 'Hot dog carts', icon: { rot: 0.6 } };
-TARGET_INFO.ci_digger = { label: 'Diggers', icon: { rot: 0.9 } };
-TARGET_INFO.ci_mixer = { label: 'Cement mixers', icon: { rot: 0.7 } };
-TARGET_INFO.ci_blimp = { label: 'Airships', icon: { rot: 0.5 } };
+TARGET_INFO.ci_digger = { label: 'Diggers', icon: { rot: 2.471 } };
+TARGET_INFO.ci_mixer = { label: 'Cement mixers', icon: { rot: 2.271 } };
+TARGET_INFO.ci_blimp = { label: 'Airships', icon: { rot: 2.071 } };
 
 // A yellow taxi with a chequered band and a sign on the roof.
 def('ci_taxi', (b, rng) => {
@@ -1095,7 +1095,7 @@ TARGET_INFO.st_wateringCan = { label: 'Watering cans', icon: { rot: 0.5 } };
 TARGET_INFO.st_birdhouse = { label: 'Birdhouses', icon: { rot: 0.785 } };
 TARGET_INFO.st_boots = { label: 'Rubber boots', icon: { rot: 0.6 } };
 TARGET_INFO.st_kite = { label: 'Kites', icon: { rot: 0.4 } };
-TARGET_INFO.st_bike = { label: 'Kids’ bikes', icon: { rot: 0.9 } };
+TARGET_INFO.st_bike = { label: 'Kids’ bikes', icon: { rot: 2.471 } };
 
 // A garden gnome: pointy red hat, white beard, round tummy (about 45 cm).
 def('st_gnome', (b, rng) => {

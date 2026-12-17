@@ -25,18 +25,26 @@ def('soccerBall', (b, rng) => {
   b.pop();
   return {};
 });
+// A school microscope (front +z), about 20 tall: a heavy foot, a curved arm, the stage with a
+// slide, a turret of lenses, the angled tube with its eyepiece, and focus knobs.
 def('microscope', (b, rng) => {
-  const col = pick(rng, [C.white, C.blue, C.teal, C.red]);
-  b.box(-5, 0, -6, 5, 2, 6, col);
-  b.box(-1.5, 2, -6, 1.5, 15, -3, col);
-  b.box(-4, 7, -3, 4, 8, 3, C.dark);
-  b.push(new M4().makeTranslation(0, 13, -2).multiply(new M4().makeRotationX(0.45)));
-  b.cyl(0, 0, -2, 9, 1.8, C.greyD, 10);
-  b.cyl(0, 0, 9, 10.5, 1.4, C.dark, 10);
+  const col = pick(rng, [C.white, C.blue, C.teal, C.red, C.navy]);
+  b.cyl(0, -0.5, 0, 1.6, 5.2, col, 18, 4.2);
+  b.cyl(0, -0.5, 1.6, 1.9, 4.6, tint(col, -0.15), 18, 3.6);
+  b.curve('microArm', [[0, 1.5, -3.2], [0, 7, -4.4], [0, 13, -3.6], [0, 16.5, -1.2]], 1.15, col, 14);
+  b.box(-3.6, 7.0, -1.8, 3.6, 7.8, 3.6, C.dark);
+  b.box(-1.8, 7.8, 0.2, 1.8, 7.95, 1.6, C.glass);
+  b.box(-0.6, 7.85, 0.35, 0.6, 8.0, 1.45, C.pink);
+  for (const s of [-1, 1]) b.box(s * 2.4 - 0.7, 7.8, -1.2, s * 2.4 + 0.7, 8.2, 2.8, C.metal);
+  b.sph(0, 5.6, 0.9, 1.2, C.yellow, 0.6, 1.2);
+  b.push(new M4().makeTranslation(0, 15.2, 0.4).multiply(new M4().makeRotationX(0.42)));
+  b.cyl(0, 0, -1.5, 6.5, 1.45, C.greyD, 14);
+  b.cyl(0, 0, 6.5, 8.2, 1.15, C.dark, 12);
+  b.cyl(0, 0, 8.2, 8.6, 1.3, C.dark, 12);
   b.pop();
-  b.cyl(0, 1, 8.5, 11, 1.2, C.metal, 8);
-  b.at(2.5, 4, -4.5, 0).rot(0, 0, P / 2).cyl(0, 0, -0.5, 1.2, 1.6, C.metal, 8).pop().pop();
-  b.box(-2.5, 8, -1, 2.5, 8.3, 2.5, C.glass);
+  b.cyl(0, 0.8, 12.0, 13.6, 2.0, C.metal, 14);
+  for (const [x, z] of [[-1, 1.6], [1, 1.6], [0, -0.2]]) b.cone(x, z, 9.6, 12.0, 0.55, 0.75, C.metal, 8);
+  for (const s of [-1, 1]) b.push(new M4().makeTranslation(s * 1.4, 10, -4.0).multiply(new M4().makeRotationZ(P / 2))).cyl(0, 0, s > 0 ? 0 : -1.3, s > 0 ? 1.3 : 0, 1.4, C.greyL, 14).pop();
   return { face: true };
 });
 
