@@ -38,7 +38,7 @@ import { V3, M4, Q, TAU, C_WHITE, YV, VIEW, MBB, PW, PH, PIC, RG, RP, atUV, atUV
 const NAMES1 = ['Zib', 'Wum', 'Pop', 'Bloo', 'Kip', 'Tor', 'Mim', 'Fen', 'Gal', 'Nub', 'Quo', 'Ral', 'Sel', 'Yaw', 'Dov', 'Lum'];
 const NAMES2 = ['bo', 'ble', 'ton', 'ix', 'ora', 'umba', 'ee', 'opolis', 'aris', 'oon', 'ella', 'ando', 'ino', 'ula'];
 // Country colours, like an illustrated map: neighbours never share one.
-const COUNTRY_COLS = ['#8fd16a', '#c9dd6b', '#7fd0b0', '#f3b48f', '#cdb8ea', '#f4b6c2'];
+export const COUNTRY_COLS = ['#8fd16a', '#c9dd6b', '#7fd0b0', '#f3b48f', '#cdb8ea', '#f4b6c2'];
 const FLAG_COLS = [C.red, C.white, C.blue, C.yellow, C.green, C.orange, C.purple, C.navy, C.pink, C.teal];
 export function planetPlan(seed) {
   const rng = mulberry32(seed ^ 0xb10b);
@@ -109,6 +109,18 @@ export function planetPlan(seed) {
   plan.ice.push({ d: YV.clone(), a: 0.33 });
   for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + rr(rng, -0.2, 0.2), t = rr(rng, 0.3, 0.36); plan.ice.push({ d: new V3(Math.cos(a) * Math.sin(t), Math.cos(t), Math.sin(a) * Math.sin(t)).normalize(), a: rr(rng, 0.05, 0.11) }); }
   return plan;
+}
+// The country the journey goes on into: the biggest country near the middle of the side we see.
+export function homeCountry(plan) {
+  let best = null, bs = -Infinity;
+  for (const c of plan.countries) {
+    if (!c.caps.length) continue;
+    const f = c.d.dot(VIEW);
+    if (f < 0.55) continue;
+    const s = f * 2 + c.caps.reduce((n, cp) => n + cp.a, 0);
+    if (s > bs) { bs = s; best = c; }
+  }
+  return best || plan.countries.reduce((a, c) => (c.d.dot(VIEW) > a.d.dot(VIEW) ? c : a));
 }
 const inCaps = (list, d, m) => list.some((c) => d.dot(c.d) > Math.cos(Math.max(0.001, c.a - m)));
 // on continent ct's land (a quick test of its whole outline first)
@@ -661,7 +673,11 @@ function buildPlanet(gl, seed) {
   // fill the gaps that are left, keeping clear of the hidden objects
   fillSurface(4500, SMALL, w.targets.map((t) => t.pbAbs));
 
-  return st.scene({ sky: parseInt(SPACE.sky.slice(1), 16), globeR: RG, plan });
+  // the way on: the home country, as a circle round its middle
+  const hc = homeCountry(plan), hp = hc.d.clone().multiplyScalar(RG);
+  const ang = hc.caps.reduce((m, cp) => Math.max(m, Math.min(0.5, hc.d.angleTo(cp.d) + cp.a)), 0.1);
+  const home = { u: projU(hp.x, hp.y, hp.z) - PIC.u0, v: projV(hp.x, hp.y, hp.z) - PIC.v0, r: RG * Math.sin(ang) * 0.75 };
+  return st.scene({ sky: parseInt(SPACE.sky.slice(1), 16), globeR: RG, plan, home });
 }
 
 // ================================================================= the journey

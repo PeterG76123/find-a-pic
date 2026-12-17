@@ -118,7 +118,8 @@ export class Stage {
     if (!e) this.est.set(key, { c: c.clone().applyMatrix4(M.clone().invert()), r: baked.box.getSize(new V3()).length() * 0.5 / sc });
     const pb = projBox(baked.box);
     if (!this.w.inPic(pb, opt.margin ?? 25)) return null;
-    if (opt.solid !== false && this.space.hits(c.x, c.y, c.z, r)) return null;
+    // opt.clear: keeps off solid things without being solid itself (a field round trees)
+    if ((opt.solid !== false || opt.clear) && this.space.hits(c.x, c.y, c.z, opt.clear && opt.solid === false ? r * opt.clear : r)) return null;
     if (opt.noGo !== false && this.noGo.some(([u, v, R]) => Math.hypot(Math.max(pb[0] - u, 0, u - pb[2]), Math.max(pb[1] - v, 0, v - pb[3])) < R)) return null;
     if (opt.avoid && opt.avoid.some((o2) => o2[0] < pb[2] + 2 && o2[2] > pb[0] - 2 && o2[1] < pb[3] + 2 && o2[3] > pb[1] - 2)) return null;
     if (opt.sec !== undefined && !this.inSec(pb, opt.sec)) return null;

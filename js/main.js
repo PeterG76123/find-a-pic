@@ -254,8 +254,8 @@ function beginGame(level, seed, scene, save, quiet = false) {
     game = {
       level, seed, scene, counts, need, shown: { ...counts }, shownTotal: 0, lineup: [],
       found: 0, total: scene.targets.length,
-      elapsed: save ? save.elapsed : 0,
-      mistakes: save ? save.mistakes : 0,
+      elapsed: save?.elapsed || 0,
+      mistakes: save?.mistakes || 0,
       hintsLeft: journey ? journey.hints : save ? save.hintsLeft : HINTS,
       adHints: journey ? journey.adHints : save?.adHints || 0,
       lastSave: 0,
