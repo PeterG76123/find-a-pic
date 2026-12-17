@@ -267,6 +267,8 @@ function startGame(level, save, seedIn = null) {
 
 // Sets up play on a picture that has been built (and is on screen).
 function beginGame(level, seed, scene, save, quiet = false) {
+    // taps always belong to the game while playing (the level editor borrows them)
+    view.onTap = gameTap; view.onDragStart = view.onDragMove = view.onDragEnd = null; view.sel = null;
     // a picture kept from earlier is reset first (its found objects are marked again below)
     for (const t of scene.targets) if (t.found) { t.found = false; t.mesh.visible = true; }
     const counts = Object.fromEntries(level.targets.map((t) => [t, 0]));
@@ -412,7 +414,7 @@ function saveGame() {
   });
 }
 
-view.onTap = (sx, sy) => {
+const gameTap = (sx, sy) => {
   if (state !== 'play') return;
   const [px, py] = view.toWorld(sx, sy);
   if (px < 0 || py < 0 || px > game.scene.W || py > game.scene.H) return;
@@ -464,6 +466,8 @@ view.onTap = (sx, sy) => {
   sfx.miss();
   updateHud();
 };
+
+view.onTap = gameTap;
 
 function swapSet(type) {
   if (!game) return;
@@ -863,7 +867,7 @@ setTimeout(async () => {
 // The level editor: switched on for this device by opening the game once with ?edit.
 if (new URLSearchParams(location.search).has('edit')) store.set('editor', true);
 initEditor({
-  view, show, toast, setState, setScene, startGame,
+  view, show, toast, setState, setScene, startGame, gameTap,
   levels: () => [...ALL_STAGES, ...LEVELS],
   useLayout: (id, L) => { if (L) layouts.set(id, L); else layouts.delete(id); },
   publishedLayout: (lv) => (LAYOUT_URLS[lv.id] ? fetch(LAYOUT_URLS[lv.id], { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null),

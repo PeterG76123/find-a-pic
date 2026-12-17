@@ -71,7 +71,6 @@ async function openLevel(lv) {
   v.inputEnabled = true;
   v.setInsets(60, 86);
   v.fit();
-  E.prevTap = v.onTap;
   v.onTap = onTap;
   v.onDragStart = dragStart; v.onDragMove = dragMove; v.onDragEnd = dragEnd;
   select(null);
@@ -81,7 +80,7 @@ function closeLevel() {
   if (!E) return;
   const v = ctx.view;
   select(null);
-  v.onTap = E.prevTap; v.onDragStart = v.onDragMove = v.onDragEnd = null;
+  v.onTap = ctx.gameTap; v.onDragStart = v.onDragMove = v.onDragEnd = null;
   $('ed').classList.add('hidden');
   closePanel();
   flushSave();
@@ -406,7 +405,7 @@ function testPlay() {
   ctx.useLayout(lv.id, compact(E.L));
   closePanel();
   select(null);
-  const v = ctx.view; v.onTap = E.prevTap; v.onDragStart = v.onDragMove = v.onDragEnd = null;
+  const v = ctx.view; v.onTap = ctx.gameTap; v.onDragStart = v.onDragMove = v.onDragEnd = null;
   $('ed').classList.add('hidden');
   E = null;
   ctx.startGame(lv, null);
