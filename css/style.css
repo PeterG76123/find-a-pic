@@ -184,6 +184,12 @@ button { font-family: inherit; }
 .zstages { list-style: none; padding: 0; margin: 10px 0 4px; text-align: left; }
 .zstages li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 7px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; }
 .zstages li.here { background: #fff3c4; }
+.zstages li.locked { background: #ece9f6; opacity: .75; }
+.zstages li.locked > b { background: #ddd; font-size: 15px; }
+.zstages .zprog { font-size: 13px; font-weight: 800; color: #6a5fc4; margin-left: 4px; }
+.iconbtn.stage { background: #6a5fc4; }
+.iconbtn.stage svg { stroke: #fff; }
+.hidden.iconbtn { display: none; }
 .zstages li.soon { border-style: dashed; background: #f1eee4; opacity: .8; }
 .zstages li > b { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 50%; background: #6a5fc4; color: #fff; font-size: 17px; }
 .zstages li.soon > b { background: #ddd; color: var(--ink); }

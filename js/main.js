@@ -60,16 +60,25 @@ function icon(type, w, h, seed = 7, rot = TARGET_INFO[type].icon.rot) {
   cv.getContext('2d').drawImage(src, 0, 0);
   return cv;
 }
+// In the Zoom journey, the stage just left stays built (hidden), so going back is quick.
+let spare = null; // { i, scene }
+function dropSpare() { if (spare) { spare.scene.world.dispose(); spare = null; } }
 function setScene(scene) {
   if (current && current !== scene) current.world.dispose();
+  if (spare && spare.scene === scene) spare = null;
   current = scene;
   view.setScene(scene);
 }
 let state = 'loading';
 let game = null;
-// The Zoom journey in progress (null for the ordinary pictures): its seed (every stage is
-// built from it), which stage, and each finished stage's result.
+// The Zoom journey in progress (null for the ordinary pictures). Every stage is built from
+// its seed. cur: the stage being played; open: the deepest stage unlocked (finding 3 sets
+// of a stage opens the next one, and the player can zoom in and out between all the open
+// ones). states[i]: each stage's progress, like a saved game; results[i]: finished stages.
+// Hints are shared by the whole journey.
 let journey = null;
+const ZFMT = 3, OPEN_AT = 3;
+let travelling = false;
 const ZSAVE = 'zoom.save';
 const stageName = (i, seed = journey?.seed) => (ZOOM_STAGES[i].title && seed != null ? ZOOM_STAGES[i].title(seed) : ZOOM_STAGES[i].name);
 
@@ -226,6 +235,7 @@ function startGame(level, save, seedIn = null) {
   $('stageBanner').classList.add('hidden');
   setTimeout(() => {
     const seed = seedIn ?? (save ? save.seed : (Math.random() * 1e9) >>> 0);
+    dropSpare();
     if (current) { current.world.dispose(); current = null; }
     const scene = buildLevel(level, seed);
     view.attract = false;
@@ -235,7 +245,9 @@ function startGame(level, save, seedIn = null) {
 }
 
 // Sets up play on a picture that has been built (and is on screen).
-function beginGame(level, seed, scene, save) {
+function beginGame(level, seed, scene, save, quiet = false) {
+    // a picture kept from earlier is reset first (its found objects are marked again below)
+    for (const t of scene.targets) if (t.found) { t.found = false; t.mesh.visible = true; }
     const counts = Object.fromEntries(level.targets.map((t) => [t, 0]));
     // how many of each type there are to find (as placed in this picture)
     const need = Object.fromEntries(level.targets.map((t) => [t, scene.targets.filter((o) => o.type === t).length]));
@@ -244,12 +256,14 @@ function beginGame(level, seed, scene, save) {
       found: 0, total: scene.targets.length,
       elapsed: save ? save.elapsed : 0,
       mistakes: save ? save.mistakes : 0,
-      hintsLeft: save ? save.hintsLeft : HINTS,
-      adHints: save?.adHints || 0,
+      hintsLeft: journey ? journey.hints : save ? save.hintsLeft : HINTS,
+      adHints: journey ? journey.adHints : save?.adHints || 0,
       lastSave: 0,
     };
     const markFound = (t) => { t.found = true; t.mesh.visible = false; game.found++; counts[t.type]++; game.shown[t.type]++; game.shownTotal++; };
-    if (save && save.v === level.version) {
+    if (save?.done) {
+      for (const t of scene.targets) markFound(t);
+    } else if (save && save.v === level.version) {
       for (const id of save.found) { const t = scene.targets[id]; if (t && !t.found) markFound(t); }
     } else if (save?.byType) {
       // the picture changed since this save: mark the same number of each type found
@@ -262,7 +276,9 @@ function beginGame(level, seed, scene, save) {
     for (let i = 0; i < (level.active || level.targets.length); i++) game.lineup.push(nextSet());
     view.dirty = true;
     buildHud();
-    buildIntro(!!save && save.found.length > 0);
+    if (journey) { journey.states[journey.cur] = { ...(save || {}), seen: true }; updateDoor(); updateNav(); }
+    if (quiet) { show(null); setState('play'); updateHud(); return; }
+    buildIntro(!!save && save.found?.length > 0);
     show('s-intro');
     setState('intro');
 }
@@ -275,10 +291,10 @@ const onList = (type) => game.lineup.includes(type) && game.counts[type] < game.
 
 function buildIntro(resuming) {
   const lv = game.level;
-  $('introTitle').textContent = journey ? stageName(journey.stage) : lv.name;
+  $('introTitle').textContent = journey ? stageName(journey.cur) : lv.name;
   const sets = lv.targets.length;
   $('introSub').textContent = resuming ? `You've found ${game.found} of ${game.total}. Keep going!`
-    : journey ? `Stage ${journey.stage + 1} of the Zoom journey. Find these first. Finish a set and the next one takes its place: ${sets} sets, ${game.total} things in all.`
+    : journey ? `Stage ${journey.cur + 1} of the Zoom journey: ${sets} sets, ${game.total} things in all. Finish ${OPEN_AT} sets to open the next stage.`
       : `Find these first. Finish a set and the next one takes its place: ${sets} sets, ${game.total} things in all.`;
   $('introTargets').classList.toggle('five', game.lineup.length === 5);
   $('btnStart').textContent = resuming ? 'Continue' : 'Start';
@@ -358,15 +374,14 @@ function updateHud() {
 }
 
 function saveGame() {
-  if (!game || game.found >= game.total) return;
+  if (!game || (game.found >= game.total && !journey)) return;
+  if (journey && journey.states[journey.cur]?.done) { journey.hints = game.hintsLeft; journey.adHints = game.adHints; store.set(ZSAVE, journey); return; }
   const found = game.scene.targets.filter((t) => t.found), byType = {};
   for (const t of found) byType[t.type] = (byType[t.type] || 0) + 1;
   if (journey) {
-    store.set(ZSAVE, {
-      v: game.level.version, seed: journey.seed, stage: journey.stage, results: journey.results,
-      found: found.map((t) => t.id), byType,
-      elapsed: game.elapsed, mistakes: game.mistakes, hintsLeft: game.hintsLeft, adHints: game.adHints,
-    });
+    journey.states[journey.cur] = { v: game.level.version, found: found.map((t) => t.id), byType, elapsed: game.elapsed, mistakes: game.mistakes, seen: true };
+    journey.hints = game.hintsLeft; journey.adHints = game.adHints;
+    store.set(ZSAVE, journey);
     return;
   }
   store.set('save.' + game.level.id, {
@@ -410,6 +425,7 @@ view.onTap = (sx, sy) => {
           sfx.set();
           toast(`All ${TARGET_INFO[t.type].label.toLowerCase()} found!`, 1500);
           setTimeout(() => swapSet(t.type), 1300);
+          if (journey) setTimeout(checkUnlock, 1700);
         }
       }
       if (done) { sfx.win(); finish(); }
@@ -512,15 +528,17 @@ function finish() {
 function pause() {
   if (state !== 'play') return;
   setState('pause');
-  $('pauseInfo').textContent = `Found ${game.found} of ${game.total} · ${fmt(game.elapsed)}`;
+  $('pauseInfo').textContent = `${journey ? stageName(journey.cur) + ': ' : ''}Found ${game.found} of ${game.total} · ${fmt(game.elapsed)}`;
   refreshSoundButtons();
   saveGame();
   show('s-pause');
 }
 
 // ------------------------------------------------------------------ the Zoom journey
-// Stage after stage, each one inside the last: the galaxy, then one of its planets (more to
-// come). Each stage has its own time and stars; progress is saved stage by stage.
+// Stage after stage, each one inside the last: the galaxy, one of its planets, a country of
+// it, and on down. Finding 3 sets of a stage opens the next: zoom right into its glowing
+// marker to dive in, and zoom out past the whole picture to go back out. Each stage keeps
+// its own progress, time and stars.
 // A zoom stage's best time, if it was set on the stage as it is now (the stages were made
 // much bigger in version 2, so older times don't count).
 function zoomBest(st) {
@@ -528,30 +546,51 @@ function zoomBest(st) {
   return b && (b.v || 1) >= st.version ? b : null;
 }
 const levelTotal = (lv) => lv.targets.reduce((n, t) => n + (typeof lv.perType === 'number' ? lv.perType : lv.perType[t]), 0);
+const foundIn = (st, i) => (st?.done ? levelTotal(ZOOM_STAGES[i]) : st?.v === ZOOM_STAGES[i].version ? st.found?.length || 0 : Object.values(st?.byType || {}).reduce((a, b) => a + b, 0));
+
+// The saved journey, if any. Journeys saved before stages could be travelled freely (one
+// stage at a time) are turned into the new kind.
+function loadJourney() {
+  const s = store.get(ZSAVE, null);
+  if (!s) return null;
+  const last = ZOOM_STAGES.length - 1;
+  if (s.fmt === ZFMT) {
+    s.open = Math.min(s.open, last); s.cur = Math.min(s.cur, s.open);
+    s.states = s.states || []; s.results = s.results || [];
+    return s;
+  }
+  if (!ZOOM_STAGES[s.stage]) return null;
+  const j = { fmt: ZFMT, seed: s.seed, cur: s.stage, open: s.stage, hints: s.hintsLeft ?? HINTS, adHints: s.adHints || 0, states: [], results: s.results || [] };
+  for (let i = 0; i < s.stage; i++) j.states[i] = { done: true, seen: true };
+  j.states[s.stage] = { v: s.v, found: s.found || [], byType: s.byType || {}, elapsed: s.elapsed || 0, mistakes: s.mistakes || 0, seen: (s.found || []).length > 0 };
+  return j;
+}
 
 function buildZoomMenu() {
-  const save = store.get(ZSAVE, null);
+  const save = loadJourney();
   const list = $('zoomStages');
   list.innerHTML = '';
   ZOOM_STAGES.forEach((st, i) => {
     const best = zoomBest(st);
     const li = document.createElement('li');
-    const here = save && save.stage === i;
-    li.className = here ? 'here' : '';
+    const locked = save ? i > save.open : i > 0;
+    li.className = save && save.cur === i ? 'here' : locked ? 'locked' : '';
     const stars = [1, 2, 3].map((k) => `<span class="${best && k <= best.stars ? 'on' : 'off'}">★</span>`).join('');
-    li.innerHTML = `<b>${i + 1}</b><div><h3>${st.short}</h3><p>${st.blurb}</p></div><div class="zs"><span class="stars3">${stars}</span>${best ? `<span class="best">${fmt(best.time)}</span>` : ''}</div>`;
+    const prog = save && !locked && save.states[i] ? ` <span class="zprog">${save.states[i].done ? '✓ done' : `${foundIn(save.states[i], i)}/${levelTotal(st)}`}</span>` : '';
+    li.innerHTML = `<b>${locked ? '🔒' : i + 1}</b><div><h3>${st.short}${prog}</h3><p>${st.blurb}</p></div><div class="zs"><span class="stars3">${stars}</span>${best ? `<span class="best">${fmt(best.time)}</span>` : ''}</div>`;
     list.appendChild(li);
   });
-  const more = document.createElement('li');
-  more.className = 'soon';
-  more.innerHTML = `<b>…</b><div><h3>Coming next</h3><p>${ZOOM_COMING.join(' → ')}</p></div>`;
-  list.appendChild(more);
+  if (ZOOM_COMING.length) {
+    const more = document.createElement('li');
+    more.className = 'soon';
+    more.innerHTML = `<b>…</b><div><h3>Coming next</h3><p>${ZOOM_COMING.join(' → ')}</p></div>`;
+    list.appendChild(more);
+  }
   const btns = $('zoomBtns');
   btns.innerHTML = '';
   if (save) {
-    const n = save.found?.length || 0;
-    const st = ZOOM_STAGES[save.stage] || ZOOM_STAGES[0];
-    btns.append(mkBtn(`Continue: ${st.short} (${save.v === st.version ? n : Object.values(save.byType || {}).reduce((a, b) => a + b, 0)}/${levelTotal(st)})`, 'big go', () => startJourney(store.get(ZSAVE, null))));
+    const st = ZOOM_STAGES[save.cur];
+    btns.append(mkBtn(`Continue: ${st.short} (${foundIn(save.states[save.cur], save.cur)}/${levelTotal(st)})`, 'big go', () => startJourney(loadJourney())));
     btns.append(mkBtn('New journey', '', () => { store.del(ZSAVE); startJourney(null); }));
   } else {
     btns.append(mkBtn('Start the journey', 'big go', () => startJourney(null)));
@@ -559,49 +598,108 @@ function buildZoomMenu() {
 }
 
 function startJourney(save) {
-  if (save && !ZOOM_STAGES[save.stage]) save = null;
-  const seed = save ? save.seed : (Math.random() * 1e9) >>> 0;
-  journey = { seed, stage: save ? save.stage : 0, results: save?.results || [] };
-  startGame(ZOOM_STAGES[journey.stage], save, seed);
+  journey = save || { fmt: ZFMT, seed: (Math.random() * 1e9) >>> 0, cur: 0, open: 0, hints: HINTS, adHints: 0, states: [], results: [] };
+  store.set(ZSAVE, journey);
+  const st = journey.states[journey.cur];
+  startGame(ZOOM_STAGES[journey.cur], st || null, journey.seed);
 }
 
-// A stage is done: show its stars, then dive into the next stage's picture.
+const setsDone = () => game.level.targets.filter((t) => game.counts[t] >= game.need[t]).length;
+// The glowing way into the next stage, once it is open.
+function updateDoor() {
+  const nx = ZOOM_STAGES[journey.cur + 1];
+  view.setDoor(nx && journey.open > journey.cur && current?.home ? { ...current.home, label: `Zoom in: ${nx.short}` } : null);
+}
+// The up and down buttons beside the zoom buttons.
+function updateNav() {
+  const up = journey && journey.cur > 0, down = journey && journey.open > journey.cur;
+  $('zUp').classList.toggle('hidden', !up);
+  $('zDown').classList.toggle('hidden', !down);
+  if (up) $('zUp').title = `Zoom out to ${ZOOM_STAGES[journey.cur - 1].short}`;
+  if (down) $('zDown').title = `Zoom into ${ZOOM_STAGES[journey.cur + 1].short}`;
+}
+// Opens the next stage once this one has 3 sets finished.
+function checkUnlock() {
+  if (!journey || !game || journey.open > journey.cur || !ZOOM_STAGES[journey.cur + 1]) return;
+  if (setsDone() < OPEN_AT && game.found < game.total) return;
+  journey.open = journey.cur + 1;
+  saveGame();
+  updateDoor(); updateNav();
+  sfx.win();
+  const nx = ZOOM_STAGES[journey.open];
+  toast(`🔓 ${nx.short} is open! Zoom right into the glowing ring to visit it, or keep finding here.`, 4200);
+  // show where it is
+  const h = current.home;
+  if (h && state === 'play') view.flyTo(h.u, h.v, Math.max(view.zMin, Math.min(view.z, view.zMin * 3)), 900);
+}
+
+// Goes to stage i (the next one in, or the last one out), with a dive or a pull-back.
+function goStage(i) {
+  if (!journey || travelling || !ZOOM_STAGES[i] || i > journey.open || i === journey.cur) return;
+  travelling = true;
+  saveGame();
+  hidePeek();
+  setState('travel');
+  $('chips').classList.add('hidden');
+  const from = journey.cur, lv = ZOOM_STAGES[i];
+  const st = journey.states[i] || null;
+  if (i > from) toast(`Zooming into ${stageName(i)}…`, 2500);
+  setTimeout(() => {
+    const cur = current;
+    let scene = spare && spare.i === i ? spare.scene : null;
+    if (!scene) {
+      // build it now (hidden), so the move itself runs smoothly
+      dropSpare();
+      cur.world.setVisible(false);
+      scene = buildLevel(lv, journey.seed);
+      scene.world.setVisible(false);
+      cur.world.setVisible(true);
+    } else spare = null;
+    view.dirty = true;
+    const arrive = () => {
+      scene.world.setVisible(true);
+      cur.world.setVisible(false);
+      spare = { i: from, scene: cur };
+      current = scene;
+      view.setScene(scene);
+      journey.cur = i;
+      store.set(ZSAVE, journey);
+      $('chips').classList.remove('hidden');
+      travelling = false;
+      beginGame(lv, journey.seed, scene, st, !!st?.seen);
+    };
+    if (i > from) view.dive(cur.home, scene, arrive);
+    else view.diveOut(scene, () => { arrive(); view.rising && (view.rising.x1 = view.centreFor(view.zMin)[0], view.rising.y1 = view.centreFor(view.zMin)[1]); });
+  }, 60);
+}
+view.onEdge = (dir) => {
+  if (state !== 'play' || !journey || travelling) return;
+  if (dir === 'in') goStage(journey.cur + 1);
+  else if (journey.cur > 0) goStage(journey.cur - 1);
+};
+
+// A stage is done: show its stars, then go on to the next stage that isn't finished.
 function stageDone() {
   setState('done');
-  const lv = game.level, time = game.elapsed, stars = starsFor(time, lv);
-  journey.results[journey.stage] = { time, stars, mistakes: game.mistakes, hints: HINTS + (game.adHints || 0) - game.hintsLeft };
+  const lv = game.level, time = game.elapsed, stars = starsFor(time, lv), i = journey.cur;
+  journey.results[i] = { time, stars, mistakes: game.mistakes, hints: HINTS + (game.adHints || 0) - game.hintsLeft };
+  journey.states[i] = { done: true, seen: true };
+  if (ZOOM_STAGES[i + 1]) journey.open = Math.max(journey.open, i + 1);
+  journey.hints = Math.max(HINTS, game.hintsLeft); journey.adHints = game.adHints;
+  store.set(ZSAVE, journey);
   const prev = zoomBest(lv);
   if (!prev || time < prev.time) store.set('best.' + lv.id, { time, stars, v: lv.version });
-  const next = ZOOM_STAGES[journey.stage + 1];
+  const allDone = ZOOM_STAGES.every((_, k) => journey.states[k]?.done);
+  const next = ZOOM_STAGES[i + 1] && !journey.states[i + 1]?.done ? i + 1 : -1;
   const banner = $('stageBanner');
-  $('sbTitle').textContent = `${stageName(journey.stage)}: all found!`;
-  $('sbStars').innerHTML = [1, 2, 3].map((i) => `<span class="${i <= stars ? 'on' : 'off'}">★</span>`).join('');
+  $('sbTitle').textContent = `${stageName(i)}: all found!`;
+  $('sbStars').innerHTML = [1, 2, 3].map((k) => `<span class="${k <= stars ? 'on' : 'off'}">★</span>`).join('');
   $('sbTime').textContent = fmt(time);
-  $('sbNext').textContent = next ? `Zooming in to ${stageName(journey.stage + 1)}…` : '';
-  // pull back to the whole picture, so the dive shows where it is going
-  setTimeout(() => { banner.classList.remove('hidden'); if (next) view.flyTo(...view.centreFor(view.zMin), view.zMin, 1100); }, 900);
-  if (!next) { store.del(ZSAVE); setTimeout(showJourneyDone, 2600); return; }
-  // the next stage starts from here if the game is left during the dive
-  const carry = Math.max(HINTS, game.hintsLeft);
-  journey.stage++;
-  const save = { v: next.version, seed: journey.seed, stage: journey.stage, results: journey.results, found: [], byType: {}, elapsed: 0, mistakes: 0, hintsLeft: carry, adHints: 0 };
-  store.set(ZSAVE, save);
-  setTimeout(() => {
-    if (!journey || game.level !== lv) return;
-    // build the next picture now (hidden), so the dive itself runs smoothly
-    const cur = current;
-    cur.world.setVisible(false);
-    const scene = buildLevel(next, journey.seed);
-    scene.world.setVisible(false);
-    cur.world.setVisible(true);
-    view.dirty = true;
-    view.dive(cur.home, scene, () => {
-      scene.world.setVisible(true);
-      setScene(scene);
-      banner.classList.add('hidden');
-      beginGame(next, journey.seed, scene, save);
-    });
-  }, 2200);
+  $('sbNext').textContent = allDone ? '' : next >= 0 ? `Zooming in to ${stageName(next)}…` : 'Zoom in or out to the stages still to finish.';
+  setTimeout(() => { banner.classList.remove('hidden'); if (next >= 0) view.flyTo(...view.centreFor(view.zMin), view.zMin, 1100); updateDoor(); updateNav(); }, 900);
+  if (allDone) { store.del(ZSAVE); setState('done'); setTimeout(showJourneyDone, 2600); return; }
+  if (next < 0) { setTimeout(() => { banner.classList.add('hidden'); if (journey && game.level === lv) setState('play'); }, 4000); return; }
+  setTimeout(() => { if (journey && game.level === lv) { banner.classList.add('hidden'); goStage(next); } }, 3000);
 }
 
 function showJourneyDone() {
@@ -617,7 +715,10 @@ function showJourneyDone() {
     rows.appendChild(tr);
   });
   $('zdTotal').textContent = fmt(total);
-  $('zdComing').textContent = `Deeper stages are on the way: ${ZOOM_COMING.slice(0, 5).join(', ')}… all the way down to the ${ZOOM_COMING[ZOOM_COMING.length - 1].toLowerCase()} world!`;
+  $('zdComing').textContent = ZOOM_COMING.length
+    ? `Deeper stages are on the way: ${ZOOM_COMING.slice(0, 5).join(', ')}… all the way down to the ${ZOOM_COMING[ZOOM_COMING.length - 1].toLowerCase()} world!`
+    : `From a whole galaxy down to the quantum world: you found all ${ZOOM_STAGES.reduce((n, st) => n + levelTotal(st), 0)}!`;
+  view.setDoor(null);
   view.zoomFit();
   show('s-zdone');
 }
@@ -637,7 +738,7 @@ document.addEventListener('click', (e) => {
       break;
     case 'howto': show('s-howto'); break;
     case 'zoom': buildZoomMenu(); show('s-zoom'); break;
-    case 'zoomGo': startJourney(store.get(ZSAVE, null)); break;
+    case 'zoomGo': startJourney(loadJourney()); break;
     case 'zoomNew': store.del(ZSAVE); startJourney(null); break;
     case 'back': show('s-title'); break;
     case 'sound': setSound(!soundOn()); refreshSoundButtons(); break;
@@ -648,7 +749,7 @@ document.addEventListener('click', (e) => {
       if (journey) { store.del(ZSAVE); startJourney(null); break; }
       store.del('save.' + game.level.id); startGame(game.level, null); break;
     case 'again': startGame(game.level, null); break;
-    case 'menu': saveGame(); journey = null; $('stageBanner').classList.add('hidden'); goTitle(); break;
+    case 'menu': saveGame(); journey = null; travelling = false; dropSpare(); view.setDoor(null); updateNav(); $('chips').classList.remove('hidden'); $('stageBanner').classList.add('hidden'); goTitle(); break;
   }
 });
 $('btnPause').addEventListener('click', () => { sfx.click(); pause(); });
@@ -656,6 +757,8 @@ $('btnHint').addEventListener('click', () => { unlockAudio(); useHint(); });
 $('zIn').addEventListener('click', () => view.zoomBy(1.8));
 $('zOut').addEventListener('click', () => view.zoomBy(1 / 1.8));
 $('zFit').addEventListener('click', () => view.zoomFit());
+$('zUp').addEventListener('click', () => { sfx.click(); if (journey) goStage(journey.cur - 1); });
+$('zDown').addEventListener('click', () => { sfx.click(); if (journey) goStage(journey.cur + 1); });
 $('view').addEventListener('pointerdown', unlockAudio);
 
 addEventListener('keydown', (e) => {
@@ -704,5 +807,5 @@ window.fap = {
   view, get game() { return game; },
   rebuild(seed = 1, lv = current?.level || LEVELS[0]) { if (current) current.world.dispose(); current = null; const t = performance.now(); setScene(buildLevel(typeof lv === 'string' ? LEVELS.find((l) => l.id === lv) : lv, seed)); view.dirty = true; return Math.round(performance.now() - t); },
   levels: LEVELS,
-  zoom: { stages: ZOOM_STAGES, all: ALL_STAGES, buildDef(st, seed = 1) { if (current) current.world.dispose(); current = null; const t = performance.now(); setScene(buildLevel(st, seed)); view.dirty = true; return Math.round(performance.now() - t); }, get journey() { return journey; }, build(i = 0, seed = 1) { if (current) current.world.dispose(); current = null; const t = performance.now(); journey = { seed, stage: i, results: [] }; setScene(buildLevel(ZOOM_STAGES[i], seed)); view.dirty = true; return Math.round(performance.now() - t); } },
+  zoom: { stages: ZOOM_STAGES, all: ALL_STAGES, buildDef(st, seed = 1) { dropSpare(); if (current) current.world.dispose(); current = null; const t = performance.now(); setScene(buildLevel(st, seed)); view.dirty = true; return Math.round(performance.now() - t); }, get journey() { return journey; }, go: (i) => goStage(i), build(i = 0, seed = 1) { dropSpare(); if (current) current.world.dispose(); current = null; const t = performance.now(); journey = null; setScene(buildLevel(ZOOM_STAGES[i], seed)); view.dirty = true; return Math.round(performance.now() - t); } },
 };

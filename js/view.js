@@ -48,7 +48,7 @@ export class View {
   setScene(scene) {
     this.scene = scene;
     this.pops = []; this.misses = []; this.flyers = []; this.hint = null; this.fly = null; this.sparks = []; this.bursts = [];
-    this.diving = null; this.inkMul = 1;
+    this.diving = null; this.rising = null; this.inkMul = 1; this.door = null; this.outPush = 0;
     this.fit();
   }
   // How far in this picture can zoom, and how its ink scales (zoom stages use bigger units).
@@ -67,12 +67,61 @@ export class View {
     this.diving = { home, z0: this.z, z1, s0x: sx - mx, s0y: sy - my, mx, my, t: 0, d: secs, onSwap, k1: home.r / next.globeR * ((next.inkK ?? 1) / (this.scene.inkK ?? 1)) };
   }
 
+  // The reverse of a dive: the player zoomed out of this picture. onSwap() puts the outer
+  // picture (outer) in; it starts with its home exactly where this picture's entry circle
+  // was, the same size, and pulls back to show the whole outer picture, while the last frame
+  // of this one fades away.
+  diveOut(outer, onSwap, secs = 1.7) {
+    const cur = this.scene, home = outer.home;
+    this.render();
+    const img = document.createElement('canvas');
+    img.width = this.canvas.width; img.height = this.canvas.height;
+    img.getContext('2d').drawImage(this.canvas, 0, 0);
+    const [gx, gy] = this.toScreen(cur.W / 2, cur.H / 2), gr = Math.max(4, (cur.globeR || Math.min(cur.W, cur.H) / 2) * this.z);
+    // the outer picture's ink starts as fine as it was at the end of the dive in (see dive)
+    const k0 = home.r / (cur.globeR || 1) * ((cur.inkK ?? 1) / (outer.inkK ?? 1));
+    onSwap();
+    const z0 = gr / home.r;
+    this.z = z0;
+    this.cx = home.u - (gx - this.sw / 2) / z0; this.cy = home.v - (gy - this.sh / 2) / z0;
+    const [x1, y1] = this.centreFor(this.zMin);
+    this.fly = null; this.vx = this.vy = 0;
+    this.rising = { z0, x0: this.cx, y0: this.cy, x1, y1, t: 0, d: secs, k0 };
+    this.inkMul = this.rising.k0;
+    this.fade = { img, age: 0, dur: 0.9 };
+    this.dirty = true;
+  }
+  // The way into the next stage (null if it isn't open): {u, v, r, label} in picture units.
+  // It glows, and zooming right into it dives in; zooming out past the whole picture goes
+  // back out. onEdge('in' | 'out') is told when the player does either.
+  setDoor(d) { this.door = d; this.doorT = 0; this.dirty = true; }
+  // A zoom of factor f centred on screen point (sx, sy) was asked for: true if it took the
+  // player into the next stage or out to the last one instead.
+  edge(f, sx, sy, pinch = false) {
+    if (!this.onEdge || this.diving || this.rising || !this.scene) return false;
+    const a = this.area, short = Math.min(a.x1 - a.x0, a.y1 - a.y0);
+    if (f > 1) {
+      this.outPush = 0;
+      const d = this.door;
+      if (!d) return false;
+      const [x, y] = this.toScreen(d.u, d.v), r = d.r * this.z;
+      const aimed = Math.hypot(sx - x, sy - y) < Math.max(r * 1.15, 40);
+      if (aimed && (r >= 0.3 * short || this.z >= this.zMax * 0.98)) { this.onEdge('in'); return true; }
+      return false;
+    }
+    if (f < 1 && this.z <= this.zMin * 1.002) {
+      this.outPush = pinch ? Math.log(f) : (this.outPush || 0) + Math.log(f);
+      if (this.outPush < Math.log(0.72)) { this.outPush = 0; this.onEdge('out'); return true; }
+    }
+    return false;
+  }
+
   // Screen margins (CSS px) covered by the HUD. Every part of the picture can be moved
   // into the clear area between them, and "fit" shows the whole picture inside it.
   setInsets(top = 0, bottom = 0) {
     const wasFit = this.scene && this.z <= this.zMin * 1.001;
     this.insets = { top, bottom };
-    if (!this.scene) return;
+    if (!this.scene || this.diving || this.rising) return;
     if (wasFit) this.fit(); else this.clampView();
     this.dirty = true;
   }
@@ -113,6 +162,7 @@ export class View {
   toScreen(wx, wy) { return [(wx - this.cx) * this.z + this.sw / 2, (wy - this.cy) * this.z + this.sh / 2]; }
 
   zoomAt(sx, sy, f) {
+    if (this.edge(f, sx, sy)) return;
     const [wx, wy] = this.toWorld(sx, sy);
     this.z = clamp(this.z * f, this.zMin, this.zMax);
     this.cx = wx - (sx - this.sw / 2) / this.z;
@@ -125,7 +175,7 @@ export class View {
     this.vx = this.vy = 0;
     this.fly = { x0: this.cx, y0: this.cy, z0: this.z, x1: x, y1: y, z1: clamp(z, this.zMin, this.zMax), t: 0, d: ms / 1000 };
   }
-  zoomBy(f) { this.flyTo(this.cx, this.cy, this.z * f, 250); }
+  zoomBy(f) { if (this.edge(f, this.sw / 2, (this.area.y0 + this.area.y1) / 2)) return; this.flyTo(this.cx, this.cy, this.z * f, 250); }
   zoomFit() { const [x, y] = this.centreFor(this.zMin); this.flyTo(x, y, this.zMin, 400); }
 
   // ------------------------------------------------------------------ input
@@ -204,7 +254,12 @@ export class View {
     const [a, b] = [...this.pointers.values()];
     const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
-    this.z = clamp(this.pinch.z * d / this.pinch.d, this.zMin, this.zMax);
+    const want = this.pinch.z * d / this.pinch.d;
+    if ((want > this.z * 1.002 || want < this.zMin) && this.edge(want > this.z ? want / this.z : want / this.zMin, m.x, m.y, true)) {
+      this.pinch = null; this.pointers.clear(); this.tap = null;
+      return;
+    }
+    this.z = clamp(want, this.zMin, this.zMax);
     this.cx = this.pinch.wx - (m.x - this.sw / 2) / this.z;
     this.cy = this.pinch.wy - (m.y - this.sh / 2) / this.z;
     this.clampView();
@@ -300,6 +355,17 @@ export class View {
         this.dirty = true;
       }
     }
+    if (this.rising) {
+      const r = this.rising;
+      r.t += dt;
+      const e = ease(Math.min(1, r.t / r.d));
+      this.z = Math.exp(Math.log(r.z0) + (Math.log(this.zMin) - Math.log(r.z0)) * e);
+      this.cx = r.x0 + (r.x1 - r.x0) * e; this.cy = r.y0 + (r.y1 - r.y0) * e;
+      this.inkMul = Math.pow(r.k0, 1 - e);
+      this.dirty = true;
+      if (r.t >= r.d) { this.rising = null; this.inkMul = 1; this.fit(); }
+    }
+    if (this.door) this.doorT += dt;
     if (this.fade) { this.fade.age += dt; if (this.fade.age >= this.fade.dur) { this.fade = null; this.fxShown = true; } }
     if (this.fly) {
       const f = this.fly;
@@ -337,7 +403,7 @@ export class View {
     this.misses = this.misses.filter((m) => m.age < 0.9);
     this.flyers = this.flyers.filter((f) => !f.landed);
     if (this.hint) { this.hint.age += dt; if (this.hint.age > this.hint.life) this.hint = null; }
-    const fx = this.pops.length || this.misses.length || this.hint || this.flyers.length || this.sparks.length || this.bursts.length || this.fade || this.fxShown;
+    const fx = this.door || this.pops.length || this.misses.length || this.hint || this.flyers.length || this.sparks.length || this.bursts.length || this.fade || this.fxShown;
 
     const moved = this.dirty;
     if (this.dirty) this.render();
@@ -374,6 +440,23 @@ export class View {
     const centre = (t) => this.toScreen((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2).map((v) => v * dpr);
     const ringR = (t) => Math.max(((t.box[2] - t.box[0]) + (t.box[3] - t.box[1])) * 0.36 * z * dpr, 11 * dpr);
 
+    if (this.door && !this.diving) {
+      // the way into the next stage: a glowing, breathing ring with its name
+      const d = this.door, [x, y] = this.toScreen(d.u, d.v).map((v) => v * dpr);
+      const r = Math.max(d.r * z * dpr * 1.25, 16 * dpr) + Math.sin(this.doorT * 3) * 3 * dpr;
+      c.lineWidth = 8 * dpr; c.strokeStyle = 'rgba(255,255,255,0.55)';
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+      c.lineWidth = 4 * dpr; c.strokeStyle = '#ffd23f'; c.setLineDash([14 * dpr, 9 * dpr]); c.lineDashOffset = -this.doorT * 30 * dpr;
+      c.stroke(); c.setLineDash([]);
+      if (d.label) {
+        c.font = `900 ${14 * dpr}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        const tw = c.measureText(d.label).width + 18 * dpr, ty = y - r - 16 * dpr;
+        c.fillStyle = '#ffd23f'; c.strokeStyle = '#26232a'; c.lineWidth = 3 * dpr;
+        c.beginPath(); c.roundRect(x - tw / 2, ty - 12 * dpr, tw, 24 * dpr, 12 * dpr); c.fill(); c.stroke();
+        c.fillStyle = '#26232a'; c.fillText(d.label, x, ty + 1 * dpr);
+      }
+      this.fxShown = true;
+    }
     for (const p of this.pops) {
       const [x, y] = centre(p.t), k = p.age / 0.7, r = ringR(p.t) * (1 + 1.5 * ease(Math.min(1, k * 1.4)));
       c.globalAlpha = 1 - k;
