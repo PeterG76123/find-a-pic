@@ -312,6 +312,50 @@ things to find go only in its own region's sections.
 - **No look-alikes in the scenery:** no pigs, horses, ducks, beehives, pumpkins, goats, owls
   or foxes.
 
+### City (`js/zoom/city.js`, `kit-city.js`)
+Built on the building-level World (1 m = 15 units, `inkK` 0.15, `zMax` 8).
+- **Find:** taxis, ice-cream vans, fire engines, helicopters, hot dog carts, then diggers
+  (15), cement mixers (12), airships (10).
+- **Sections:** about 25 city blocks, each one themed:
+  - towers, shops, flats, the home street (the way on)
+  - market square, old town with church, park with pond
+  - school, hospital, station, fire station, building sites
+  - harbour, stadium, fair, car park
+- **Signature:** a road grid with traffic, a river with bridges and boats, a railway with
+  level crossings, trains and trams, and roadworks.
+- **No look-alikes in the scenery:** no yellow cars, helicopters or other target vehicles.
+- **Camera depth:** the camera's depth range in `gl.js` is about 6 200 units, so the floor
+  is shifted (`F0`) to fit it.
+
+### Street (`js/zoom/street.js`)
+- **Find:** garden gnomes, cats, skateboards, watering cans, birdhouses, then rubber boots
+  (15), kites (12), kids' bikes (10).
+- **Sections:** about 13: each house lot (house, driveway and garage, letterbox, front
+  garden, and a deep back garden with five different big things), the road, both
+  footpaths, a corner shop and a playground.
+- **The home:** the back-row house nearest the middle.
+- **No look-alikes in the scenery:** neighbours are never cats.
+
+### House & yard (`js/zoom/house.js`, `kit-house.js`)
+- **Find:** garden gnomes, snails, dog bones, gumboots, kites, then sun hats (15), yo-yos
+  (12), torches (10).
+- **Sections:** a doll's-house cutaway of 8 rooms, plus the garden:
+  - patio and back lawn
+  - pool, trampoline, cubby, swings and sandpit
+  - veggie garden with shed, chicken coop
+  - driveway and front garden
+- **The home:** the family member on the picnic rug. The Person stage is the same critter
+  (same seeded species, fur, shirt and print).
+
+### Person (`js/zoom/person.js`)
+- **Find:** ants, ladybirds, bees, butterflies, caterpillars, then fleas (15, only in the
+  fur), star stickers (12), marbles (10).
+- **Sections:** head, each arm, tummy, each leg, both halves of the rug, the grass above and
+  below, and the plates.
+- **The home:** a sticking plaster on the shin.
+- **No look-alikes in the scenery:** no insects, red dotted things or round drops. Badges are
+  never stars.
+
 ### Cell (`js/zoom/cell.js`, `kit-cell.js`)
 - **Find:** viruses, antibodies, ATP batteries, bacteria, motor proteins (carrying parcels
   along the highways), then chomping enzymes (15), phages (12), water bears (10).
