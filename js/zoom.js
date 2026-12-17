@@ -9,7 +9,7 @@
 // stand on a ball, so they are placed with full transforms and kept apart with spheres.
 import { THREE, projBox, projU, projV, DIR, RIGHT, UP, TARGET_BASE } from './gl.js';
 import { World, bake } from './world.js';
-import { B, C, MODELS, TARGET_INFO, mulberry32, rr, pick, cached } from './kit.js';
+import { B, C, MODELS, TARGET_INFO, mulberry32, rr, pick, cached, def } from './kit.js';
 import { SPACE, SPACE_TARGETS, loop, loopArc } from './kit-space.js';
 import { LAND, PLANET_TARGETS, capGeom, haloGeom } from './kit-planet.js';
 import './kit-decor.js';
@@ -191,6 +191,8 @@ function biomeAt(plan, d, m = 0) {
 // Draws the planet into b: sea, countries (each with its own colour and outline), forests,
 // deserts, ice and the soft glow of air round it. R: its radius. Used at both sizes, so the
 // dive matches.
+// A whole globe as one model (so a layout stores just its plan's seed and size).
+def('z_globe', (b, rng, o) => { drawGlobe(b, planetPlan(o.plan), o.R); return {}; });
 function drawGlobe(b, plan, R, x = 0, y = 0, z = 0) {
   const at = (d, k) => new M4().makeTranslation(x, y, z).multiply(new M4().makeRotationFromQuaternion(qUp(d))).multiply(S1(R * k));
   b.ball(x, y, z, R, plan.sea, 144, 90);
@@ -255,6 +257,7 @@ function buildGalaxy(gl, seed) {
   const plan = planetPlan(seed ^ 0x9e37);
   const { sec, outline } = galaxySections(lay);
   st.sec = sec;
+  st.flatOn = true; // laid out, not piled up: nothing overlaps anything else in the picture
   let avoid = null; // once the things to find are placed: their picture boxes, kept clear
   const put = (name, M, o, opt = {}) => st.put(name, M, o, avoid ? { avoid, ...opt } : opt);
   const plane = (u, v, y = 0) => { const p = atUVy(u, v, y); return [p.x, p.z]; };
@@ -323,9 +326,7 @@ function buildGalaxy(gl, seed) {
   let home = null;
   const placeHome = (pc) => {
     home = { c: pc, r: RP };
-    const b = new B();
-    drawGlobe(b, plan, RP, pc.x, pc.y, pc.z);
-    st.raw(b);
+    st.w.putMatrix('z_globe', T(pc), { plan: plan.key, R: RP, force: true });
     st.space.add(pc.x, pc.y, pc.z, RP * 1.3);
     st.noGo.push([projU(pc.x, pc.y, pc.z), projV(pc.x, pc.y, pc.z), RP * 1.9]);
   };
@@ -407,16 +408,16 @@ function buildGalaxy(gl, seed) {
     const big = S[i].bodies.filter((o) => o.r >= minR);
     for (let k = 0; k < n && big.length; k++) {
       const o = pick(lay, big); let nn = randDir(lay); if (nn.dot(VIEW) < 0.3) nn.addScaledVector(VIEW, 1).normalize();
-      put(name, standM(o.c, nn, o.r * 0.96, o.r / 6), {}, { k: 0.5 });
+      put(name, standM(o.c, nn, o.r * 0.96, o.r / 6), {}, { k: 0.5, flat: false });
     }
   };
   const FILL = {
     home: (i) => { system(i, { home: true, orbits: 5 }); lonePlanets(i, 4, ['moon', 'rocky']); rocks(i, 14); onBodies(i, 'moonFlag', 3); craft(i, 'spaceTaxi', 2); },
-    ice: (i) => { system(i, { sunCols: [['#eaf6ff', '#bfe3ff'], ['#d6f0ff', '#ffffff']], kinds: ['ice', 'ice', 'moon', 'ice', 'gas'], rockCol: ['#e6f3ff', '#cfe3f5'] }); comets(i, 5); rocks(i, 22, ['#e6f3ff', '#cfe3f5', '#b9d5ec']); lonePlanets(i, 5, ['ice', 'moon']); },
+    ice: (i) => { system(i, { sunCols: [['#eaf6ff', '#bfe3ff'], ['#d6f0ff', '#ffffff']], kinds: ['ice', 'ice', 'moon', 'ice', 'gas'], rockCol: ['#e6f3ff', '#cfe3f5'] }); comets(i, 2); rocks(i, 14, ['#e6f3ff', '#cfe3f5', '#b9d5ec']); lonePlanets(i, 5, ['ice', 'moon']); },
     lava: (i) => { system(i, { rs: [13, 18], sunCols: [['#ff8a5c', '#ffb35c'], ['#ff6f4f', '#ffc061']], kinds: ['lava', 'lava', 'rocky', 'lava', 'moon'], rockCol: ['#c0603a', '#8a3b2f'] }); rocks(i, 22, ['#c0603a', '#8a3b2f', '#e0844a']); scatter(i, 'supernova', 1, (p) => [T(p).multiply(MBB).multiply(RZ(lay() * TAU)), { r: rr(lay, 7, 10) }]); lonePlanets(i, 3, ['lava', 'rocky']); },
     candy: (i) => { system(i, { kinds: ['candy', 'candy', 'ringed', 'candy', 'gas'], sunCols: [['#ffd1e6', '#ff9ccd']], belt: false }); puffs(i, 5, [C.pink, C.rose]); puffs(i, 3, [C.lilac, '#ffc2e2']); floaters(i, SWEETS.length ? SWEETS : LOST, 14, [0.3, 0.45]); lonePlanets(i, 3, ['candy']); },
     giants: (i) => { system(i, { big: true, orbits: 3, kinds: ['ringed', 'gas', 'ringed'], belt: false }); lonePlanets(i, 2, ['ringed', 'gas'], [10, 16]); lonePlanets(i, 5, ['moon', 'ice', 'rocky'], [1.5, 3.5]); rocks(i, 10); },
-    mines: (i) => { field(i, 60); field(i, 50); rocks(i, 30); onBodies(i, 'moonBase', 6, 2); craft(i, 'freighter', 4); scatter(i, 'junk', 20, (p) => [tumble(p), {}], { k: 0.5 }); scatter(i, 'spaceSign', 2, (p) => [T(p).multiply(RY(lay() * TAU)), {}]); },
+    mines: (i) => { field(i, 40); field(i, 30); rocks(i, 16); onBodies(i, 'moonBase', 6, 2); craft(i, 'freighter', 4); scatter(i, 'junk', 20, (p) => [tumble(p), {}], { k: 0.5 }); scatter(i, 'spaceSign', 2, (p) => [T(p).multiply(RY(lay() * TAU)), {}]); },
     port: (i) => { craft(i, 'station', 2); craft(i, 'fuelStation', 1); craft(i, 'spaceBus', 5); craft(i, 'spaceTaxi', 8); craft(i, 'spaceCafe', 2); scatter(i, 'spaceSign', 2, (p) => [T(p).multiply(RY(lay() * TAU)), {}]); craft(i, 'freighter', 2); scatter(i, 'buoy', 16, (p) => [T(p).multiply(RX(rr(lay, -0.2, 0.2))), {}], { k: 0.5 }); rocks(i, 10); },
     nursery: (i) => { puffs(i, 7, null); scatter(i, 'ringNebula', 2, (p) => [T(p).multiply(RX(rr(lay, -0.4, 0.4))), { r: rr(lay, 8, 12) }], { k: 0.5 }); scatter(i, 'pulsar', 1, (p) => [T(p).multiply(RX(rr(lay, -0.6, 0.6))).multiply(RZ(rr(lay, -0.8, 0.8))), { r: 2.5 }], { k: 0.45 }); scatter(i, 'sun', 5, (p) => [T(p).multiply(MBB), { r: rr(lay, 3, 5.5), face: true, pts: 10 }], { k: 0.5 }); lonePlanets(i, 4, ['rocky', 'gas', 'moon']); },
     hole: (i) => {
@@ -433,7 +434,7 @@ function buildGalaxy(gl, seed) {
       scatter(i, 'pulsar', 1, (q) => [T(q).multiply(RX(rr(lay, -0.6, 0.6))), { r: 2.2 }], { k: 0.45 }); comets(i, 2); scatter(i, 'spaceSign', 1, (q) => [T(q).multiply(RY(lay() * TAU)), {}]); lonePlanets(i, 4, ['moon', 'rocky', 'lava']); rocks(i, 14);
     },
     alien: (i) => { system(i, { kinds: ['jungle', 'jungle', 'rocky', 'jungle', 'moon'], sunCols: [['#d7ff8a', '#a6e05a']] }); lonePlanets(i, 5, ['jungle', 'moon']); onBodies(i, 'moonBase', 6, 2.5); onBodies(i, 'moonFlag', 3, 2.5); rocks(i, 14, ['#9fc58a', '#7fa06a']); craft(i, 'spaceTaxi', 2); },
-    comets: (i) => { system(i, { rs: [6, 9], orbits: 2, kinds: ['ice', 'moon'] }); comets(i, 9); rocks(i, 34, ['#e6f3ff', SPACE.rock, '#cfe3f5']); lonePlanets(i, 3, ['ice', 'moon']); },
+    comets: (i) => { system(i, { rs: [6, 9], orbits: 2, kinds: ['ice', 'moon'] }); comets(i, 4); rocks(i, 18, ['#e6f3ff', SPACE.rock, '#cfe3f5']); lonePlanets(i, 3, ['ice', 'moon']); },
   };
   for (let i = 1; i <= 11; i++) FILL[S[i].theme](i);
   // the core: little bright suns and a ring of sparkles round the middle
@@ -461,7 +462,7 @@ function buildGalaxy(gl, seed) {
   if (!home) placeHome(atUVy(S[1].box[0] + 60, S[1].box[1] + 40, 50));
 
   // ------------------------------------------------------------ stars
-  stars(st, lay, 2600, 170, (u, v) => atUVy(u, v, rr(lay, 0.6, 140)));
+  stars(st, lay, 3200, 160, (u, v) => atUVy(u, v, rr(lay, 0.6, 140)));
   // glittering dust along the lanes between the sections
   for (let k = 0, n = 0; k < 20000 && n < 700; k++) {
     const u = rr(lay, -GE[0], GE[0]), v = rr(lay, -GE[1], GE[1]), s = sec(u, v);
@@ -512,16 +513,16 @@ function buildGalaxy(gl, seed) {
   const PUFF = { home: [C.sky, C.lilac], ice: [C.sky, C.white], lava: [C.orange, C.rose], candy: [C.pink, C.rose], giants: [C.mint, C.teal], mines: [C.tan, C.rose], port: [C.sky, C.mint], nursery: [C.pink, C.lilac], hole: [C.lilac, C.purple], alien: [C.mint, C.lime], comets: [C.sky, C.lilac] };
   for (let i = 1; i <= 11; i++) {
     const th = S[i].theme;
-    for (let k = 0; k < 6; k++) system(i, { rs: [3.5, 6], orbits: 2 + (k % 2), belt: false, kinds: th === 'candy' ? ['candy'] : th === 'lava' ? ['lava', 'rocky'] : th === 'ice' ? ['ice', 'moon'] : th === 'alien' ? ['jungle', 'moon'] : undefined, sunCols: th === 'lava' ? [['#ff8a5c', '#ffb35c']] : th === 'ice' ? [['#eaf6ff', '#bfe3ff']] : undefined });
+    for (let k = 0; k < 5; k++) system(i, { rs: [3.5, 6], orbits: 2 + (k % 2), belt: false, kinds: th === 'candy' ? ['candy'] : th === 'lava' ? ['lava', 'rocky'] : th === 'ice' ? ['ice', 'moon'] : th === 'alien' ? ['jungle', 'moon'] : undefined, sunCols: th === 'lava' ? [['#ff8a5c', '#ffb35c']] : th === 'ice' ? [['#eaf6ff', '#bfe3ff']] : undefined });
     const rc = th === 'ice' || th === 'comets' ? ['#e6f3ff', '#cfe3f5'] : th === 'lava' ? ['#c0603a', '#8a3b2f', '#e0844a'] : th === 'alien' ? ['#9fc58a', '#7fa06a', SPACE.rock] : th === 'candy' ? ['#f6c1c9', '#cdb8ec', C.butter] : null;
-    puffs(i, 5, PUFF[th], [8, 18]);
-    field(i, 40, rc); field(i, 40, rc);
-    rocks(i, 60, rc);
-    lonePlanets(i, 16, th === 'candy' ? ['candy', 'ringed', 'candy'] : th === 'lava' ? ['lava', 'rocky', 'moon'] : th === 'ice' ? ['ice', 'moon'] : th === 'alien' ? ['jungle', 'moon', 'rocky'] : ['moon', 'rocky', 'ice', 'gas', 'ringed', 'jungle', 'moon', 'rocky']);
-    scatter(i, 'junk', 12, (p) => [tumble(p), {}], { k: 0.5 });
-    floaters(i, th === 'candy' && SWEETS.length ? SWEETS : LOST, th === 'candy' ? 12 : 4);
-    comets(i, th === 'comets' || th === 'ice' ? 4 : 1);
-    scatter(i, 'sparkle', 25, (p) => [T(p).multiply(MBB).multiply(RZ(rr(lay, -0.3, 0.3))), { r: rr(lay, 1.4, 3.2) }], { k: 0.5 });
+    puffs(i, 2, PUFF[th], [8, 14]);
+    field(i, 40, rc);
+    rocks(i, 50, rc);
+    lonePlanets(i, 14, th === 'candy' ? ['candy', 'ringed', 'candy'] : th === 'lava' ? ['lava', 'rocky', 'moon'] : th === 'ice' ? ['ice', 'moon'] : th === 'alien' ? ['jungle', 'moon', 'rocky'] : ['moon', 'rocky', 'ice', 'gas', 'ringed', 'jungle', 'moon', 'rocky']);
+    scatter(i, 'junk', 10, (p) => [tumble(p), {}], { k: 0.5 });
+    floaters(i, th === 'candy' && SWEETS.length ? SWEETS : LOST, th === 'candy' ? 10 : 4);
+    comets(i, th === 'comets' ? 2 : 0);
+    scatter(i, 'sparkle', 22, (p) => [T(p).multiply(MBB).multiply(RZ(rr(lay, -0.3, 0.3))), { r: rr(lay, 1.4, 3.2) }], { k: 0.5 });
     onBodies(i, lay() < 0.5 ? 'moonFlag' : 'moonBase', 4, 2.5);
     if (th === 'port' || th === 'mines') { craft(i, 'spaceTaxi', 4); craft(i, 'freighter', 3); scatter(i, 'buoy', 10, (p) => [T(p), {}], { k: 0.5 }); }
     else craft(i, pick(lay, ['spaceTaxi', 'spaceBus', 'freighter']), 2);
@@ -561,9 +562,7 @@ function buildPlanet(gl, seed) {
   const st = new Stage(gl, seed ^ 0x51a7e);
   const w = st.w, lay = mulberry32(seed ^ 0x77aa);
   const plan = planetPlan(seed ^ 0x9e37);
-  const b = new B();
-  drawGlobe(b, plan, RG);
-  st.raw(b);
+  w.putMatrix('z_globe', new M4(), { plan: plan.key, R: RG, force: true });
 
   let visDir = (minDot = 0.04) => { for (let t = 0; t < 50; t++) { const d = randDir(lay); if (d.dot(VIEW) > minDot) return d; } return VIEW.clone(); };
   const zone = (d, m = 0) => { const k = biomeAt(plan, d, m); return k === 'sea' && d.y > 0.82 ? 'coldSea' : k; };
@@ -695,13 +694,13 @@ function buildPlanet(gl, seed) {
 
 // ================================================================= the journey
 const GALAXY = {
-  id: 'zoom-galaxy', version: 3, bestFrom: 2, name: 'The Galaxy', short: 'Galaxy',
+  id: 'zoom-galaxy', version: 4, bestFrom: 2, name: 'The Galaxy', short: 'Galaxy',
   blurb: 'A spiral galaxy in 16 sections: suns, planets, comets, a space port and a black hole.',
   targets: GAL_TYPES, perType: Object.fromEntries(GAL_SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(SPACE.sky.slice(1), 16),
   build: buildGalaxy,
 };
 const PLANET = {
-  id: 'zoom-planet', version: 3, bestFrom: 2, name: 'The Planet', short: 'Planet',
+  id: 'zoom-planet', version: 4, bestFrom: 2, name: 'The Planet', short: 'Planet',
   blurb: 'A whole round world cut into countries: seas, islands, mountains, volcanoes, towns and ice.',
   targets: PLANET_TYPES, perType: Object.fromEntries(PLANET_SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(SPACE.sky.slice(1), 16),
   build: buildPlanet, title: (seed) => `Planet ${planetName(seed)}`,

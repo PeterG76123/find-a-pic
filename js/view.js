@@ -190,7 +190,10 @@ export class View {
       if (this.pointers.size === 1) {
         this.tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
         this.samples = [];
+        // the level editor may take a drag that starts on the selected thing
+        this.dragging = !!(this.onDragStart && this.onDragStart(e.clientX, e.clientY));
       } else {
+        if (this.dragging) { this.dragging = false; this.onDragEnd?.(); }
         this.tap = null;
         this.startPinch();
       }
@@ -201,7 +204,9 @@ export class View {
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
       if (this.tap && Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) > 9) this.tap = null;
-      if (this.pointers.size === 1) {
+      if (this.pointers.size === 1 && this.dragging) {
+        this.onDragMove(dx, dy, e.clientX, e.clientY);
+      } else if (this.pointers.size === 1) {
         this.cx -= dx / this.z; this.cy -= dy / this.z;
         this.clampView();
         const now = performance.now();
@@ -220,6 +225,7 @@ export class View {
         this.tap = null;
         if (this.onTap) this.onTap(e.clientX, e.clientY);
       }
+      if (this.dragging && this.pointers.size === 0) { this.dragging = false; this.onDragEnd?.(); this.samples = []; return; }
       if (this.pointers.size >= 2) this.startPinch();
       else this.pinch = null;
       if (this.pointers.size === 0 && !tap && this.samples.length > 1) {
@@ -403,7 +409,7 @@ export class View {
     this.misses = this.misses.filter((m) => m.age < 0.9);
     this.flyers = this.flyers.filter((f) => !f.landed);
     if (this.hint) { this.hint.age += dt; if (this.hint.age > this.hint.life) this.hint = null; }
-    const fx = this.door || this.pops.length || this.misses.length || this.hint || this.flyers.length || this.sparks.length || this.bursts.length || this.fade || this.fxShown;
+    const fx = this.sel || this.door || this.pops.length || this.misses.length || this.hint || this.flyers.length || this.sparks.length || this.bursts.length || this.fade || this.fxShown;
 
     const moved = this.dirty;
     if (this.dirty) this.render();
@@ -455,6 +461,13 @@ export class View {
         c.beginPath(); c.roundRect(x - tw / 2, ty - 12 * dpr, tw, 24 * dpr, 12 * dpr); c.fill(); c.stroke();
         c.fillStyle = '#26232a'; c.fillText(d.label, x, ty + 1 * dpr);
       }
+      this.fxShown = true;
+    }
+    if (this.sel) {
+      // the level editor's selected thing
+      const p = this.scene.pic, [x0, y0] = this.toScreen(this.sel[0] - p.u0, this.sel[1] - p.v0).map((v) => v * dpr), [x1, y1] = this.toScreen(this.sel[2] - p.u0, this.sel[3] - p.v0).map((v) => v * dpr);
+      c.lineWidth = 5 * dpr; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.strokeRect(x0 - 4 * dpr, y0 - 4 * dpr, x1 - x0 + 8 * dpr, y1 - y0 + 8 * dpr);
+      c.lineWidth = 2.5 * dpr; c.strokeStyle = '#ff3fa4'; c.setLineDash([8 * dpr, 5 * dpr]); c.strokeRect(x0 - 4 * dpr, y0 - 4 * dpr, x1 - x0 + 8 * dpr, y1 - y0 + 8 * dpr); c.setLineDash([]);
       this.fxShown = true;
     }
     for (const p of this.pops) {

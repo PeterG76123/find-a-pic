@@ -233,3 +233,30 @@ button { font-family: inherit; }
   .btn.big { font-size: 20px; padding: 10px 14px; }
   .zoombar { bottom: auto; top: calc(64px + var(--sat)); }
 }
+
+/* ---------- Level editor */
+.btn.editbtn { background: #ff3fa4; color: #fff; }
+.edlevels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+.btn.edlv { margin: 0; display: flex; flex-direction: column; align-items: center; padding: 10px 6px; font-size: 16px; }
+.edtag { font-size: 12px; color: #ff3fa4; min-height: 14px; }
+#ed { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+#ed > * { pointer-events: auto; }
+.edtop { position: absolute; top: calc(6px + var(--sat)); left: 8px; right: 8px; display: flex; align-items: center; gap: 6px; }
+.edtop .iconbtn { font-size: 20px; font-weight: 900; }
+.edname { flex: 1; font-weight: 900; font-size: 18px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 4px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.edsave, .ednet { font-size: 13px; font-weight: 800; background: #fff; border-radius: 10px; padding: 2px 6px; }
+.ednet:empty, .edsave:empty { display: none; }
+.ednet { background: #ffd23f; }
+.edinfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--sab)); max-width: calc(100% - 20px); background: rgba(255,255,255,.92); border: 2px solid var(--ink); border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 700; pointer-events: none; text-align: center; }
+.edbar { position: absolute; left: 6px; right: 6px; bottom: calc(8px + var(--sab)); display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.edbar .btn { margin: 0; padding: 10px 12px; font-size: 18px; min-width: 48px; width: auto; display: inline-block; flex: 0 1 auto; }
+.edpanel { position: absolute; inset: 0; background: rgba(20,18,30,.45); display: grid; place-items: center; }
+.edpanel .panel { width: min(520px, calc(100% - 20px)); max-height: calc(100% - 40px); overflow: auto; text-align: left; }
+.edphead { display: flex; align-items: center; justify-content: space-between; }
+.edphead h3 { margin: 0; }
+.edsearch, .edtext { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px; border: 3px solid var(--ink); border-radius: 12px; margin: 8px 0; font-family: inherit; }
+.edtext { min-height: 110px; }
+.edlist { display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow: auto; }
+.btn.edrow { margin: 0; width: 100%; text-align: left; font-size: 15px; padding: 8px 12px; }
+.edhelp { font-size: 14px; margin: 6px 0; }
+.edreq { font-size: 13px; margin: 3px 0; padding: 4px 8px; background: #f1eee4; border-radius: 8px; }

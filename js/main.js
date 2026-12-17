@@ -9,6 +9,10 @@ import { hospitalLevel } from './levels/hospital.js';
 import { apartmentsLevel } from './levels/apartments.js';
 import { sfx, setSound, soundOn, unlockAudio } from './audio.js';
 import { ZOOM_STAGES, ZOOM_COMING, ALL_STAGES } from './zoom.js';
+import { LAYOUT_URLS } from './layouts-index.js';
+import { replayLayout } from './layout.js';
+import { getEdited } from './editstore.js';
+import { initEditor, showEditorMenu } from './editor.js';
 
 const LEVELS = [xmasLevel, officeLevel, shopLevel, schoolLevel, hospitalLevel, apartmentsLevel];
 const HINTS = 3, PENALTY = 5, AD_HINTS = 3, AD_SECONDS = 5;
@@ -88,6 +92,7 @@ function show(id) {
 }
 // Keeps the picture clear of the HUD: its top buttons and the counter bar.
 function updateInsets() {
+  if (state === 'editor') { view.setInsets(60, 86); return; }
   if (state !== 'play') { view.setInsets(0, 0); return; }
   const top = $('btnPause').getBoundingClientRect().bottom + 6;
   const bar = $('chips').getBoundingClientRect();
@@ -138,6 +143,7 @@ function buildLogo() {
 
 function goTitle() {
   setState('title');
+  $('btnEditor').classList.toggle('hidden', !editorOn());
   view.attract = true;
   refreshSoundButtons();
   show('s-title');
@@ -167,8 +173,22 @@ function levelThumb(lv) {
   lv.thumb = img;
   return img;
 }
+// Every level has a fixed layout (the same picture for every player, made in the level
+// editor); a level without one is generated from its seed.
+const layouts = new Map();
+const JOURNEY_SEED = 17; // the zoom stages' layouts were made from this seed
+export const editorOn = () => store.get('editor', false);
+async function ensureLayout(lv) {
+  if (layouts.has(lv.id)) return layouts.get(lv.id);
+  let L = null;
+  if (editorOn()) L = await getEdited(lv.id).catch(() => null); // the editor's own unpublished changes
+  if (!L && LAYOUT_URLS[lv.id]) L = await fetch(LAYOUT_URLS[lv.id], { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  layouts.set(lv.id, L);
+  return L;
+}
 function buildLevel(lv, seed) {
-  const scene = lv.build(view.gl, seed);
+  const L = layouts.get(lv.id);
+  const scene = L ? replayLayout(view.gl, L) : lv.build(view.gl, seed);
   scene.level = lv;
   return scene;
 }
@@ -233,8 +253,9 @@ function startGame(level, save, seedIn = null) {
   show('s-loading');
   setState('loading');
   $('stageBanner').classList.add('hidden');
-  setTimeout(() => {
+  setTimeout(async () => {
     const seed = seedIn ?? (save ? save.seed : (Math.random() * 1e9) >>> 0);
+    await ensureLayout(level);
     dropSpare();
     if (current) { current.world.dispose(); current = null; }
     const scene = buildLevel(level, seed);
@@ -554,6 +575,7 @@ function loadJourney() {
   const s = store.get(ZSAVE, null);
   if (!s) return null;
   const last = ZOOM_STAGES.length - 1;
+  s.seed = JOURNEY_SEED; // every journey is the same fixed set of pictures now
   if (s.fmt === ZFMT) {
     s.open = Math.min(s.open, last); s.cur = Math.min(s.cur, s.open);
     s.states = s.states || []; s.results = s.results || [];
@@ -598,7 +620,7 @@ function buildZoomMenu() {
 }
 
 function startJourney(save) {
-  journey = save || { fmt: ZFMT, seed: (Math.random() * 1e9) >>> 0, cur: 0, open: 0, hints: HINTS, adHints: 0, states: [], results: [] };
+  journey = save || { fmt: ZFMT, seed: JOURNEY_SEED, cur: 0, open: 0, hints: HINTS, adHints: 0, states: [], results: [] };
   store.set(ZSAVE, journey);
   const st = journey.states[journey.cur];
   startGame(ZOOM_STAGES[journey.cur], st || null, journey.seed);
@@ -644,7 +666,8 @@ function goStage(i) {
   const from = journey.cur, lv = ZOOM_STAGES[i];
   const st = journey.states[i] || null;
   if (i > from) toast(`Zooming into ${stageName(i)}…`, 2500);
-  setTimeout(() => {
+  setTimeout(async () => {
+    await ensureLayout(lv);
     const cur = current;
     let scene = spare && spare.i === i ? spare.scene : null;
     if (!scene) {
@@ -734,9 +757,10 @@ document.addEventListener('click', (e) => {
       // a level's menu picture may need building first (about a second each, once)
       if (LEVELS.every((lv) => lv.thumb)) { buildLevelList(); show('s-levels'); break; }
       show('s-loading');
-      setTimeout(() => { buildLevelList(); show('s-levels'); }, 40);
+      Promise.all(LEVELS.map(ensureLayout)).then(() => setTimeout(() => { buildLevelList(); show('s-levels'); }, 40));
       break;
     case 'howto': show('s-howto'); break;
+    case 'editor': showEditorMenu(); break;
     case 'zoom': buildZoomMenu(); show('s-zoom'); break;
     case 'zoomGo': startJourney(loadJourney()); break;
     case 'zoomNew': store.del(ZSAVE); startJourney(null); break;
@@ -796,10 +820,21 @@ requestAnimationFrame(tick);
 
 // ------------------------------------------------------------------ boot
 buildLogo();
-setTimeout(() => {
+setTimeout(async () => {
+  await ensureLayout(LEVELS[0]);
   setScene(buildLevel(LEVELS[0], 20261216));
   goTitle();
 }, 30);
+// The level editor: switched on for this device by opening the game once with ?edit.
+if (new URLSearchParams(location.search).has('edit')) store.set('editor', true);
+initEditor({
+  view, show, toast, setState, setScene, startGame,
+  levels: () => [...ALL_STAGES, ...LEVELS],
+  useLayout: (id, L) => { if (L) layouts.set(id, L); else layouts.delete(id); },
+  publishedLayout: (lv) => (LAYOUT_URLS[lv.id] ? fetch(LAYOUT_URLS[lv.id], { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null),
+});
+// offline play: keep the game's files on the device
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Handy for debugging from the browser console.
 // Debug hook (console): fap.rebuild(seed) rebuilds the level picture with another seed.

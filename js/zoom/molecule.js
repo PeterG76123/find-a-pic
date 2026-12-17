@@ -237,7 +237,7 @@ function buildMolecule(gl, seed) {
 const RX2 = (a) => new M4().makeRotationX(a);
 
 export const STAGE = {
-  id: 'zoom-molecule', version: 1, name: 'The Molecule', short: 'Molecule',
+  id: 'zoom-molecule', version: 2, bestFrom: 1, name: 'The Molecule', short: 'Molecule',
   blurb: 'Along a giant DNA helix: spools, a copying machine, a salty lake, a protein forest, bubbles and sparks.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(SKY.slice(1), 16),
   build: buildMolecule,

@@ -399,3 +399,48 @@ Built on the building-level World (1 m = 15 units, `inkK` 0.15, `zMax` 8).
   spinning tops, entangled pairs, tunnelling walls, beam splitters, maths symbols.
 - **The end:** it's the last stage, so there's no home.
 
+## Fixed layouts, the level editor and offline play (`js/layout.js`, `js/editor.js`, `sw.js`)
+
+**Fixed layouts**
+- Every level and zoom stage is a fixed layout in `layouts/<id>.json`, the same picture for
+  every player.
+- What a layout holds:
+  - every model as name, colour seed, options and matrix
+  - hand-built pieces as their parts
+  - the things to find
+- The zoom stages share seed 17, so the dives still line up.
+- **Making layouts again from the generators:** run `node tools/devserver.mjs` (launch entry
+  "find-a-pic-layout", port 5182), then in the page call `LM.recordLevel(...)` and POST the
+  result to `/save?path=layouts/<id>.json`.
+- **Warning:** this replaces any hand edits in that level.
+- After a generator change, re-record only the levels it affects, and only if they haven't
+  been hand-edited.
+
+**Level editor**
+- **Switching it on:** open the game once with `?edit` (this device only). A pink "Level
+  editor" button then appears on the title screen.
+- **Selecting and moving:** tap to select (things to find first). Drag the selection to move
+  it across the floor.
+- **Buttons:** turn, resize, raise or lower, copy, delete, undo.
+- **Adding:** "Add" lists every model; "Things to find" adds a target and shows how visible it
+  is (it needs 50%+).
+- **Saving:** changes save to IndexedDB on the device straight away, and work offline.
+- **Publishing:** Publish makes one GitHub commit (with the user's own token, entered in the
+  editor's Settings) of every edited layout, plus `requests/model-requests.json` (the "Ask
+  Claude" queue).
+- **Pull first:** after a phone publish, run `git pull` before working here.
+- **Model requests:** check `requests/model-requests.json` for requests not yet built.
+
+**Offline**
+- `sw.js` keeps every file on the device. `stamp.mjs` writes its file list and version.
+- Layouts load fresh when online (so publishes show up) and from the saved copy offline.
+- The game can be installed as an app (`manifest.webmanifest`).
+
+**Check**
+- [ ] Every layout replays with its things to find (`replayLayout`).
+- [ ] Editor:
+  - Select, drag, turn and resize; delete and undo.
+  - Add a model and a target.
+  - Test play shows the changes.
+  - A reload keeps them.
+

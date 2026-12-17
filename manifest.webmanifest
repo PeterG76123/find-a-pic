@@ -1,0 +1,10 @@
+{
+  "name": "Find-a-Pic",
+  "short_name": "Find-a-Pic",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#26232a",
+  "theme_color": "#6a5fc4",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

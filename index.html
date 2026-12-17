@@ -8,11 +8,17 @@
   <title>Find-a-Pic</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='26' cy='26' r='17' fill='%23bfe6ff' stroke='%2326232a' stroke-width='6'/%3E%3Cpath d='M38 38l16 16' stroke='%2326232a' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <!-- importmap:start (written by tools/stamp.mjs) -->
   <script type="importmap">
   {
     "imports": {
       "./js/audio.js": "./js/audio.js?v=6255d102d5",
+      "./js/editor.js": "./js/editor.js?v=179f6daaa9",
+      "./js/editstore.js": "./js/editstore.js?v=ea95e64c3d",
       "./js/gl.js": "./js/gl.js?v=e3d1e3c5bd",
       "./js/kit-critters.js": "./js/kit-critters.js?v=abd1c06793",
       "./js/kit-decor.js": "./js/kit-decor.js?v=de5922e5b1",
@@ -25,35 +31,37 @@
       "./js/kit-shop.js": "./js/kit-shop.js?v=36de427c76",
       "./js/kit-space.js": "./js/kit-space.js?v=03d8e45db3",
       "./js/kit-xmas.js": "./js/kit-xmas.js?v=573bf28829",
-      "./js/kit.js": "./js/kit.js?v=81589581f0",
-      "./js/levels/apartments.js": "./js/levels/apartments.js?v=079c40fe98",
-      "./js/levels/hospital.js": "./js/levels/hospital.js?v=9b5975c223",
-      "./js/levels/office.js": "./js/levels/office.js?v=2ffd8eda45",
-      "./js/levels/school.js": "./js/levels/school.js?v=426b0c400d",
-      "./js/levels/shop.js": "./js/levels/shop.js?v=831b224b65",
-      "./js/levels/xmas.js": "./js/levels/xmas.js?v=978525a9db",
-      "./js/main.js": "./js/main.js?v=c012972997",
-      "./js/view.js": "./js/view.js?v=4ec13462c6",
-      "./js/world.js": "./js/world.js?v=6949085bd8",
-      "./js/zoom-core.js": "./js/zoom-core.js?v=295c8cdd7b",
-      "./js/zoom.js": "./js/zoom.js?v=3e6bf8d320",
-      "./js/zoom/atom.js": "./js/zoom/atom.js?v=6628705fd4",
-      "./js/zoom/cell.js": "./js/zoom/cell.js?v=2a5f940e9a",
-      "./js/zoom/city.js": "./js/zoom/city.js?v=063deb107f",
-      "./js/zoom/country.js": "./js/zoom/country.js?v=be03aba621",
-      "./js/zoom/county.js": "./js/zoom/county.js?v=d0644e483a",
-      "./js/zoom/house.js": "./js/zoom/house.js?v=98d38c6783",
+      "./js/kit.js": "./js/kit.js?v=5852f0c75e",
+      "./js/layout.js": "./js/layout.js?v=25ba6e959c",
+      "./js/layouts-index.js": "./js/layouts-index.js?v=887fddc035",
+      "./js/levels/apartments.js": "./js/levels/apartments.js?v=beea0ddab9",
+      "./js/levels/hospital.js": "./js/levels/hospital.js?v=b0b3a925f2",
+      "./js/levels/office.js": "./js/levels/office.js?v=13f00bc9ae",
+      "./js/levels/school.js": "./js/levels/school.js?v=8cd3c6619f",
+      "./js/levels/shop.js": "./js/levels/shop.js?v=c03f0087be",
+      "./js/levels/xmas.js": "./js/levels/xmas.js?v=25281aa100",
+      "./js/main.js": "./js/main.js?v=efff5cd956",
+      "./js/view.js": "./js/view.js?v=a97d20fbf1",
+      "./js/world.js": "./js/world.js?v=7712a33e58",
+      "./js/zoom-core.js": "./js/zoom-core.js?v=f310cc210a",
+      "./js/zoom.js": "./js/zoom.js?v=4f192d832b",
+      "./js/zoom/atom.js": "./js/zoom/atom.js?v=a4577715c5",
+      "./js/zoom/cell.js": "./js/zoom/cell.js?v=e7535fbc34",
+      "./js/zoom/city.js": "./js/zoom/city.js?v=7e2b8cbaaf",
+      "./js/zoom/country.js": "./js/zoom/country.js?v=1a58484219",
+      "./js/zoom/county.js": "./js/zoom/county.js?v=785e65b36a",
+      "./js/zoom/house.js": "./js/zoom/house.js?v=04f1adecdc",
       "./js/zoom/kit-atom.js": "./js/zoom/kit-atom.js?v=22082f1222",
       "./js/zoom/kit-cell.js": "./js/zoom/kit-cell.js?v=0d67de1172",
       "./js/zoom/kit-city.js": "./js/zoom/kit-city.js?v=dd153a9078",
       "./js/zoom/kit-house.js": "./js/zoom/kit-house.js?v=e30f5f31a5",
       "./js/zoom/kit-maps.js": "./js/zoom/kit-maps.js?v=fc989807b0",
-      "./js/zoom/maps.js": "./js/zoom/maps.js?v=141780d2d8",
-      "./js/zoom/molecule.js": "./js/zoom/molecule.js?v=9f10061629",
-      "./js/zoom/person.js": "./js/zoom/person.js?v=508b66beee",
-      "./js/zoom/quantum.js": "./js/zoom/quantum.js?v=c8a67105e2",
-      "./js/zoom/state.js": "./js/zoom/state.js?v=9d72d55e44",
-      "./js/zoom/street.js": "./js/zoom/street.js?v=f9ed26c548",
+      "./js/zoom/maps.js": "./js/zoom/maps.js?v=3f46709121",
+      "./js/zoom/molecule.js": "./js/zoom/molecule.js?v=fdd39909f0",
+      "./js/zoom/person.js": "./js/zoom/person.js?v=1cbf1ca4fb",
+      "./js/zoom/quantum.js": "./js/zoom/quantum.js?v=f91280e837",
+      "./js/zoom/state.js": "./js/zoom/state.js?v=085487242c",
+      "./js/zoom/street.js": "./js/zoom/street.js?v=c7a34c864f",
       "./vendor/three.module.min.js": "./vendor/three.module.min.js?v=512c8b83df"
     }
   }
@@ -117,6 +125,7 @@
       <button class="btn big go" data-act="play">Play</button>
       <button class="btn big zoom" data-act="zoom">Zoom Journey <small>new!</small></button>
       <button class="btn" data-act="howto">How to play</button>
+      <button class="btn editbtn hidden" id="btnEditor" data-act="editor">✎ Level editor</button>
       <button class="btn ghost" data-act="sound" id="btnSoundTitle">Sound: On</button>
     </div>
   </div>
@@ -224,6 +233,50 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=c012972997"></script>
+  <div id="s-editor" class="screen hidden">
+    <div class="panel wide">
+      <h2>Level editor</h2>
+      <p class="sub" id="edMenuInfo"></p>
+      <div id="edLevels" class="edlevels"></div>
+      <button class="btn ghost" data-act="back">Back</button>
+    </div>
+  </div>
+
+  <!-- Level editor, over the picture -->
+  <div id="ed" class="hidden">
+    <div class="edtop">
+      <button id="edBack" class="iconbtn small" aria-label="Back">◀</button>
+      <span id="edName" class="edname"></span>
+      <span id="edNet" class="ednet"></span>
+      <span id="edSave" class="edsave"></span>
+      <button id="edUndo" class="iconbtn small" aria-label="Undo">↶</button>
+      <button id="edMenu" class="iconbtn small" aria-label="Menu">⋯</button>
+    </div>
+    <div id="edInfo" class="edinfo"></div>
+    <div id="edBarIdle" class="edbar">
+      <button id="edAdd" class="btn">＋ Add</button>
+      <button id="edTargets" class="btn">🎯 Things to find</button>
+      <button id="edAsk" class="btn">✨ Ask Claude</button>
+    </div>
+    <div id="edBarSel" class="edbar hidden">
+      <button class="btn" data-ed="rotL" aria-label="Turn left">⟲</button>
+      <button class="btn" data-ed="rotR" aria-label="Turn right">⟳</button>
+      <button class="btn" data-ed="smaller" aria-label="Smaller">－</button>
+      <button class="btn" data-ed="bigger" aria-label="Bigger">＋</button>
+      <button class="btn" data-ed="up" aria-label="Raise">▲</button>
+      <button class="btn" data-ed="down" aria-label="Lower">▼</button>
+      <button class="btn" data-ed="dup" aria-label="Copy">⧉</button>
+      <button class="btn" data-ed="del" aria-label="Delete">🗑</button>
+      <button class="btn go" data-ed="done" aria-label="Done">✓</button>
+    </div>
+    <div id="edPanel" class="edpanel hidden">
+      <div class="panel">
+        <div class="edphead"><h3 id="edPanelTitle"></h3><button id="edPanelClose" class="iconbtn small" aria-label="Close">✕</button></div>
+        <div id="edPanelBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js?v=efff5cd956"></script>
 </body>
 </html>

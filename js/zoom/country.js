@@ -74,7 +74,7 @@ const spec = {
 };
 
 export const STAGE = {
-  id: 'zoom-country', version: 2, bestFrom: 1, name: 'The Country', short: 'Country',
+  id: 'zoom-country', version: 3, bestFrom: 1, name: 'The Country', short: 'Country',
   blurb: 'One country of the planet as a map: twelve states of mountains, forests, farms, lakes and cities, with rivers, roads and the sea.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: 0x57ace6,
   build: (gl, seed) => buildMap(gl, seed, 0, spec),

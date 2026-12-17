@@ -7,6 +7,10 @@ import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+// the layout files, with their hashes (js/layouts-index.js is written first, so it is hashed too)
+const lay = {};
+try { for (const f of readdirSync(join(root, 'layouts')).sort()) if (f.endsWith('.json')) lay[f.slice(0, -5)] = 'layouts/' + f; } catch { /* none yet */ } // (fetched fresh when online: the editor publishes them on their own)
+writeFileSync(join(root, 'js', 'layouts-index.js'), '// Written by tools/stamp.mjs: each level\'s fixed layout file.\nexport const LAYOUT_URLS = ' + JSON.stringify(lay, null, 2) + ';\n');
 const files = [];
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js')) files.push(p); } };
 walk(join(root, 'js')); walk(join(root, 'vendor'));
@@ -25,4 +29,14 @@ if (s.includes('<!-- importmap:start')) s = s.replace(/<!-- importmap:start[\s\S
 else s = s.replace('</head>', '  ' + block + '\n</head>');
 s = s.replace(/<script type="module" src="js\/main\.js[^"]*"><\/script>/, `<script type="module" src="js/main.js?v=${mainV}"></script>`);
 writeFileSync(html, s);
-console.log(`stamped ${files.length} files`);
+// the offline cache: every file the game needs, under one version name
+const extra = ['index.html', 'css/style.css', 'manifest.webmanifest', 'icon.svg'].filter((f) => { try { statSync(join(root, f)); return true; } catch { return false; } });
+const all = [...extra.map((f) => './' + f), ...Object.values(map), ...Object.values(lay).map((u) => './' + u)];
+const ver = createHash('sha1').update(all.join('|') + extra.map((f) => readFileSync(join(root, f))).join('')).digest('hex').slice(0, 12);
+const swFile = join(root, 'sw.js');
+try {
+  let sw = readFileSync(swFile, 'utf8');
+  sw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${ver}';`).replace(/const FILES = \[[\s\S]*?\];/, `const FILES = ${JSON.stringify(all, null, 2)};`);
+  writeFileSync(swFile, sw);
+} catch { /* no service worker */ }
+console.log(`stamped ${files.length} files, ${Object.keys(lay).length} layouts, offline cache ${ver}`);

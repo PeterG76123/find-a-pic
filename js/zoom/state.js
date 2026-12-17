@@ -124,7 +124,7 @@ const spec = {
 };
 
 export const STAGE = {
-  id: 'zoom-state', version: 2, bestFrom: 1, name: 'The State', short: 'State',
+  id: 'zoom-state', version: 3, bestFrom: 1, name: 'The State', short: 'State',
   blurb: 'One state of the country, closer: ten counties of towns, farms, forests, lakes, hills and orchards.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: 0x57ace6,
   build: (gl, seed) => buildMap(gl, seed, 1, spec),

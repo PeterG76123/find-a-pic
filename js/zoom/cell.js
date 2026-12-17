@@ -328,7 +328,7 @@ function buildCell(gl, seed) {
 }
 
 export const STAGE = {
-  id: 'zoom-cell', version: 1, name: 'The Cell', short: 'Cell',
+  id: 'zoom-cell', version: 2, bestFrom: 1, name: 'The Cell', short: 'Cell',
   blurb: 'Inside a cell, cut open: the nucleus, power plants, a protein factory, the post office, recycling and highways between them.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(CELL.fluid.slice(1), 16),
   build: buildCell,

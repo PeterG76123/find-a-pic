@@ -21,7 +21,7 @@ const K = 5.1; // the critter's units -> picture units
 const FX = new V3(1, 0, -1).normalize(), FZ = new V3(1, 0, 1).normalize();
 
 export const STAGE = {
-  id: 'zoom-person', version: 1, name: 'Person', short: 'Person',
+  id: 'zoom-person', version: 2, bestFrom: 1, name: 'Person', short: 'Person',
   blurb: 'One of the family, up close, dozing on a picnic rug: ants on the sandwiches, bees in the daisies and a plaster on one knee.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: 0x8fcf6a,
   build, title: (seed) => personPlan(seed).name,

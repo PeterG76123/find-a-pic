@@ -161,7 +161,7 @@ const spec = {
 };
 
 export const STAGE = {
-  id: 'zoom-county', version: 1, name: 'The County', short: 'County',
+  id: 'zoom-county', version: 2, bestFrom: 1, name: 'The County', short: 'County',
   blurb: 'One county, close up: patchwork fields, farmyards, paddocks, woods, ponds, orchards and a village in the middle.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: 0x57ace6,
   build: (gl, seed) => buildMap(gl, seed, 2, spec),

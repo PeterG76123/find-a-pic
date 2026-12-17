@@ -41,7 +41,7 @@ for (const [n, base] of [['st_critter', 'critter'], ['st_critterWave', 'critterW
 }
 
 export const STAGE = {
-  id: 'zoom-street', version: 1, name: 'The Street', short: 'Street',
+  id: 'zoom-street', version: 2, bestFrom: 1, name: 'The Street', short: 'Street',
   blurb: 'One suburban street: front gardens, driveways, back yards with pools and sheds, a corner shop and a playground.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: 0xcfe9f7,
   build,

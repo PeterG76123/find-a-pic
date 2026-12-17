@@ -218,7 +218,7 @@ function buildQuantum(gl, seed) {
 }
 
 export const STAGE = {
-  id: 'zoom-quantum', version: 1, name: 'The Quantum Foam', short: 'Quantum',
+  id: 'zoom-quantum', version: 2, bestFrom: 1, name: 'The Quantum Foam', short: 'Quantum',
   blurb: 'The smallest place of all: a froth of bubbling worlds full of waves, clouds, dice, cats in boxes and wormholes. The end of the journey!',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(SKY.slice(1), 16),
   build: buildQuantum,

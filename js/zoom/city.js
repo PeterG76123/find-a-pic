@@ -43,7 +43,7 @@ const PLAN = {
 };
 
 export const STAGE = {
-  id: 'zoom-city', version: 1, name: 'The City', short: 'City',
+  id: 'zoom-city', version: 2, bestFrom: 1, name: 'The City', short: 'City',
   blurb: 'A busy town: towers, a market, a park, a river and harbour, a railway, a stadium and a fair.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: 0xcfe9f7,
   build,

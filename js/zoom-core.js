@@ -13,7 +13,7 @@
 //   home:   { u, v, r } the place in this picture (from its top-left corner, picture units)
 //           that the next stage is inside: something you can see, like a planet or a house.
 import { THREE, projBox, projU, projV, DIR, RIGHT, UP, TARGET_BASE } from './gl.js';
-import { World, bake } from './world.js';
+import { World, bake, buildModel } from './world.js';
 import { B, MODELS, rr, pick } from './kit.js';
 
 export const V3 = THREE.Vector3, M4 = THREE.Matrix4, Q = THREE.Quaternion;
@@ -101,6 +101,9 @@ export class Stage {
     this.craft = []; // ships and stations: {c, r}
     this.est = new Map(); // rough size of each model (by name and size), to skip ones that cannot fit
     this.placed = []; // picture boxes of everything put so far (to find a clear spot for a home)
+    // flatOn: nothing may overlap anything else in the picture (each thing's box, inset by
+    // flatInset of its size, is kept apart), so a stage looks laid out rather than piled up
+    this.flatOn = false; this.flatInset = 0.16; this.flatGrid = new Map();
   }
   // Builds a model under transform M and adds it if it fits. opt: k (sphere size from the
   // bounding box), solid (false: overlaps allowed), avoid (picture boxes to keep clear).
@@ -112,8 +115,7 @@ export class Stage {
       const q = e.c.clone().applyMatrix4(M);
       if (this.space.hits(q.x, q.y, q.z, e.r * sc * (opt.k ?? 0.62) * 0.75)) return null;
     }
-    const b = new B();
-    MODELS[name](b, this.w.rng, o);
+    const [b] = buildModel(name, this.w.rng, o);
     const baked = bake(b.parts, M);
     const c = baked.box.getCenter(new V3()), r = baked.box.getSize(new V3()).length() * 0.5 * (opt.k ?? 0.62);
     if (!e) this.est.set(key, { c: c.clone().applyMatrix4(M.clone().invert()), r: baked.box.getSize(new V3()).length() * 0.5 / sc });
@@ -124,7 +126,10 @@ export class Stage {
     if (opt.noGo !== false && this.noGo.some(([u, v, R]) => Math.hypot(Math.max(pb[0] - u, 0, u - pb[2]), Math.max(pb[1] - v, 0, v - pb[3])) < R)) return null;
     if (opt.avoid && opt.avoid.some((o2) => o2[0] < pb[2] + 2 && o2[2] > pb[0] - 2 && o2[1] < pb[3] + 2 && o2[3] > pb[1] - 2)) return null;
     if (opt.sec !== undefined && !this.inSec(pb, opt.sec)) return null;
-    this.w.append(baked);
+    const flat = this.flatOn && opt.flat !== false;
+    if (flat && this.flatHits(pb)) return null;
+    if (flat && opt.flatKeep !== false) this.flatAdd(pb);
+    this.w.append(baked, { ...b.src, M });
     if (opt.solid !== false) this.space.add(c.x, c.y, c.z, r);
     this.placed.push(pb);
     return { c, r, pb };
@@ -135,6 +140,11 @@ export class Stage {
     const [u0, v0, u1, v1] = pb;
     return [[u0, v0], [u1, v0], [u0, v1], [u1, v1], [(u0 + u1) / 2, (v0 + v1) / 2]].every(([u, v]) => { const s = this.sec(u, v); return s.i === i && s.edge >= m; });
   }
+  flatBox(pb) { const ix = (pb[2] - pb[0]) * this.flatInset, iy = (pb[3] - pb[1]) * this.flatInset; return [pb[0] + ix, pb[1] + iy, pb[2] - ix, pb[3] - iy]; }
+  *flatKeys(b) { for (let i = Math.floor(b[0] / 24); i <= Math.floor(b[2] / 24); i++) for (let j = Math.floor(b[1] / 24); j <= Math.floor(b[3] / 24); j++) yield i + ',' + j; }
+  flatHits(pb) { const b = this.flatBox(pb); for (const k of this.flatKeys(b)) for (const o of this.flatGrid.get(k) || []) if (o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1]) return true; return false; }
+  flatAdd(pb) { const b = this.flatBox(pb); for (const k of this.flatKeys(b)) { let l = this.flatGrid.get(k); if (!l) this.flatGrid.set(k, l = []); l.push(b); } return b; }
+  flatRemove(b) { for (const k of this.flatKeys(b)) { const l = this.flatGrid.get(k); if (l) { const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); } } }
   // True if nothing put so far overlaps the picture circle (u, v, r) (absolute coords).
   clearAt(u, v, r) { return !this.placed.some((b) => Math.hypot(Math.max(b[0] - u, 0, u - b[2]), Math.max(b[1] - v, 0, v - b[3])) < r); }
   // Adds a hand-built group of solids (b) at the origin, with no checks.
@@ -162,19 +172,18 @@ export class Stage {
       cands.forEach((c, i) => {
         const r = res[i];
         if (r.alone >= 30 && r.seen / r.alone >= vis) accepted.push(c);
-        else { w.gl.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.space.remove(c.sph); freeIdx.push(c.idx); pending.push(c.type); }
+        else { w.gl.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.space.remove(c.sph); if (c.flat) this.flatRemove(c.flat); freeIdx.push(c.idx); pending.push(c.type); }
       });
     }
     accepted.sort((a, b) => a.idx - b.idx);
     w.targets = accepted.map((c, i) => ({
-      id: i, type: c.type, mesh: c.mesh, found: false, base: c.base, pbAbs: c.pb, on: c.on,
+      id: i, type: c.type, mesh: c.mesh, found: false, base: c.base, pbAbs: c.pb, on: c.on, src: c.src,
       box: [c.pb[0] - PIC.u0, c.pb[1] - PIC.v0, c.pb[2] - PIC.u0, c.pb[3] - PIC.v0],
     }));
     return w.targets;
   }
   candidate(type, spot, accepted, cands, freeIdx) {
-    const w = this.w, b = new B();
-    MODELS[type](b, w.rng, {});
+    const w = this.w, [b] = buildModel(type, w.rng, {});
     for (let attempt = 0; attempt < 14; attempt++) {
       const s = spot(type);
       if (!s) continue;
@@ -189,6 +198,7 @@ export class Stage {
       if (this.noGo.some(([u, v, R]) => Math.hypot(Math.max(pb[0] - u, 0, u - pb[2]), Math.max(pb[1] - v, 0, v - pb[3])) < R)) continue;
       const clash = (o) => o.pb[0] < pb[2] + 3 && o.pb[2] > pb[0] - 3 && o.pb[1] < pb[3] + 3 && o.pb[3] > pb[1] - 3;
       if (accepted.some(clash) || cands.some(clash)) continue;
+      if (this.flatOn && !s.ball && this.flatHits(pb)) continue; // (a thing standing on a rock may overlap it)
       const idx = freeIdx.pop();
       if (idx === undefined) return null;
       const base = TARGET_BASE + idx * 64;
@@ -204,7 +214,7 @@ export class Stage {
       const mesh = new THREE.Mesh(g, w.gl.colMat);
       mesh.matrixAutoUpdate = false;
       w.gl.scene.add(mesh);
-      return { type, idx, base, mesh, pb, on: s.on, sph: this.space.add(c.x, c.y, c.z, r) };
+      return { type, idx, base, mesh, pb, on: s.on, sph: this.space.add(c.x, c.y, c.z, r), flat: this.flatOn ? this.flatAdd(pb) : null, src: { ...b.src, M: s.M } };
     }
     return null;
   }

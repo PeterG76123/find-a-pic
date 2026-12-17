@@ -55,7 +55,29 @@ const cache = new Map();
 // Shared, cached unit geometry (also used by the zoom stages for their own shapes).
 export function cached(key, make) {
   let g = cache.get(key);
-  if (!g) { g = prep(make()); cache.set(key, g); }
+  if (!g) { g = prep(make()); g.key = key; cache.set(key, g); }
+  return g;
+}
+// A cached geometry by its key, if it has been made (layouts refer to geometry by key);
+// the unit solids can always be made from their key.
+export function geomByKey(key) {
+  const g = cache.get(key);
+  if (g) return g;
+  let m;
+  if (key === 'box') return G.box();
+  if ((m = /^cyl(\d+)$/.exec(key))) return G.cyl(+m[1]);
+  if ((m = /^cone([\d.]+)_(\d+)$/.exec(key))) return G.cone(+m[1], +m[2]);
+  if ((m = /^sph(\d+)_(\d+)$/.exec(key))) return G.sph(+m[1], +m[2]);
+  if ((m = /^tor([\d.]+)_(\d+)_(\d+)$/.exec(key))) return G.torus(+m[1], +m[2], +m[3]);
+  if ((m = /^cap([\d.]+)_(\d+)$/.exec(key))) return G.cap(+m[1], +m[2]);
+  return null;
+}
+// Puts geometry data (from a layout file) in the cache under its key.
+export function geomFromData(key, d) {
+  let g = key && cache.get(key);
+  if (g) return g;
+  g = { pos: d.pos, nor: d.nor, n: d.pos.length / 3, idx: d.idx, key };
+  if (key) cache.set(key, g);
   return g;
 }
 const G = {

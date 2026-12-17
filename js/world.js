@@ -6,6 +6,39 @@ import { B, MODELS, mulberry32, rr } from './kit.js';
 
 const V3 = THREE.Vector3, M4 = THREE.Matrix4;
 const CHUNK = 450;
+
+// Layouts: while a level is generated with REC.on, every piece that goes into the scene is
+// written down (named models as name + colour seed + options + matrix; hand-built pieces as
+// their parts), so the level can be saved as a fixed layout and edited (see layout.js).
+export const REC = { on: false, items: [], geos: new Map() };
+// Builds a model with its own colour seed (taken from rng), so a layout can rebuild it exactly.
+export function buildModel(name, rng, o = {}) {
+  const s = (rng() * 4294967296) >>> 0;
+  const b = new B();
+  const info = MODELS[name](b, mulberry32(s), o) || {};
+  b.src = { n: name, s, o };
+  return [b, info];
+}
+const r4 = (x) => Math.round(x * 10000) / 10000;
+const mat12 = (M) => { const e = M.elements; return [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[12], e[13], e[14]].map(r4); };
+export function recordPiece(src) {
+  if (src.n) { const it = { n: src.n, s: src.s, m: mat12(src.M) }; if (src.o && Object.keys(src.o).length) it.o = src.o; return it; }
+  // a hand-built piece: its parts in world space, with their geometry by key (or as data)
+  const parts = [];
+  for (const p of src.parts) {
+    let gk = p.g.key;
+    if (!gk || !/^(box|cyl\d+|cone[\d.]+_\d+|sph\d+_\d+|tor[\d.]+_\d+_\d+|cap[\d.]+_\d+)$/.test(gk)) {
+      if (!p.g.rid) p.g.rid = gk || 'g' + REC.geos.size;
+      gk = '@' + p.g.rid;
+      if (!REC.geos.has(gk)) REC.geos.set(gk, p.g);
+    }
+    const m = new M4().multiplyMatrices(src.M, p.m);
+    const q = [gk, mat12(m), (p.c[0] << 16) | (p.c[1] << 8) | p.c[2]];
+    if (p.grp !== undefined || p.glow) q.push(p.grp ?? -1, p.glow ? 1 : 0);
+    parts.push(q);
+  }
+  return { raw: parts };
+}
 const qY = (a) => new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), a);
 
 // Growable vertex buffers for one merged mesh.
@@ -130,6 +163,8 @@ export class World {
     this.meshes = [];
     this.targets = [];
     this.placed = []; // every model put in the scene, for the overlap audit (tools/audit.js)
+    this.items = []; // every piece appended: {chunk, v0, v1, id0, id1, pb} (the editor uses these)
+    this.chunkMesh = new Map();
   }
 
   inPic(pb, margin = 0) {
@@ -141,11 +176,13 @@ export class World {
     return pb[0] >= p.u0 + margin && pb[2] <= p.u1 - margin && pb[1] >= p.v0 + margin && pb[3] <= p.v1 - margin;
   }
 
-  append(baked) {
+  append(baked, src = null) {
     const b = baked.box, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
     const key = Math.floor(cx / CHUNK) + ',' + Math.floor(cz / CHUNK);
     let buf = this.chunks.get(key);
     if (!buf) this.chunks.set(key, buf = new Buf());
+    if (REC.on && src && src.li === undefined) REC.items.push(recordPiece(src));
+    this.items.push({ chunk: key, gen: this.flushes || 0, v0: buf.n, v1: buf.n + baked.count, id0: this.nextId, pb: projBox(baked.box), src });
     if (buf.n + baked.count > buf.cap) buf.grow(buf.n + baked.count);
     if (buf.ni + baked.ni > buf.icap) buf.growIdx(buf.ni + baked.ni);
     for (let i = 0; i < baked.ni; i++) buf.ix[buf.ni + i] = baked.idx[i] + buf.n;
@@ -163,6 +200,7 @@ export class World {
     }
     this.nextId = (base + maxPart + 1) % (GLOW_BASE - 2);
     buf.n += baked.count;
+    this.items[this.items.length - 1].id1 = base + maxPart;
   }
 
   // Builds a model and adds it to the fixed scenery. Returns null if it is off the picture.
@@ -175,8 +213,7 @@ export class World {
     return this.putPerson(name, x, y, z, rot, o);
   }
   putPerson(name, x, y, z, rot, o) {
-    const b = new B();
-    const info = MODELS[name](b, this.rng, o) || {};
+    const [b, info] = buildModel(name, this.rng, o);
     if (PERSON.test(name) && !SITTING.test(name) && !o.noClear) {
       // standing: find the nearest spot (up to 1.2 m away) where the body is clear
       const lb = bake(b.parts, new M4()).box, s = o.s || 1;
@@ -205,7 +242,7 @@ export class World {
     const pb = projBox(baked.box);
     if (!o.force && !this.inPic(pb, 30)) return null;
     const id0 = this.nextId;
-    this.append(baked);
+    this.append(baked, b.src ? { ...b.src, M: W } : { parts: b.parts, M: W });
     const lb = [baked.box.min.x, baked.box.min.y, baked.box.min.z, baked.box.max.x, baked.box.max.y, baked.box.max.z];
     const sol = info.solids ? info.solids.map((sb) => xformBox(sb, x, y, z, rot, s)) : [lb];
     if (!o.noSolid) for (const sb of sol) this.solids.add(sb);
@@ -232,13 +269,12 @@ export class World {
   // the zoom stages stand things on a round planet or float them in space.
   // Returns {box, pbox, info, local} (local: the model's own bounding box) or null if off the picture.
   putMatrix(name, M, o = {}) {
-    const b = new B();
-    const info = MODELS[name](b, this.rng, o) || {};
+    const [b, info] = buildModel(name, this.rng, o);
     const baked = bake(b.parts, M);
     const pb = projBox(baked.box);
     if (!o.force && !this.inPic(pb, 30)) return null;
     const id0 = this.nextId;
-    this.append(baked);
+    this.append(baked, { ...b.src, M });
     this.placed.push({ name, x: M.elements[12], y: M.elements[13], z: M.elements[14], rot: 0, box: [baked.box.min.x, baked.box.min.y, baked.box.min.z, baked.box.max.x, baked.box.max.y, baked.box.max.z], sol: [], noSolid: true, n: this.placed.length, id0 });
     return { box: baked.box, pbox: pb, info };
   }
@@ -315,8 +351,7 @@ export class World {
       const [name, , opt = {}] = it;
       if (opt.max != null && (counts.get(name) || 0) >= opt.max) { fails++; continue; }
       if (caps[name] != null && (all.get(name) || 0) >= caps[name]) { fails++; continue; }
-      const b = new B();
-      const info = MODELS[name](b, this.rng, opt.o || {}) || {};
+      const [b, info] = buildModel(name, this.rng, opt.o || {});
       const local = bake(b.parts, new M4()).box;
       const lb = [local.min.x, local.min.y, local.min.z, local.max.x, local.max.y, local.max.z];
       let ok = null;
@@ -436,8 +471,7 @@ export class World {
   drop(name, tops, opts = {}) {
     this.placePeople();
     if (!tops.length) return null;
-    const b = new B();
-    const info = MODELS[name](b, this.rng, {}) || {};
+    const [b, info] = buildModel(name, this.rng, {});
     const spot = this.findSpot(b, tops, { ...opts, face: !!info.face });
     if (!spot) return null;
     const r = this.putBuilt(b, { ...info, solids: null }, spot.x, spot.y, spot.z, spot.rot, { noTops: true }, name);
@@ -448,14 +482,33 @@ export class World {
   // Turns the merged scenery into meshes.
   flush() {
     this.placePeople();
-    for (const buf of this.chunks.values()) {
+    const gen = this.flushes || 0;
+    for (const [key, buf] of this.chunks) {
       if (!buf.n) continue;
       const mesh = new THREE.Mesh(buf.geometry(), this.gl.colMat);
       mesh.matrixAutoUpdate = false;
       this.gl.scene.add(mesh);
       this.meshes.push(mesh);
+      this.chunkMesh.set(gen + ':' + key, mesh);
     }
     this.chunks.clear();
+    this.flushes = gen + 1;
+  }
+  // A target mesh (ids from base) for baked geometry.
+  targetMesh(baked, base) {
+    const g = new THREE.BufferGeometry();
+    g.setIndex(new THREE.BufferAttribute(baked.idx, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(baked.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(baked.nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(baked.col, 3, true));
+    const ids = new Float32Array(baked.count);
+    for (let i = 0; i < baked.count; i++) ids[i] = base + (baked.part[i] % 64);
+    g.setAttribute('aId', new THREE.BufferAttribute(ids, 1));
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, this.gl.colMat);
+    mesh.matrixAutoUpdate = false;
+    this.gl.scene.add(mesh);
+    return mesh;
   }
 
   // Hides perType of each target type. prefs[type] = {kinds: {kind: weight}, slot: 'name', slotChance}.
@@ -499,7 +552,7 @@ export class World {
     this.targets = accepted.map((c, i) => {
       const p = this.pic;
       return {
-        id: i, type: c.type, mesh: c.mesh, found: false, base: c.base, pbAbs: c.pb, on: c.on,
+        id: i, type: c.type, mesh: c.mesh, found: false, base: c.base, pbAbs: c.pb, on: c.on, src: c.src,
         box: [c.pb[0] - p.u0, c.pb[1] - p.v0, c.pb[2] - p.u0, c.pb[3] - p.v0],
       };
     });
@@ -507,8 +560,7 @@ export class World {
   }
 
   makeCandidate(type, pref, accepted, cands, slotsUsed, freeIdx) {
-    const b = new B();
-    MODELS[type](b, this.rng, {});
+    const [b] = buildModel(type, this.rng, {});
     // size: pref.scale = [min, max] (mostly near 1); big ones (over pref.big.at) go where
     // big things go (pref.big.kinds), e.g. a giant teddy on the floor
     let scale = 1;
@@ -564,7 +616,7 @@ export class World {
       this.gl.scene.add(mesh);
       this.solids.add(spot.wb);
       if (slot) slotsUsed.add(slot);
-      return { type, idx, base, mesh, pb: spot.pb, wb: spot.wb, slot, on: spot.on, topId: spot.topId };
+      return { type, idx, base, mesh, pb: spot.pb, wb: spot.wb, slot, on: spot.on, topId: spot.topId, src: { ...b.src, M: W } };
     }
     return null;
   }

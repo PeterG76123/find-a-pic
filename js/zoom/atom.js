@@ -241,7 +241,7 @@ function buildAtom(gl, seed) {
 }
 
 export const STAGE = {
-  id: 'zoom-atom', version: 1, name: 'The Atom', short: 'Atom',
+  id: 'zoom-atom', version: 2, bestFrom: 1, name: 'The Atom', short: 'Atom',
   blurb: 'One giant atom: smiling protons and neutrons in the middle, glowing electron shells round them, and four little labs in the dark corners.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(SKY.slice(1), 16),
   build: buildAtom,

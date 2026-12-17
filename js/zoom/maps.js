@@ -7,7 +7,7 @@
 // Country picture's own). A deeper picture shows the same coast, borders, rivers and roads
 // scaled up, so each dive lands on exactly the shape it flew into.
 import { THREE, projU, projV } from '../gl.js';
-import { B, C, mulberry32, rr, pick, tint } from '../kit.js';
+import { B, C, mulberry32, rr, pick, tint, def } from '../kit.js';
 import { V3, M4, TAU, MBB, PW, PH, PIC, atUVy, T, S1, RY, RZ, Stage, pickW } from '../zoom-core.js';
 import { LAND } from '../kit-planet.js';
 import { planetPlan, homeCountry, COUNTRY_COLS } from '../zoom.js';
@@ -265,6 +265,62 @@ function runsIn(pts, m) {
   return runs;
 }
 
+
+// ================================================================= the ground of a map picture
+def('mp_ground', (b, rng, o) => { mapGround(b, mapPlan(o.seed), o.L); return {}; });
+def('mp_lines', (b, rng, o) => { mapLines(b, mapPlan(o.seed), o.L, [], [], []); return {}; });
+function mapGround(b, plan, L) {
+  const tr = plan.tr[L], toPic = ([u, v]) => [(u - tr.c[0]) * tr.k, (v - tr.c[1]) * tr.k];
+  const R = [-PW / 2 - 30, -PH / 2 - 30, PW / 2 + 30, PH / 2 + 30];
+  slabPic(b, [[R[0] - 60, R[1] - 60], [R[2] + 60, R[1] - 60], [R[2] + 60, R[3] + 60], [R[0] - 60, R[3] + 60]], -0.6, 0, plan.sea);
+  const nCoast = Math.min(24000, Math.round(1400 * Math.pow(tr.k, 0.85)));
+  const coast = blobPoly(plan.coast, nCoast);
+  const pic = (P0) => clipRect(P0.map(toPic), ...R);
+  for (const nb of plan.nbs) { const p = pic(blobPoly(nb, Math.min(12000, Math.round(900 * Math.pow(tr.k, 0.85))))); slabPic(b, p, 0, TOP - 0.15, fade(nb.col)); }
+  slabPic(b, pic(coast), 0, TOP - 0.1, SAND);
+  // the regions: own ones in bright map colours, the rest faded
+  const regions = []; // [section, polygon]
+  if (L === 0) plan.S.forEach((_, i) => regions.push([i, cell(coast, plan.S, i)]));
+  else {
+    plan.S.forEach((_, i) => { if (i !== plan.homeState) regions.push([SEC_STATE + i, cell(coast, plan.S, i)]); });
+    const sp = cell(coast, plan.S, plan.homeState);
+    if (L === 1) plan.K.forEach((_, i) => regions.push([i, cell(sp, plan.K, i)]));
+    else {
+      plan.K.forEach((_, i) => { if (i !== plan.homeCounty) regions.push([SEC_COUNTY + i, cell(sp, plan.K, i)]); });
+      const kp = cell(sp, plan.K, plan.homeCounty);
+      plan.R.forEach((_, i) => regions.push([i, cell(kp, plan.R, i)]));
+    }
+  }
+  // region colours come from the plan, so a region keeps its colour in every picture
+  const colOf = (sec) => (L === 0 ? plan.stateCol[sec] : sec >= SEC_COUNTY ? fade(plan.countyCol[sec - SEC_COUNTY]) : sec >= SEC_STATE ? fade(plan.stateCol[sec - SEC_STATE]) : L === 1 ? plan.countyCol[sec] : PARISH_GROUND[plan.parishTheme[sec]] || '#9ad97a');
+  for (const [s, poly] of regions) {
+    const p = pic(poly);
+    if (p.length < 3) continue;
+    slabPic(b, inset(p, 2.2), TOP - 0.1, TOP, colOf(s));
+  }
+}
+// Rivers and roads of map picture L: drawn into b (if given), with the points along them
+// (kept clear of things), places on the water and points along the roads.
+function mapLines(b, plan, L, lines, waters, roadPts) {
+  const tr = plan.tr[L], toPic = ([u, v]) => [(u - tr.c[0]) * tr.k, (v - tr.c[1]) * tr.k];
+  const secOf = (u, v) => sectionAt(plan, L, u / tr.k + tr.c[0], v / tr.k + tr.c[1]);
+  const rw = [2.2, 4.2, 7][L], dw = [1.3, 2.8, 5][L];
+  for (const rv of plan.rivers) for (const run of runsIn(smooth(rv.map(toPic), 4), 30)) {
+    if (b) { slabPic(b, ribbon(run, rw + 1.6), TOP - 0.05, TOP + 0.02, '#cfe9b0'); slabPic(b, ribbon(run, rw), TOP, TOP + 0.08, LAND_WATER); }
+    for (let i = 0; i < run.length; i += 2) { lines.push([...run[i], rw / 2 + 1.5]); if (i % 6 === 0) waters.push([run[i][0], run[i][1], rw / 2]); }
+  }
+  for (const rd of plan.roads) for (const run of runsIn(smooth(rd.map(toPic), 4), 30)) {
+    // roads stay on the land
+    const land = run.filter(([u, v]) => { const s = secOf(u, v); return s !== SEC_SEA && s < SEC_NB || s >= SEC_STATE; });
+    if (land.length < 2) continue;
+    if (b) {
+      slabPic(b, ribbon(land, dw), TOP, TOP + 0.12, L === 2 ? '#8e8a86' : '#b9b2aa');
+      if (L >= 1) for (let i = 0; i < land.length - 1; i += 3) { const [u, v] = land[i], [u2, v2] = land[i + 1]; const a = Math.atan2(v2 - v, u2 - u); slabPic(b, ribbon([[u - Math.cos(a) * dw * 0.4, v - Math.sin(a) * dw * 0.4], [u + Math.cos(a) * dw * 0.4, v + Math.sin(a) * dw * 0.4]], dw * 0.12), TOP + 0.12, TOP + 0.16, C.white); }
+    }
+    for (let i = 0; i < land.length - 1; i += 2) { lines.push([...land[i], dw / 2 + 1.2]); roadPts.push([land[i][0], land[i][1], Math.atan2(land[i + 1][1] - land[i][1], land[i + 1][0] - land[i][0])]); }
+  }
+}
+
 // ================================================================= building a map picture
 // What fills each kind of area, at each level: [model, weight, scale range].
 const F = [1.7, 2.4, 2.6]; // how big the planet's land models are drawn, by level
@@ -345,65 +401,14 @@ export function buildMap(gl, seed, L, spec) {
     return null;
   };
 
-  // ------------------------------------------------------------ the ground
-  {
-    const b = new B();
-    const R = [-PW / 2 - 30, -PH / 2 - 30, PW / 2 + 30, PH / 2 + 30];
-    slabPic(b, [[R[0] - 60, R[1] - 60], [R[2] + 60, R[1] - 60], [R[2] + 60, R[3] + 60], [R[0] - 60, R[3] + 60]], -0.6, 0, plan.sea);
-    const nCoast = Math.min(24000, Math.round(1400 * Math.pow(tr.k, 0.85)));
-    const coast = blobPoly(plan.coast, nCoast);
-    const pic = (P0) => clipRect(P0.map(toPic), ...R);
-    for (const nb of plan.nbs) { const p = pic(blobPoly(nb, Math.min(12000, Math.round(900 * Math.pow(tr.k, 0.85))))); slabPic(b, p, 0, TOP - 0.15, fade(nb.col)); }
-    slabPic(b, pic(coast), 0, TOP - 0.1, SAND);
-    // the regions: own ones in bright map colours, the rest faded
-    const cols = new Map();
-    const regions = []; // [section, polygon]
-    if (L === 0) plan.S.forEach((_, i) => regions.push([i, cell(coast, plan.S, i)]));
-    else {
-      plan.S.forEach((_, i) => { if (i !== plan.homeState) regions.push([SEC_STATE + i, cell(coast, plan.S, i)]); });
-      const sp = cell(coast, plan.S, plan.homeState);
-      if (L === 1) plan.K.forEach((_, i) => regions.push([i, cell(sp, plan.K, i)]));
-      else {
-        plan.K.forEach((_, i) => { if (i !== plan.homeCounty) regions.push([SEC_COUNTY + i, cell(sp, plan.K, i)]); });
-        const kp = cell(sp, plan.K, plan.homeCounty);
-        plan.R.forEach((_, i) => regions.push([i, cell(kp, plan.R, i)]));
-      }
-    }
-    // region colours come from the plan, so a region keeps its colour in every picture
-    const colOf = (sec) => (L === 0 ? plan.stateCol[sec] : sec >= SEC_COUNTY ? fade(plan.countyCol[sec - SEC_COUNTY]) : sec >= SEC_STATE ? fade(plan.stateCol[sec - SEC_STATE]) : L === 1 ? plan.countyCol[sec] : PARISH_GROUND[plan.parishTheme[sec]] || '#9ad97a');
-    void cols; void pick;
-    for (const [s, poly] of regions) {
-      const p = pic(poly);
-      if (p.length < 3) continue;
-      slabPic(b, inset(p, 2.2), TOP - 0.1, TOP, colOf(s));
-    }
-    st.raw(b);
-  }
-
-  // ------------------------------------------------------------ rivers and roads
-  const lines = []; // picture points along rivers and roads, kept clear of things
-  const waters = []; // places on water: [u, v, r]
-  const roadPts = []; // [u, v, angle] along roads
-  {
-    const b = new B();
-    const rw = [2.2, 4.2, 7][L], dw = [1.3, 2.8, 5][L];
-    for (const rv of plan.rivers) for (const run of runsIn(smooth(rv.map(toPic), 4), 30)) {
-      slabPic(b, ribbon(run, rw + 1.6), TOP - 0.05, TOP + 0.02, '#cfe9b0');
-      slabPic(b, ribbon(run, rw), TOP, TOP + 0.08, LAND_WATER);
-      for (let i = 0; i < run.length; i += 2) { lines.push([...run[i], rw / 2 + 1.5]); if (i % 6 === 0) waters.push([run[i][0], run[i][1], rw / 2]); }
-    }
-    for (const rd of plan.roads) for (const run of runsIn(smooth(rd.map(toPic), 4), 30)) {
-      // roads stay on the land
-      const land = run.filter(([u, v]) => { const s = secOf(u, v); return s !== SEC_SEA && s < SEC_NB || s >= SEC_STATE; });
-      if (land.length < 2) continue;
-      slabPic(b, ribbon(land, dw), TOP, TOP + 0.12, L === 2 ? '#8e8a86' : '#b9b2aa');
-      if (L >= 1) for (let i = 0; i < land.length - 1; i += 3) { const [u, v] = land[i], [u2, v2] = land[i + 1]; const a = Math.atan2(v2 - v, u2 - u); slabPic(b, ribbon([[u - Math.cos(a) * dw * 0.4, v - Math.sin(a) * dw * 0.4], [u + Math.cos(a) * dw * 0.4, v + Math.sin(a) * dw * 0.4]], dw * 0.12), TOP + 0.12, TOP + 0.16, C.white); }
-      for (let i = 0; i < land.length - 1; i += 2) { lines.push([...land[i], dw / 2 + 1.2]); roadPts.push([land[i][0], land[i][1], Math.atan2(land[i + 1][1] - land[i][1], land[i + 1][0] - land[i][0])]); }
-    }
-    st.raw(b);
-    // nothing stands on the rivers and roads
-    for (const [u, v, r] of lines) { const p = atUVy(u, v, TOP); st.space.add(p.x, p.y, p.z, r); }
-  }
+  // ------------------------------------------------------------ the ground, rivers and roads
+  // (each drawn as one model, so a layout stores only the plan's seed and the level)
+  w.putMatrix('mp_ground', new M4(), { seed, L, force: true });
+  const lines = [], waters = [], roadPts = [];
+  mapLines(null, plan, L, lines, waters, roadPts);
+  w.putMatrix('mp_lines', new M4(), { seed, L, force: true });
+  // nothing stands on the rivers and roads
+  for (const [u, v, r] of lines) { const p = atUVy(u, v, TOP); st.space.add(p.x, p.y, p.z, r); }
 
   // ------------------------------------------------------------ helpers for putting things
   let avoid = null;

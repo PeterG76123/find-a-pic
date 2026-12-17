@@ -43,7 +43,7 @@ const LITTER_OUT = ['leafLitter', 'leafLitter', 'leafLitter', 'pineCones', 'toyB
 const CAPS = { plantBig: 8, beanBag: 4, armchair: 4, floorLamp: 4, critter: 10, kid: 6, kidWave: 4, critterWave: 3, sleepyCat: 3, schoolTree: 6, planterBox: 8, ho_flowerBed: 10, ho_hedge: 8, toyChest: 2, rockingHorseBig: 1, dollHouse: 1, trainSet: 1, bookshelf: 4, sideTable: 6 };
 
 export const STAGE = {
-  id: 'zoom-house', version: 1, name: 'House & yard', short: 'House',
+  id: 'zoom-house', version: 2, bestFrom: 1, name: 'House & yard', short: 'House',
   blurb: 'A family home with the roof off: eight rooms, the back yard with a pool and a trampoline, the veggie garden, the driveway and the front garden.',
   targets: TYPES, perType: Object.fromEntries(SETS), active: 3, stars: [25 * 60, 45 * 60], sky: 0xc8e4fb,
   build, title: (seed) => `The ${personPlan(seed).name} family's house`,
