@@ -1,5 +1,6 @@
 // Local dev server: serves the game with no caching, and lets the browser save layout files
-// into the project (POST /save?path=layouts/<id>.json with the JSON as the body).
+// into the project (POST /save?path=layouts/<id>.json with the JSON as the body; or
+// icon-<size>.png with the picture as base64).
 // Usage: node tools/devserver.mjs [port]
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
@@ -14,11 +15,12 @@ createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && url.pathname === '/save') {
       const rel = url.searchParams.get('path') || '';
-      if (!/^layouts\/[\w-]+\.json$/.test(rel)) { res.writeHead(400); res.end('bad path'); return; }
+      if (!/^(layouts\/[\w-]+\.json|icon-\d+\.png)$/.test(rel)) { res.writeHead(400); res.end('bad path'); return; }
       const chunks = []; for await (const c of req) chunks.push(c);
       const file = join(root, rel);
       await mkdir(dirname(file), { recursive: true });
-      await writeFile(file, Buffer.concat(chunks));
+      const body = Buffer.concat(chunks);
+      await writeFile(file, rel.endsWith('.png') ? Buffer.from(body.toString(), 'base64') : body); // (pictures come as base64)
       res.writeHead(200); res.end('saved ' + rel); return;
     }
     let p = decodeURIComponent(url.pathname);

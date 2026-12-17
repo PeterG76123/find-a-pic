@@ -1,11 +1,13 @@
 // Offline play: keeps every file of the game (and the level layouts) on the device, so it
 // runs with no connection. tools/stamp.mjs fills in VERSION and FILES on every deploy.
-const VERSION = 'f726f140e04c';
+const VERSION = 'ee4610b1b581';
 const FILES = [
   "./index.html",
   "./css/style.css",
   "./manifest.webmanifest",
   "./icon.svg",
+  "./icon-180.png",
+  "./icon-512.png",
   "./js/audio.js?v=6255d102d5",
   "./js/editor.js?v=179f6daaa9",
   "./js/editstore.js?v=ea95e64c3d",

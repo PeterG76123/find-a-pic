@@ -30,7 +30,7 @@ else s = s.replace('</head>', '  ' + block + '\n</head>');
 s = s.replace(/<script type="module" src="js\/main\.js[^"]*"><\/script>/, `<script type="module" src="js/main.js?v=${mainV}"></script>`);
 writeFileSync(html, s);
 // the offline cache: every file the game needs, under one version name
-const extra = ['index.html', 'css/style.css', 'manifest.webmanifest', 'icon.svg'].filter((f) => { try { statSync(join(root, f)); return true; } catch { return false; } });
+const extra = ['index.html', 'css/style.css', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'].filter((f) => { try { statSync(join(root, f)); return true; } catch { return false; } });
 const all = [...extra.map((f) => './' + f), ...Object.values(map), ...Object.values(lay).map((u) => './' + u)];
 const ver = createHash('sha1').update(all.join('|') + extra.map((f) => readFileSync(join(root, f))).join('')).digest('hex').slice(0, 12);
 const swFile = join(root, 'sw.js');
