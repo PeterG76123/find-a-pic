@@ -94,14 +94,14 @@ export function auditFloat(fap, levels = fap.levels.map((l) => l.id), seeds = [1
   return res;
 }
 
-// Zoom journey: builds each stage on a few seeds and checks that all 25 things to find are
-// placed and that each one shows some pixels when the camera is put on it.
-// Usage (browser console): A.auditZoom(fap)
-export function auditZoom(fap, seeds = [1, 42, 7]) {
+// Zoom journey: builds every stage that is made on a few seeds and checks that all its things
+// to find are placed and that each one shows some pixels when the camera is put on it.
+// Usage (browser console): A.auditZoom(fap), or A.auditZoom(fap, [1, 2], ['zoom-city'])
+export function auditZoom(fap, seeds = [1, 42, 7], ids = null) {
   const v = fap.view, out = [];
-  fap.zoom.stages.forEach((st, i) => {
+  fap.zoom.all.filter((st) => !ids || ids.includes(st.id)).forEach((st) => {
     for (const seed of seeds) {
-      const ms = fap.zoom.build(i, seed);
+      const ms = fap.zoom.buildDef(st, seed);
       const sc = v.scene;
       let hidden = 0;
       for (const t of sc.targets) {
