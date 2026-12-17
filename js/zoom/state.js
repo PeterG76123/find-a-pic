@@ -117,8 +117,9 @@ const spec = {
   fill(env) {
     const { ownSecs, secs, area, theme } = env;
     traffic(env, 5);
-    for (const s of ownSecs) scatterFill(env, s, Math.round(area.get(s) / 42), FILL[theme(s)], F / env.F);
-    for (const s of secs.filter((x) => x >= SEC_STATE)) scatterFill(env, s, Math.round(area.get(s) / 120), OUT_FILL, F / env.F);
+    for (const s of ownSecs) scatterFill(env, s, Math.round(area.get(s) / 50), FILL[theme(s)], F / env.F);
+    for (const s of ownSecs) scatterFill(env, s, Math.round(area.get(s) / 90), [['mp_tufts', 3], ['mp_wildflowers', 1]], 1);
+    for (const s of secs.filter((x) => x >= SEC_STATE)) scatterFill(env, s, Math.round(area.get(s) / 150), OUT_FILL, F / env.F);
   },
 };
 

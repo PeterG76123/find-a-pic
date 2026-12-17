@@ -153,7 +153,9 @@ const spec = {
   fill(env) {
     const { ownSecs, secs, area, theme } = env;
     traffic(env, 4);
-    for (const s of ownSecs) scatterFill(env, s, Math.round(area.get(s) / 40), FILL[theme(s)], F / env.F);
+    for (const s of ownSecs) scatterFill(env, s, Math.round(area.get(s) / 46), FILL[theme(s)], F / env.F);
+    // and grass tufts and wildflowers over the bare ground that is left
+    for (const s of ownSecs) scatterFill(env, s, Math.round(area.get(s) / 55), [['mp_tufts', 3], ['mp_wildflowers', 1.2]], 1);
     for (const s of secs.filter((x) => x >= SEC_STATE)) scatterFill(env, s, Math.round(area.get(s) / 90), OUT_FILL, F / env.F);
   },
 };

@@ -486,7 +486,7 @@ const PARISH_GROUND = { fields: '#b7dc84', farmyard: '#a9d67c', paddocks: '#9ad9
 // tree-like ones go with the planet's trees.
 const MPS = [0.38, 0.55, 1.3];
 const TREEISH = new Set(['mp_birch', 'mp_poplar', 'mp_bush']);
-const NAME_SCALE = { flowers: 0.5, rocks: 0.75 };
+const NAME_SCALE = { flowers: 0.5, rocks: 0.75, mp_tufts: 1.6, mp_wildflowers: 1.6 };
 // Cars and lorries driving along the roads of the picture's own regions.
 export function traffic(env, every = 5) {
   const { roadPts, secOf, own, lay, st, L } = env;

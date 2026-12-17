@@ -746,3 +746,19 @@ def('mp_quarry', (b, rng, o) => {
   return {};
 });
 export { LAND_WATER };
+// Tufts of long grass, for bare ground (cheap: a few thin cones).
+def('mp_tufts', (b, rng) => {
+  const col = pick(rng, ['#5fae4e', '#6cbf5a', '#7ccc62', '#4f9e48']);
+  b.glow(); // thin blades would be all ink
+  for (let i = 0, n = 3 + Math.floor(rng() * 4); i < n; i++) b.cone(rr(rng, -1.2, 1.2), rr(rng, -0.8, 0.8), 0, rr(rng, 0.6, 1.1), rr(rng, 0.14, 0.22), 0.01, col, 4);
+  b.glow(false);
+  return {};
+});
+// A patch of little wildflowers.
+def('mp_wildflowers', (b, rng) => {
+  const col = pick(rng, [C.white, C.yellow, C.pink, C.lilac, C.purple]);
+  b.glow();
+  for (let i = 0, n = 4 + Math.floor(rng() * 5); i < n; i++) { const x = rr(rng, -1.4, 1.4), z = rr(rng, -1, 1); b.tube([x, 0, z], [x, 0.5, z], 0.04, C.leafD, 3); b.sph(x, 0.55, z, 0.17, col, 0.1, 0.17); }
+  b.glow(false);
+  return {};
+});

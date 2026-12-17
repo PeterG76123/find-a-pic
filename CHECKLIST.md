@@ -173,31 +173,74 @@ odd socks, car keys.
 - [ ] Nobody wears glasses; no brown or grey slippers on wooden floors.
 - [ ] The gamer's desk never lands on other furniture.
 
-## Zoom Journey (`js/zoom.js`, `js/kit-space.js`, `js/kit-planet.js`)
+## Zoom Journey (`js/zoom.js`, `js/zoom-core.js`, `js/zoom/*.js`)
 
-A separate mode from the title screen ("Zoom Journey"). Each stage is as big as a building
-level: **8 sets (20, 20, 20, 20, 20, 15, 12, 10 = 137)**, 3 on the counter bar at a time, the
-same zoom depth (`zMax` = 14 / 0.3, because zoom models are drawn at 0.3 of the building
-units, so `inkK` = 0.3) and about the same weight. Instead of rooms, each stage has
-**sections**, and the things to find are shared out between them. Finishing a stage shows its
-stars, pulls back to the whole picture, then dives into a planet of it, which becomes the next
-stage.
+A separate mode from the title screen ("Zoom Journey"): 13 stages, each one inside the last.
+Galaxy → Planet → Country → State → County → City → Street → House & yard → Person →
+Cell → Molecule → Atom → Quantum.
+- **Size:** each stage is as big as a building level: **8 sets (20, 20, 20, 20, 20, 15, 12,
+  10 = 137)**, 3 on the counter bar at a time, and about the same weight.
+- **Sections:** instead of rooms, each stage has sections, and the things to find are shared
+  out between them.
+- **Stage files:** each stage lives in `js/zoom/<stage>.js` and exports `STAGE` (null until
+  it's built; the journey runs as far as the first null).
+- **The contract:** it's at the top of `js/zoom-core.js`. A stage's scene must give `globeR`
+  (the round area in its middle that the last stage's home grows into) and `home {u, v, r}`
+  (the place the next stage is inside; Quantum has none).
+- **Model names:** prefixed by stage (`cn_`, `sa_`, `co_`, `mp_` for the map scenery, `ci_`,
+  `st_`, `ho_`, `pe_`, `ce_`, `mo_`, `at_`, `qu_`). `def()` warns in the console if a name is
+  used twice.
+
+**Free travel**
+- **Opening the next stage:** finishing **3 sets** of a stage opens the next one. A toast
+  says so, and a glowing dashed ring with a "Zoom in: …" label marks the way in.
+- **Going in:** zooming right into the ring (the ring a good size on screen, or at full zoom
+  with the zoom aimed at it) dives in.
+- **Going out:** zooming out past the whole picture (a firm pinch or a few wheel clicks at
+  full view) pulls back out to the last stage.
+- **Buttons:** the purple down and up buttons under the zoom buttons do the same.
+- **Progress:** each stage keeps its own progress, time and stars. Hints are shared by the
+  whole journey.
+- **Going back:** the stage just left stays built (hidden), so going back is quick.
+- **Finishing a stage** shows its stars, then dives on into the next unfinished stage. When
+  every stage is done, the journey screen shows them all.
 
 Check after any change to a zoom stage:
 
-- [ ] Run each stage on a few seeds: `fap.zoom.build(0, seed)` (galaxy) and `fap.zoom.build(1, seed)` (planet). Each must place all **137** things to find, and every one must have pixels showing (`A.auditZoom(fap)` after `const A = await import('/tools/audit.js')`).
-- [ ] Every section has some things to find (they are dealt out to the sections in turn) and is busy all over, with no big bare patches.
-- [ ] Nothing crosses out of its section: galaxy scenery and targets are put with `sec`, which checks the corners of their picture box.
-- [ ] The dive lands seamlessly: the galaxy's home planet and stage 2's globe come from the same `planetPlan(seed)`, so countries, ice and the glow ring must match in size and place at the moment of the swap. Anything that changes the globe's drawing (`drawGlobe`, `landMeshes`) changes both.
-- [ ] Nothing in the galaxy covers the home planet (it has a no-go circle). Nothing is placed in front of it.
-- [ ] Space scenery never looks like a galaxy target: no other rockets, space-suited figures or animals, saucers, solar panels, green blobby creatures, wheeled buggies or boxy robots (no toy cars, teddies or jack-in-boxes in the lost things).
-- [ ] Planet scenery never looks like a planet target: no towers with stripes (lighthouses), no turreted buildings (castles), no sails on posts or wind turbines (windmills), no balloons, no dolphins or whale-like shapes, no submarines, trains or long-necked animals.
-- [ ] Upright things on the globe stand up towards the viewer (the `stand` tilt in `surfaceM`), so the front of the globe is never seen straight from above. Broad features (mountains, forests, farms, towns) lie flat.
-- [ ] The ice cap stays mostly white at full view (light density there), and waves do not speckle the sea grey.
-- [ ] Weight: about 1.6 M triangles each (building levels 1.7–2.0 M); galaxy builds in about 1 s, planet about 2 s.
-- [ ] Glow parts (`b.glow()`): tiny stars, nebulae, orbit lines, comet tails, waves and the galaxy core have no ink outline. Use it only for soft or tiny things, never for anything to find.
-- [ ] Save and resume: `zoom.save` holds the journey seed, stage, results and the stage's progress. A save from an older stage `version` restores counts by type. Leaving during the dive resumes at the start of the next stage.
-- [ ] Each stage has its own best time (`best.zoom-galaxy`, `best.zoom-planet`, stored with the stage `version`; times from an older version are ignored) and stars; the journey screen shows them, and "Coming next" lists the stages still to make.
+- [ ] Run each stage on a few seeds:
+  - `fap.zoom.buildDef(fap.zoom.all.find(s => s.id === 'zoom-…'), seed)` builds one.
+  - Each must place all **137** things to find, and every one must have pixels showing.
+  - Adapt `A.auditZoom(fap)` (`const A = await import('/tools/audit.js')`), or see the loop
+    used for the map stages: for each target, zoom to it, render, and `gl.pick` its ids.
+- [ ] Every section has some things to find and is busy all over, with no big bare patches.
+- [ ] Nothing crosses out of its section. Scenery and targets are put with `sec`, which
+  checks the corners of their picture box.
+- [ ] **Dives:**
+  - Galaxy → Planet must land seamlessly: the home planet and the globe come from the same
+    `planetPlan(seed)`.
+  - Country → State → County must also land seamlessly: one `mapPlan(seed)` in country
+    coordinates, scaled up for each level, so the coast, borders, rivers, roads and region
+    colours are the same.
+  - The other dives cross-fade from the home thing into the next picture.
+- [ ] **Zooming out** lands back on the home thing at the size it was shown, then pulls back
+  to the whole picture.
+- [ ] **Free travel:**
+  - Find 3 sets, and the ring and the down button appear.
+  - Zoom into the ring, and the next stage opens (with its intro the first time).
+  - Zoom out, and you come back with the found count kept.
+  - Go back in, and it's quick (the kept scene).
+- [ ] A stage's scenery never looks like its own things to find (see each stage below).
+- [ ] Weight: about 1.3–2.0 M triangles each, built in 0.8–2.2 s on the dev PC.
+- [ ] Glow parts (`b.glow()`) have no ink outline. Use them only for soft or tiny things,
+  never for anything to find.
+- [ ] **Save and resume:**
+  - `zoom.save` (format 3) holds `seed`, `cur`, `open`, `hints`, `states[i]` (each stage's
+    progress, like a saved game, or `done`) and `results`.
+  - Older one-stage-at-a-time saves are converted: the stages before are done, and the
+    current one keeps its progress.
+  - A stage whose `version` changed restores counts by type.
+- [ ] **Best times:** each stage has its own (`best.<id>`, stored with the stage `version`;
+  older times are ignored), shown on the journey screen. Locked stages show a padlock.
 
 ### The Galaxy (stage 1)
 Find: rockets, aliens, flying saucers, astronauts, satellites, then moon buggies (15), robots (12), space dogs (10).
@@ -210,3 +253,98 @@ Find: hot-air balloons, castles, whales, windmills, lighthouses, then submarines
 Sections: about 20 countries on 6 continents facing the viewer (one in the middle). Each country has its own colour (neighbours never share one), an ink outline round its coast and straight borders (`landMeshes` cuts the land caps along the lines halfway between country middles), and a capital city with its flag. The seas between are the other sections.
 Signature: forests, farms, villages, hills, mountains, volcanoes (some out at sea), lakes, pyramids, oases, deserts, an ice cap, islands with palms; boats, ships, turtles, octopuses; clouds, planes and birds above; a moon, satellites and a station in space.
 Where things hide: land things (castles, windmills, trains, dinosaurs, lighthouses on coasts, most balloons) go to each country in turn; whales and submarines out at sea.
+
+### The map stages: Country, State, County (`js/zoom/maps.js`, `kit-maps.js`)
+**One plan for all three:** `mapPlan(seed)`, in the Country picture's coordinates.
+- **The coast:** a smooth wobbly blob for the coast, re-sampled finely at deeper levels so it
+  never looks jagged.
+- **Neighbours:** 2–3 neighbouring countries at the edges.
+- **States:** 12 states, made by splitting the land between well spread points (straight
+  borders).
+- **Counties and parishes:** 10 counties in the middle state, and 9 parishes in the middle
+  county.
+- **Rivers, roads and colours:** rivers run to the sea, and roads link the capitals, then
+  the county towns, then the village's lanes. Region colours are shades of the country's own
+  colour (from the planet), and every region keeps its colour in every picture.
+
+Each picture shows its own region in bright colours, and everything round it faded. The
+things to find go only in its own region's sections.
+
+- [ ] **Sections:** come from a 3-unit grid (`st.sec`) with the distance to the nearest
+  border. Sea is section 20, neighbours 21+, other states 30+, other counties 50+.
+- [ ] **Ground cover:** lakes, ponds, fields, orchards, vineyards and paddocks keep things
+  off them. Things that belong there pass `cover: true`: boats and canoes on water, animals
+  in paddocks, tractors, scarecrows and pumpkins in fields.
+- [ ] **Fields:** they also keep off roads and rivers (`clear`).
+- [ ] **Roads:** no field crosses a road. Cars and lorries drive along the roads (`traffic`),
+  never in the grass.
+
+**Country**
+- **Find:** helicopters, tents, deer, camper vans, gold statues, then racing cars (15),
+  treasure chests (12), dragons (10).
+- **Sections:** 12 states, each a kind of land (mountain, forest, farm, lakes, hills, metro,
+  wine, orchard, marsh, desert, snow), each with a capital and its flag.
+- **Signature:** planet land models drawn bigger, the sea with boats and islands, and clouds
+  drifting over.
+- **No look-alikes in the scenery:** no helicopters, tents, deer, vans, statues, race cars,
+  chests or dragons.
+
+**State**
+- **Find:** canoes, tractors, scarecrows, wind turbines, bears, then fire engines (15),
+  blimps (12), bigfoots (10).
+- **Sections:** 10 counties, each with a county town (church, shops, cottages) and themed
+  features: quarries, campfires, piers, barns, silos, fields, orchards, vineyards, sports
+  grounds, stations, factories.
+- **Lakes:** every county has at least one or two, for the canoes.
+- **No look-alikes in the scenery:** no tractors, turbines, scarecrows, bears, canoes, fire
+  engines or blimps.
+
+**County**
+- **Find:** pigs, horses, ducks, beehives, pumpkins, then goats (15), owls (12), foxes (10).
+- **Sections:** 9 parishes:
+  - fields: a patchwork on a turned grid, with hedges
+  - farmyard: farmhouse, barn, silos, haybales, chickens, logs, well, lorry
+  - paddocks, with cows and sheep
+  - orchard, vines, woods (campfires, logs), pond, park (sports ground, station)
+  - the village in the middle: church, shops, cottages and well. It's the home, leading on
+    into the City.
+- **Duck ponds:** two in most parishes. Ducks swim on them or waddle on the banks.
+- **No look-alikes in the scenery:** no pigs, horses, ducks, beehives, pumpkins, goats, owls
+  or foxes.
+
+### Cell (`js/zoom/cell.js`, `kit-cell.js`)
+- **Find:** viruses, antibodies, ATP batteries, bacteria, motor proteins (carrying parcels
+  along the highways), then chomping enzymes (15), phages (12), water bears (10).
+- **Sections:** 13:
+  - the nucleus (with the home: a glowing DNA strand)
+  - 8 districts: power plants (mitochondria), protein factory (rough ER), post office
+    (Golgi), recycling, water tanks, fat works, scaffolding, control tower
+  - 4 outside corners
+- **Where things hide:** each type only where it makes sense. Phages and water bears are
+  outside only; ATP is near mitochondria.
+
+### Molecule (`js/zoom/molecule.js`)
+- **Find:** water, CO2, benzene rings, salt crystals, ammonia, then sulfur crowns (15),
+  buckyballs (12), ferrocene sandwiches (10).
+- **Sections:** 10:
+  - 4 stretches along a diagonal ball-and-stick DNA helix
+  - 6 side patches: salty lake, protein forest, lipid shore, bubbles, bead chains, sparks
+- **The home:** a big glowing carbon atom with a face.
+- **No look-alikes in the scenery:** no hexagon rings, lattices, cages, three-atom rods or
+  yellow rings.
+
+### Atom (`js/zoom/atom.js`, `kit-atom.js`)
+- **Find:** electrons (riding the orbits), photons, magnets, lightning bolts, light bulbs,
+  then tiny atoms (15), element tiles (12), radiation signs (10).
+- **Sections:** 8 electron-shell sections (1 + 3 + 4), plus 4 corner labs: light, magnets,
+  sparks, gold foil.
+- **The home:** the nucleus of smiling protons and neutrons, kept clear.
+
+### Quantum (`js/zoom/quantum.js`)
+- **Find:** quarks, cats in boxes, dice, gluon springs, ghost particles, then question
+  marks (15), Higgs crowns (12), wormholes (10).
+- **Sections:** a middle bubble with a glowing "you are here" star, and 11 foam cells:
+  waves, probability clouds, warped space, chance casino, string orchestra, soft clocks,
+  spinning tops, entangled pairs, tunnelling walls, beam splitters, maths symbols.
+- **The end:** it's the last stage, so there's no home.
+
