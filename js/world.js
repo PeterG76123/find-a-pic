@@ -1,7 +1,7 @@
 // Builds a level's 3D world: places models, merges the fixed scenery into a few big meshes,
 // keeps track of flat surfaces and blocking volumes, scatters clutter, and hides the
 // objects to find (checking with the GPU that each one is fair to spot).
-import { THREE, projBox, projU, projV, UP, RIGHT, TARGET_BASE } from './gl.js';
+import { THREE, projBox, projU, projV, UP, RIGHT, TARGET_BASE, GLOW_BASE } from './gl.js';
 import { B, MODELS, mulberry32, rr } from './kit.js';
 
 const V3 = THREE.Vector3, M4 = THREE.Matrix4;
@@ -36,10 +36,11 @@ class Buf {
 
 // Transforms a model's parts into world space. Returns flat arrays plus the world bounding box.
 const _v = new V3(), _n = new V3(), _nm = new THREE.Matrix3(), _mm = new M4();
-function bake(parts, W) {
+export function bake(parts, W) {
   let count = 0, ni = 0;
   for (const p of parts) { count += p.g.n; ni += p.g.idx.length; }
   const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Uint8Array(count * 3), part = new Uint16Array(count);
+  const glow = parts.some((p) => p.glow) ? new Uint8Array(count) : null;
   const idx = new Uint32Array(ni);
   const box = new THREE.Box3();
   let k = 0, j = 0;
@@ -61,10 +62,11 @@ function bake(parts, W) {
       nor[k * 3] = _n.x; nor[k * 3 + 1] = _n.y; nor[k * 3 + 2] = _n.z;
       col[k * 3] = p.c[0]; col[k * 3 + 1] = p.c[1]; col[k * 3 + 2] = p.c[2];
       part[k] = p.grp ?? pi;
+      if (p.glow) glow[k] = 1;
       box.expandByPoint(_v);
     }
   });
-  return { pos, nor, col, part, count, idx, ni, box };
+  return { pos, nor, col, part, count, idx, ni, box, glow };
 }
 
 // Tilt (about x, then z) and scale for an object in a slot (hanging from a hook...).
@@ -153,12 +155,13 @@ export class World {
     buf.col.set(baked.col, buf.n * 3);
     const base = this.nextId;
     let maxPart = 0;
+    const glow = baked.glow;
     for (let i = 0; i < baked.count; i++) {
       const p = baked.part[i];
       if (p > maxPart) maxPart = p;
-      buf.id[buf.n + i] = 1 + ((base + p) % (TARGET_BASE - 2));
+      buf.id[buf.n + i] = glow && glow[i] ? GLOW_BASE + ((base + p) & 255) : 1 + ((base + p) % (GLOW_BASE - 2));
     }
-    this.nextId = (base + maxPart + 1) % (TARGET_BASE - 2);
+    this.nextId = (base + maxPart + 1) % (GLOW_BASE - 2);
     buf.n += baked.count;
   }
 
@@ -224,6 +227,22 @@ export class World {
     }
     return { box: baked.box, pbox: pb, info };
   }
+
+  // Builds a model and adds it to the scenery under any transform M (a THREE.Matrix4):
+  // the zoom stages stand things on a round planet or float them in space.
+  // Returns {box, pbox, info, local} (local: the model's own bounding box) or null if off the picture.
+  putMatrix(name, M, o = {}) {
+    const b = new B();
+    const info = MODELS[name](b, this.rng, o) || {};
+    const baked = bake(b.parts, M);
+    const pb = projBox(baked.box);
+    if (!o.force && !this.inPic(pb, 30)) return null;
+    const id0 = this.nextId;
+    this.append(baked);
+    this.placed.push({ name, x: M.elements[12], y: M.elements[13], z: M.elements[14], rot: 0, box: [baked.box.min.x, baked.box.min.y, baked.box.min.z, baked.box.max.x, baked.box.max.y, baked.box.max.z], sol: [], noSolid: true, n: this.placed.length, id0 });
+    return { box: baked.box, pbox: pb, info };
+  }
+  setVisible(on) { for (const m of this.meshes) m.visible = on; for (const t of this.targets) if (!t.found) t.mesh.visible = on; }
 
   // cap: how many things to find may go on this surface (default: by its size)
   addTop(x0, x1, z0, z1, y, w = 1, kind = '', cap = undefined) {

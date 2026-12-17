@@ -38,6 +38,8 @@ export function projBox(b) {
 export const INK = new THREE.Color('#26232a');
 // Ids at or above this belong to hidden objects: (id - TARGET_BASE) >> 6 is the object index.
 export const TARGET_BASE = 0xc000; // room for 256 objects to find (64 part ids each)
+// Ids from GLOW_BASE up to TARGET_BASE draw with no ink outline (tiny stars, soft clouds).
+export const GLOW_BASE = 0xbf00;
 
 // ---------------------------------------------------------------- shaders
 const VS = /* glsl */`
@@ -138,16 +140,19 @@ uniform vec3 uInk;
 varying vec2 vUv;
 float gid(vec4 c) { return floor(c.b * 255.0 + 0.5) + 256.0 * floor(c.a * 255.0 + 0.5); }
 vec3 gn(vec4 c) { vec2 xy = c.rg * 2.0 - 1.0; return vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy)))); }
+bool glowId(float i) { return i > 48895.5 && i < 49151.5; }
 float inkAt(vec2 uv) {
   vec4 c0 = texture2D(tInfo, uv);
   float i0 = gid(c0);
   vec3 n0 = gn(c0);
+  if (glowId(i0)) return 0.0;
   float e = 0.0;
   for (int k = 0; k < 8; k++) {
     float a = float(k) * 0.7853982;
     vec2 o = vec2(cos(a), sin(a)) * uRad * uTexel;
     vec4 c1 = texture2D(tInfo, uv + o);
     float i1 = gid(c1);
+    if (glowId(i1)) continue;
     if (abs(i1 - i0) > 0.5) e += 1.0;
     else if (i0 > 0.5 && dot(n0, gn(c1)) < 0.86) e += 1.0;
   }

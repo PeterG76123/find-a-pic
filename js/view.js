@@ -48,7 +48,23 @@ export class View {
   setScene(scene) {
     this.scene = scene;
     this.pops = []; this.misses = []; this.flyers = []; this.hint = null; this.fly = null; this.sparks = []; this.bursts = [];
+    this.diving = null; this.inkMul = 1;
     this.fit();
+  }
+  // How far in this picture can zoom, and how its ink scales (zoom stages use bigger units).
+  get zMax() { return this.scene?.zMax ?? Z_MAX; }
+  get inkK() { return (this.scene?.inkK ?? 1) * (this.inkMul ?? 1); }
+
+  // The Zoom journey's dive: flies into a planet of this picture (home: its centre u, v and
+  // radius r in picture units) until it is as big as the next picture's globe will be when
+  // that picture is shown whole. Then onSwap() puts the next picture in, and the last frame
+  // of this one fades away over it, so the two meet without a jump.
+  dive(home, next, onSwap, secs = this.diveSecs || 2.8) {
+    const a = this.area, zfit = Math.min((a.x1 - a.x0) / next.W, (a.y1 - a.y0) / next.H);
+    const z1 = next.globeR * zfit / home.r;
+    const [sx, sy] = this.toScreen(home.u, home.v), mx = (a.x0 + a.x1) / 2, my = (a.y0 + a.y1) / 2;
+    this.fly = null; this.vx = this.vy = 0;
+    this.diving = { home, z0: this.z, z1, s0x: sx - mx, s0y: sy - my, mx, my, t: 0, d: secs, onSwap, k1: home.r / next.globeR * ((next.inkK ?? 1) / (this.scene.inkK ?? 1)) };
   }
 
   // Screen margins (CSS px) covered by the HUD. Every part of the picture can be moved
@@ -83,7 +99,7 @@ export class View {
 
   clampView() {
     const { W, H } = this.scene, a = this.area;
-    this.z = clamp(this.z, this.zMin, Z_MAX);
+    this.z = clamp(this.z, this.zMin, this.zMax);
     const z = this.z, [mx, my] = this.centreFor(z);
     // the picture's edges may come as far in as the edges of the clear area
     const lo = (s0, half) => (half - s0) / z;
@@ -98,7 +114,7 @@ export class View {
 
   zoomAt(sx, sy, f) {
     const [wx, wy] = this.toWorld(sx, sy);
-    this.z = clamp(this.z * f, this.zMin, Z_MAX);
+    this.z = clamp(this.z * f, this.zMin, this.zMax);
     this.cx = wx - (sx - this.sw / 2) / this.z;
     this.cy = wy - (sy - this.sh / 2) / this.z;
     this.clampView();
@@ -107,7 +123,7 @@ export class View {
 
   flyTo(x, y, z, ms = 600) {
     this.vx = this.vy = 0;
-    this.fly = { x0: this.cx, y0: this.cy, z0: this.z, x1: x, y1: y, z1: clamp(z, this.zMin, Z_MAX), t: 0, d: ms / 1000 };
+    this.fly = { x0: this.cx, y0: this.cy, z0: this.z, x1: x, y1: y, z1: clamp(z, this.zMin, this.zMax), t: 0, d: ms / 1000 };
   }
   zoomBy(f) { this.flyTo(this.cx, this.cy, this.z * f, 250); }
   zoomFit() { const [x, y] = this.centreFor(this.zMin); this.flyTo(x, y, this.zMin, 400); }
@@ -188,7 +204,7 @@ export class View {
     const [a, b] = [...this.pointers.values()];
     const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
-    this.z = clamp(this.pinch.z * d / this.pinch.d, this.zMin, Z_MAX);
+    this.z = clamp(this.pinch.z * d / this.pinch.d, this.zMin, this.zMax);
     this.cx = this.pinch.wx - (m.x - this.sw / 2) / this.z;
     this.cy = this.pinch.wy - (m.y - this.sh / 2) / this.z;
     this.clampView();
@@ -201,7 +217,7 @@ export class View {
     if (!this.scene) return null;
     if (this.dirty) this.render();
     const dpr = this.dpr;
-    const rad = Math.min(12, 3 * this.z) * dpr;
+    const rad = Math.min(12, 3 * this.z * this.inkK) * dpr;
     const id = this.gl.pick(sx * dpr, sy * dpr, rad, (i) => i >= TARGET_BASE);
     if (!id) return null;
     const base = TARGET_BASE + ((id - TARGET_BASE) & ~63);
@@ -237,7 +253,7 @@ export class View {
     const wCss = Math.max(18, (u1 - u0) * this.z), hCss = Math.max(18 * (v1 - v0) / (u1 - u0), (v1 - v0) * this.z);
     const k = Math.min(1, 520 / Math.max(wCss * dpr, hCss * dpr));
     const img = this.gl.snapshot(u0, u1, v0, v1, wCss * dpr * k, hCss * dpr * k, {
-      objects: [t.mesh], ink: clamp(0.42 * this.z, 0.6, 2.4) * dpr * k,
+      objects: [t.mesh], ink: clamp(0.42 * this.z * this.inkK, 0.6, 2.4) * dpr * k,
     });
     t.mesh.visible = false;
     this.dirty = true;
@@ -255,12 +271,36 @@ export class View {
     if (this.attract) {
       this.attractT += dt;
       const { W, H } = this.scene, a = this.attractT;
-      this.z = Math.max(this.zMin * 1.7, Math.min(this.sw / 1100, Z_MAX));
+      this.z = Math.max(this.zMin * 1.7, Math.min(this.sw / 1100, this.zMax));
       this.cx = W / 2 + Math.sin(a * 0.045) * W * 0.32;
       this.cy = H * 0.5 + Math.sin(a * 0.07 + 1) * H * 0.25;
       this.clampView();
       this.dirty = true;
     }
+    if (this.diving) {
+      const dv = this.diving;
+      dv.t += dt;
+      const e = ease(Math.min(1, dv.t / dv.d));
+      this.z = Math.exp(Math.log(dv.z0) + (Math.log(dv.z1) - Math.log(dv.z0)) * e);
+      this.inkMul = Math.pow(dv.k1, e);
+      // the planet slides to the middle of the screen as it grows
+      const px = dv.mx + dv.s0x * (1 - e), py = dv.my + dv.s0y * (1 - e);
+      this.cx = dv.home.u - (px - this.sw / 2) / this.z;
+      this.cy = dv.home.v - (py - this.sh / 2) / this.z;
+      this.dirty = true;
+      if (dv.t >= dv.d) {
+        this.render();
+        const img = document.createElement('canvas');
+        img.width = this.canvas.width; img.height = this.canvas.height;
+        img.getContext('2d').drawImage(this.canvas, 0, 0);
+        this.diving = null;
+        dv.onSwap();
+        this.inkMul = 1;
+        this.fade = { img, age: 0, dur: 0.8 };
+        this.dirty = true;
+      }
+    }
+    if (this.fade) { this.fade.age += dt; if (this.fade.age >= this.fade.dur) { this.fade = null; this.fxShown = true; } }
     if (this.fly) {
       const f = this.fly;
       f.t += dt;
@@ -297,7 +337,7 @@ export class View {
     this.misses = this.misses.filter((m) => m.age < 0.9);
     this.flyers = this.flyers.filter((f) => !f.landed);
     if (this.hint) { this.hint.age += dt; if (this.hint.age > this.hint.life) this.hint = null; }
-    const fx = this.pops.length || this.misses.length || this.hint || this.flyers.length || this.sparks.length || this.bursts.length || this.fxShown;
+    const fx = this.pops.length || this.misses.length || this.hint || this.flyers.length || this.sparks.length || this.bursts.length || this.fade || this.fxShown;
 
     const moved = this.dirty;
     if (this.dirty) this.render();
@@ -311,7 +351,7 @@ export class View {
     const v0 = pic.v0 + this.cy - hh, v1 = pic.v0 + this.cy + hh;
     const [px, py] = this.toScreen(0, 0);
     const clip = [px * dpr, py * dpr, W * z * dpr, H * z * dpr];
-    const raw = 0.42 * z * dpr;
+    const raw = 0.42 * z * dpr * this.inkK;
     const ink = { rad: clamp(raw, 1, 2.4 * dpr), alpha: clamp(0.3 + raw * 0.9, 0.3, 1) };
     this.gl.draw(u0, u1, v0, v1, clip, ink, BG, this.scene.sky ?? SKY);
     this.dirty = false;
@@ -323,6 +363,13 @@ export class View {
     c.clearRect(0, 0, this.fx.width, this.fx.height);
     this.fxShown = false;
     if (!this.scene) return;
+    if (this.fade) {
+      const k = this.fade.age / this.fade.dur;
+      c.globalAlpha = 1 - k * k;
+      c.drawImage(this.fade.img, 0, 0, this.fx.width, this.fx.height);
+      c.globalAlpha = 1;
+      this.fxShown = true;
+    }
     const z = this.z;
     const centre = (t) => this.toScreen((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2).map((v) => v * dpr);
     const ringR = (t) => Math.max(((t.box[2] - t.box[0]) + (t.box[3] - t.box[1])) * 0.36 * z * dpr, 11 * dpr);

@@ -172,3 +172,34 @@ odd socks, car keys.
       on hooks by the doors, wool in knitting baskets.
 - [ ] Nobody wears glasses; no brown or grey slippers on wooden floors.
 - [ ] The gamer's desk never lands on other furniture.
+
+## Zoom Journey (`js/zoom.js`, `js/kit-space.js`, `js/kit-planet.js`)
+
+A separate mode from the title screen ("Zoom Journey"). Each stage is a picture about 30%
+as wide and tall as a building level (840 × 630 units), with **5 sets of 5**, all on the
+counter bar at once. Finishing a stage shows its stars, pulls back to the whole picture,
+then dives into a planet of it, which becomes the next stage.
+
+Check after any change to a zoom stage:
+
+- [ ] Run each stage on a few seeds: `fap.zoom.build(0, seed)` (galaxy) and `fap.zoom.build(1, seed)` (planet). Each must place **25** things to find, and every one must have pixels showing (`A.auditZoom(fap)` after `const A = await import('/tools/audit.js')`).
+- [ ] The dive lands seamlessly: the galaxy's home planet and stage 2's globe come from the same `planetPlan(seed)`, so continents, ice and the glow ring must match in size and place at the moment of the swap. Anything that changes the globe's drawing (`drawGlobe`) changes both.
+- [ ] Nothing in the galaxy covers the home planet (it has a no-go circle). Nothing is placed in front of it.
+- [ ] Space scenery never looks like a galaxy target: no other rockets, space-suited figures, saucers, solar panels or green blobby creatures.
+- [ ] Planet scenery never looks like a planet target: no towers with stripes (lighthouses), no turreted buildings (castles), no sails on posts or wind turbines (windmills), no balloons, no dolphins or whale-like shapes.
+- [ ] Upright things on the globe stand up towards the viewer (the `stand` tilt in `surfaceM`), so the front of the globe is never seen straight from above. Broad features (mountains, forests, farms, towns) lie flat.
+- [ ] The ice cap stays mostly white at full view (light density there).
+- [ ] Triangles stay well under the building levels (about 1.7–2.0 million): galaxy about 0.6 M, planet about 1.1 M.
+- [ ] Glow parts (`b.glow()`): tiny stars, nebulae, orbit lines, comet tails, waves and the galaxy core have no ink outline. Use it only for soft or tiny things, never for anything to find.
+- [ ] Save and resume: `zoom.save` holds the journey seed, stage, results and the stage's progress. A save from an older stage `version` restores counts by type. Leaving during the dive resumes at the start of the next stage.
+- [ ] Each stage has its own best time (`best.zoom-galaxy`, `best.zoom-planet`) and stars; the journey screen shows them, and "Coming next" lists the stages still to make.
+
+### The Galaxy (stage 1)
+Find: rockets, astronauts, flying saucers, satellites, aliens.
+Signature: a spiral galaxy disc with glowing arms, dust wisps and a bright core; 11 solar systems with smiling suns, orbit lines, planets of every kind, moons and asteroid belts; nebulae, ring nebulae, pulsars, a supernova, constellations, comets, a black hole, faraway galaxies, space stations, freighters, buses, taxis, a fuel station, cafés on rocks, signposts, buoys, junk and lost things floating by (a duck, a sock, a teddy...).
+Where things hide: satellites and saucers near planets, astronauts near ships, aliens standing on rocks and moons, rockets anywhere.
+
+### The Planet (stage 2)
+Find: hot-air balloons, lighthouses, whales, castles, windmills.
+Signature: a round world seen from space with seas, continents, forests, deserts, an ice cap, islands and a moon. Mountains, volcanoes (one or two out at sea), cities, villages, farms, lakes, pyramids, oases; boats, ships, turtles, octopuses; clouds, planes and birds above.
+Where things hide: lighthouses on coasts, whales out at sea, castles and windmills inland, balloons in the sky (sometimes behind clouds).

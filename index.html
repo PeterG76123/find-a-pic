@@ -13,26 +13,29 @@
   {
     "imports": {
       "./js/audio.js": "./js/audio.js?v=6255d102d5",
-      "./js/gl.js": "./js/gl.js?v=699fe7fe62",
+      "./js/gl.js": "./js/gl.js?v=e3d1e3c5bd",
       "./js/kit-critters.js": "./js/kit-critters.js?v=abd1c06793",
       "./js/kit-decor.js": "./js/kit-decor.js?v=de5922e5b1",
       "./js/kit-furn.js": "./js/kit-furn.js?v=39bc52a901",
       "./js/kit-groups.js": "./js/kit-groups.js?v=9eb5811984",
       "./js/kit-home.js": "./js/kit-home.js?v=692827e31b",
       "./js/kit-hospital.js": "./js/kit-hospital.js?v=233f2014f1",
+      "./js/kit-planet.js": "./js/kit-planet.js?v=9d558eb204",
       "./js/kit-school.js": "./js/kit-school.js?v=888213051a",
       "./js/kit-shop.js": "./js/kit-shop.js?v=36de427c76",
+      "./js/kit-space.js": "./js/kit-space.js?v=023463befe",
       "./js/kit-xmas.js": "./js/kit-xmas.js?v=573bf28829",
-      "./js/kit.js": "./js/kit.js?v=86ba7dc92f",
+      "./js/kit.js": "./js/kit.js?v=feeeeb3fb5",
       "./js/levels/apartments.js": "./js/levels/apartments.js?v=079c40fe98",
       "./js/levels/hospital.js": "./js/levels/hospital.js?v=9b5975c223",
       "./js/levels/office.js": "./js/levels/office.js?v=2ffd8eda45",
       "./js/levels/school.js": "./js/levels/school.js?v=426b0c400d",
       "./js/levels/shop.js": "./js/levels/shop.js?v=831b224b65",
       "./js/levels/xmas.js": "./js/levels/xmas.js?v=978525a9db",
-      "./js/main.js": "./js/main.js?v=1d00612676",
-      "./js/view.js": "./js/view.js?v=6cb690b086",
-      "./js/world.js": "./js/world.js?v=76f987ca9c",
+      "./js/main.js": "./js/main.js?v=6e20df5389",
+      "./js/view.js": "./js/view.js?v=d4b6825647",
+      "./js/world.js": "./js/world.js?v=6949085bd8",
+      "./js/zoom.js": "./js/zoom.js?v=321ae3f153",
       "./vendor/three.module.min.js": "./vendor/three.module.min.js?v=512c8b83df"
     }
   }
@@ -75,6 +78,13 @@
 
   <div id="toast" class="toast"></div>
 
+  <!-- Zoom journey: shown when a stage is finished, during the dive into the next -->
+  <div id="stageBanner" class="stage-banner hidden">
+    <h2 id="sbTitle"></h2>
+    <div class="row"><span id="sbStars" class="stars3"></span><span id="sbTime" class="sbtime"></span></div>
+    <p id="sbNext"></p>
+  </div>
+
   <!-- Screens -->
   <div id="s-loading" class="screen">
     <div class="loader">Drawing the picture…</div>
@@ -85,6 +95,7 @@
       <h1 class="logo" aria-label="Find-a-Pic"></h1>
       <p class="tag">Zoom in. Look closer. Find them all!</p>
       <button class="btn big go" data-act="play">Play</button>
+      <button class="btn big zoom" data-act="zoom">Zoom Journey <small>new!</small></button>
       <button class="btn" data-act="howto">How to play</button>
       <button class="btn ghost" data-act="sound" id="btnSoundTitle">Sound: On</button>
     </div>
@@ -99,6 +110,27 @@
     </div>
   </div>
 
+  <div id="s-zoom" class="screen hidden">
+    <div class="panel wide">
+      <h2>Zoom Journey</h2>
+      <p class="sub">Start with a whole galaxy. Find what's hidden, then dive into one of its planets and keep zooming.</p>
+      <ol id="zoomStages" class="zstages"></ol>
+      <div id="zoomBtns"></div>
+      <button class="btn ghost" data-act="back">Back</button>
+    </div>
+  </div>
+
+  <div id="s-zdone" class="screen hidden">
+    <div class="panel">
+      <h2>Journey complete!</h2>
+      <table class="stats zd"><tbody id="zdRows"></tbody>
+        <tfoot><tr><td>Total</td><td></td><td id="zdTotal"></td></tr></tfoot></table>
+      <p class="sub" id="zdComing"></p>
+      <button class="btn big go" data-act="zoomNew">New journey</button>
+      <button class="btn ghost" data-act="menu">Menu</button>
+    </div>
+  </div>
+
   <div id="s-howto" class="screen hidden">
     <div class="panel">
       <h2>How to play</h2>
@@ -109,6 +141,7 @@
         <li><b>Tap</b> an object when you spot it. Small objects need you to zoom in first.</li>
         <li>Wrong taps add <b>5 seconds</b> to your time.</li>
         <li>Stuck? Use one of your <b>3 hints</b>.</li>
+        <li><b>Zoom Journey:</b> find 5 of each thing in a galaxy, then dive into one of its planets and search that too. Each stage gets its own stars.</li>
       </ul>
       <button class="btn go" data-act="back">Got it</button>
     </div>
@@ -171,6 +204,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=1d00612676"></script>
+  <script type="module" src="js/main.js?v=6e20df5389"></script>
 </body>
 </html>

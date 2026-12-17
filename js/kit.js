@@ -52,7 +52,8 @@ function prep(g) {
   return { pos: g.attributes.position.array, nor: g.attributes.normal.array, n, idx };
 }
 const cache = new Map();
-function cached(key, make) {
+// Shared, cached unit geometry (also used by the zoom stages for their own shapes).
+export function cached(key, make) {
   let g = cache.get(key);
   if (!g) { g = prep(make()); cache.set(key, g); }
   return g;
@@ -84,7 +85,14 @@ export class B {
   at(x, y, z, rotY = 0, s = 1) { return this.push(new M4().compose(new V3(x, y, z), qY(rotY), new V3(s, s, s))); }
   rot(ax, ay, az) { return this.push(new M4().makeRotationFromEuler(new THREE.Euler(ax, ay, az))); }
   pop() { this.stack.pop(); return this; }
-  add(g, local, col) { this.parts.push({ g, m: this.m.clone().multiply(local), c: rgb(col), grp: this.grp }); return this; }
+  add(g, local, col) { this.parts.push({ g, m: this.m.clone().multiply(local), c: rgb(col), grp: this.grp, glow: this.glowOn }); return this; }
+  // Parts added between glow() and glow(false) get no ink outline (tiny stars, soft clouds).
+  glow(on = true) { this.glowOn = on || undefined; return this; }
+  // A smooth ball with exactly w x h segments (sph() uses fewer on small balls); for a
+  // ball that will be seen very big, like a planet the camera dives into.
+  ball(x, y, z, r, col, w = 64, h = 40) {
+    return this.add(G.sph(w, h), new M4().makeTranslation(x, y, z).scale(new V3(...(Array.isArray(r) ? r : [r, r, r]))), col);
+  }
   // Parts added between inkGroup() and inkGroup(false) share one outline (no ink lines
   // between them): stripes on a candy cane, icing on a biscuit.
   inkGroup(on = true) { this.grp = on ? this.parts.length : undefined; return this; }
