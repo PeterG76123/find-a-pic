@@ -223,7 +223,7 @@ export function partsBox(parts, i0 = 0) {
 //   solids: [[x0, y0, z0, x1, y1, z1]] blocking volumes (default: the whole bounding box)
 //   slots:  {name: [[x, y, z, rotY]]} special spots (e.g. where a keyboard belongs)
 export const MODELS = {};
-export const def = (name, fn) => { MODELS[name] = fn; };
+export const def = (name, fn) => { if (MODELS[name]) console.warn('model defined twice: ' + name); MODELS[name] = fn; };
 
 // ================================================================= hidden objects
 export const TARGET_INFO = {

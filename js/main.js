@@ -8,7 +8,7 @@ import { schoolLevel } from './levels/school.js';
 import { hospitalLevel } from './levels/hospital.js';
 import { apartmentsLevel } from './levels/apartments.js';
 import { sfx, setSound, soundOn, unlockAudio } from './audio.js';
-import { ZOOM_STAGES, ZOOM_COMING, planetName } from './zoom.js';
+import { ZOOM_STAGES, ZOOM_COMING, ALL_STAGES } from './zoom.js';
 
 const LEVELS = [xmasLevel, officeLevel, shopLevel, schoolLevel, hospitalLevel, apartmentsLevel];
 const HINTS = 3, PENALTY = 5, AD_HINTS = 3, AD_SECONDS = 5;
@@ -71,7 +71,7 @@ let game = null;
 // built from it), which stage, and each finished stage's result.
 let journey = null;
 const ZSAVE = 'zoom.save';
-const stageName = (i, seed = journey?.seed) => (ZOOM_STAGES[i].id === 'zoom-planet' && seed != null ? `Planet ${planetName(seed)}` : ZOOM_STAGES[i].name);
+const stageName = (i, seed = journey?.seed) => (ZOOM_STAGES[i].title && seed != null ? ZOOM_STAGES[i].title(seed) : ZOOM_STAGES[i].name);
 
 // ------------------------------------------------------------------ screens
 function show(id) {
@@ -704,5 +704,5 @@ window.fap = {
   view, get game() { return game; },
   rebuild(seed = 1, lv = current?.level || LEVELS[0]) { if (current) current.world.dispose(); current = null; const t = performance.now(); setScene(buildLevel(typeof lv === 'string' ? LEVELS.find((l) => l.id === lv) : lv, seed)); view.dirty = true; return Math.round(performance.now() - t); },
   levels: LEVELS,
-  zoom: { stages: ZOOM_STAGES, get journey() { return journey; }, build(i = 0, seed = 1) { if (current) current.world.dispose(); current = null; const t = performance.now(); journey = { seed, stage: i, results: [] }; setScene(buildLevel(ZOOM_STAGES[i], seed)); view.dirty = true; return Math.round(performance.now() - t); } },
+  zoom: { stages: ZOOM_STAGES, all: ALL_STAGES, buildDef(st, seed = 1) { if (current) current.world.dispose(); current = null; const t = performance.now(); setScene(buildLevel(st, seed)); view.dirty = true; return Math.round(performance.now() - t); }, get journey() { return journey; }, build(i = 0, seed = 1) { if (current) current.world.dispose(); current = null; const t = performance.now(); journey = { seed, stage: i, results: [] }; setScene(buildLevel(ZOOM_STAGES[i], seed)); view.dirty = true; return Math.round(performance.now() - t); } },
 };
