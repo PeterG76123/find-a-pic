@@ -25,7 +25,92 @@ export const PLANET_TARGETS = {
   whale: { label: 'Whales', icon: { rot: 0.9 } },
   castle: { label: 'Castles', icon: { rot: 0.785 } },
   windmill: { label: 'Windmills', icon: { rot: 0.6 } },
+  submarine: { label: 'Submarines', icon: { rot: 0.9 } },
+  train: { label: 'Steam trains', icon: { rot: 0.7 } },
+  dinosaur: { label: 'Dinosaurs', icon: { rot: 0.9 } },
 };
+
+// A bright submarine at the surface, about 9 units long (front along +x); the sea hides
+// the bottom of its hull.
+def('submarine', (b, rng) => {
+  const col = pick(rng, [C.yellow, C.yellow, C.orange, C.red, C.lime, C.pink]);
+  const trim = col === C.red ? C.yellow : C.red;
+  b.capsule([-3.3, 0.2, 0], [3.3, 0.2, 0], 1.45, col);
+  b.box(-1.2, 1.2, -0.65, 1.0, 2.8, 0.65, col);
+  b.box(-1.3, 2.75, -0.75, 1.1, 3.0, 0.75, trim);
+  b.tube([0.4, 3.0, 0], [0.4, 4.1, 0], 0.13, C.greyD, 6);
+  b.tube([0.4, 4.1, 0], [1.1, 4.1, 0], 0.13, C.greyD, 6);
+  for (const x of [-2.2, -0.9, 0.4, 1.7]) for (const s of [-1, 1]) { b.ring(x, 0.55, s * 1.38, 0.38, 0.1, C.greyD, 12); b.sph(x, 0.55, s * 1.36, 0.3, C.sky, 0.3, 0.08); }
+  b.tube([-4.5, 0.25, 0], [-5.05, 0.25, 0], 0.3, C.greyD, 8);
+  b.push(new M4().makeTranslation(-5.0, 0.25, 0));
+  for (let i = 0; i < 3; i++) { b.push(new M4().makeRotationX(i * TAU / 3)); b.box(-0.1, 0, -0.18, 0.1, 1.1, 0.18, trim); b.pop(); }
+  b.pop();
+  for (const s of [-1, 1]) b.profile('subFin', [-3.6, 0.2, -2.6, 0.2, -3.2, 1.6, -3.8, 1.6], s > 0 ? 0.0 : -0.12, s > 0 ? 0.12 : 0.0, trim);
+  return {};
+});
+
+// A little steam engine pulling a carriage, about 10 units long (front along +x).
+def('train', (b, rng) => {
+  const col = pick(rng, [C.red, C.blue, C.green, C.purple, C.teal, C.orange]);
+  const car = pick(rng, [C.yellow, C.butter, C.sky, C.pink, C.mint]);
+  const roof = pick(rng, [C.yellow, C.white, C.orange, C.lime]);
+  // engine
+  b.box(-1.0, 0.6, -0.95, 3.4, 1.0, 0.95, C.dark);
+  b.tube([0.4, 1.85, 0], [3.3, 1.85, 0], 0.85, col, 14);
+  b.tube([3.3, 1.85, 0], [3.45, 1.85, 0], 0.88, C.dark, 14);
+  b.cone(2.6, 0, 2.6, 3.7, 0.32, 0.5, C.dark, 10);
+  b.box(-1.1, 0.95, -1.0, 0.6, 3.1, 1.0, col);
+  b.box(-1.25, 3.1, -1.15, 0.75, 3.35, 1.15, roof);
+  for (const s of [-1, 1]) b.box(-0.8, 1.9, s * 1.0 - 0.03, 0.3, 2.7, s * 1.0 + 0.03, C.sky);
+  b.profile('trainGuard', [3.4, 0.6, 4.1, 0.2, 4.1, 0.65, 3.4, 1.0], -0.85, 0.85, C.red);
+  for (const [x, r] of [[-0.4, 0.55], [1.2, 0.55], [2.6, 0.45]]) for (const s of [-1, 1]) {
+    b.push(new M4().makeTranslation(x, r + 0.1, s * 0.98).multiply(new M4().makeRotationX(Math.PI / 2)));
+    b.cyl(0, 0, -0.12, 0.12, r, C.red, 12); b.pop();
+  }
+  // a puff of smoke
+  b.glow();
+  for (const [x, y, r] of [[2.6, 4.2, 0.55], [2.0, 4.8, 0.7], [1.1, 5.2, 0.85]]) b.sph(x, y, 0, r, C.white, r, r, 10, 8);
+  b.glow(false);
+  // carriage
+  b.box(-5.7, 0.55, -0.9, -1.7, 2.6, 0.9, car);
+  b.box(-5.85, 2.6, -1.05, -1.55, 2.85, 1.05, roof);
+  b.box(-5.85, 0.4, -1.0, -1.55, 0.6, 1.0, C.dark);
+  for (const x of [-5.1, -3.9, -2.7]) for (const s of [-1, 1]) b.box(x, 1.4, s * 0.9 - 0.03, x + 0.8, 2.2, s * 0.9 + 0.03, C.sky);
+  for (const x of [-5.0, -2.4]) for (const s of [-1, 1]) {
+    b.push(new M4().makeTranslation(x, 0.5, s * 0.95).multiply(new M4().makeRotationX(Math.PI / 2)));
+    b.cyl(0, 0, -0.1, 0.1, 0.42, C.dark, 10); b.pop();
+  }
+  return {};
+});
+
+// A friendly long-necked dinosaur, about 10 units long (head along +x).
+def('dinosaur', (b, rng) => {
+  const col = pick(rng, [C.lime, C.green, C.teal, C.purple, C.orange, '#e86f9a']);
+  const spot = tint(col, -0.28);
+  b.inkGroup();
+  b.sph(0, 2.6, 0, 2.6, col, 1.8, 1.6, 16, 12);
+  const neck = [[1.6, 3.1, 0, 0.75], [3.0, 4.5, 0, 0.6], [3.8, 6.2, 0, 0.5], [4.5, 7.4, 0, 0.45]];
+  const tail = [[-2.0, 2.8, 0, 0.7], [-3.8, 2.3, 0, 0.5], [-5.3, 1.5, 0.2, 0.35], [-6.5, 0.9, 0.5, 0.2]];
+  for (const ch of [neck, tail]) for (let i = 1; i < ch.length; i++) b.tube(ch[i - 1].slice(0, 3), ch[i].slice(0, 3), ch[i - 1][3], col, 10, ch[i][3]);
+  for (const ch of [neck, tail]) for (let i = 1; i < ch.length - 1; i++) b.sph(ch[i][0], ch[i][1], ch[i][2], ch[i][3], col, ch[i][3], ch[i][3], 10, 8);
+  b.sph(4.75, 7.6, 0, 0.9, col, 0.7, 0.7);
+  b.inkGroup(false);
+  for (const [x, z] of [[1.4, 0.9], [1.4, -0.9], [-1.4, 0.9], [-1.4, -0.9]]) { b.cyl(x, z, 0, 2.2, 0.48, col, 10); b.cyl(x, z, 0, 0.3, 0.55, spot, 10); }
+  for (const [d, a] of [[[0.2, 1, 0.5], 0.3], [[-0.5, 0.9, 0.6], 0.22], [[0.6, 0.8, -0.4], 0.25], [[-0.2, 0.9, -0.7], 0.2]]) b.patch(0, 2.6, 0, [2.6, 1.8, 1.6], d, a, spot, 10);
+  for (let i = 0; i < 5; i++) { const x = 1.2 - i * 0.9; b.cone(x, 0, 4.2 - Math.abs(x) * 0.15, 4.9 - Math.abs(x) * 0.15, 0.32, 0.02, C.orange, 6); }
+  for (const s of [-1, 1]) { b.sph(5.05, 7.85, s * 0.45, 0.17, C.white, 0.17, 0.1); b.sph(5.12, 7.85, s * 0.52, 0.09, C.ink, 0.09, 0.05); b.sph(5.15, 7.45, s * 0.5, 0.13, C.rose, 0.13, 0.05); }
+  b.at(5.5, 7.4, 0, Math.PI / 2); b.arc(0, 0, 0, 0.3, 0.05, C.ink, 1.8); b.pop();
+  return { face: true };
+});
+
+// A country's flag on a tall pole, flying over its capital (o.cols: three stripes).
+def('countryFlag', (b, rng, o) => {
+  const cols = o.cols || [C.red, C.white, C.blue];
+  b.tube([0, 0, 0], [0, 7.5, 0], 0.11, C.greyL, 6);
+  b.sph(0, 7.6, 0, 0.22, C.yellow);
+  for (let i = 0; i < 3; i++) b.box(0.1, 6.9 - (i + 1) * 0.6, -0.05, 3.2, 6.9 - i * 0.6, 0.05, cols[i]);
+  return {};
+});
 
 // A hot-air balloon, about 8 units tall from the basket up.
 def('balloon', (b, rng) => {

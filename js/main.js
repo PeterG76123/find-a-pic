@@ -278,7 +278,7 @@ function buildIntro(resuming) {
   $('introTitle').textContent = journey ? stageName(journey.stage) : lv.name;
   const sets = lv.targets.length;
   $('introSub').textContent = resuming ? `You've found ${game.found} of ${game.total}. Keep going!`
-    : journey ? `Stage ${journey.stage + 1} of the Zoom journey. Find ${lv.perType} of each: ${game.total} things in all.`
+    : journey ? `Stage ${journey.stage + 1} of the Zoom journey. Find these first. Finish a set and the next one takes its place: ${sets} sets, ${game.total} things in all.`
       : `Find these first. Finish a set and the next one takes its place: ${sets} sets, ${game.total} things in all.`;
   $('introTargets').classList.toggle('five', game.lineup.length === 5);
   $('btnStart').textContent = resuming ? 'Continue' : 'Start';
@@ -521,12 +521,20 @@ function pause() {
 // ------------------------------------------------------------------ the Zoom journey
 // Stage after stage, each one inside the last: the galaxy, then one of its planets (more to
 // come). Each stage has its own time and stars; progress is saved stage by stage.
+// A zoom stage's best time, if it was set on the stage as it is now (the stages were made
+// much bigger in version 2, so older times don't count).
+function zoomBest(st) {
+  const b = store.get('best.' + st.id, null);
+  return b && (b.v || 1) >= st.version ? b : null;
+}
+const levelTotal = (lv) => lv.targets.reduce((n, t) => n + (typeof lv.perType === 'number' ? lv.perType : lv.perType[t]), 0);
+
 function buildZoomMenu() {
   const save = store.get(ZSAVE, null);
   const list = $('zoomStages');
   list.innerHTML = '';
   ZOOM_STAGES.forEach((st, i) => {
-    const best = store.get('best.' + st.id, null);
+    const best = zoomBest(st);
     const li = document.createElement('li');
     const here = save && save.stage === i;
     li.className = here ? 'here' : '';
@@ -542,7 +550,8 @@ function buildZoomMenu() {
   btns.innerHTML = '';
   if (save) {
     const n = save.found?.length || 0;
-    btns.append(mkBtn(`Continue: ${ZOOM_STAGES[save.stage]?.short || 'Galaxy'} (${n}/25)`, 'big go', () => startJourney(store.get(ZSAVE, null))));
+    const st = ZOOM_STAGES[save.stage] || ZOOM_STAGES[0];
+    btns.append(mkBtn(`Continue: ${st.short} (${save.v === st.version ? n : Object.values(save.byType || {}).reduce((a, b) => a + b, 0)}/${levelTotal(st)})`, 'big go', () => startJourney(store.get(ZSAVE, null))));
     btns.append(mkBtn('New journey', '', () => { store.del(ZSAVE); startJourney(null); }));
   } else {
     btns.append(mkBtn('Start the journey', 'big go', () => startJourney(null)));
@@ -561,8 +570,8 @@ function stageDone() {
   setState('done');
   const lv = game.level, time = game.elapsed, stars = starsFor(time, lv);
   journey.results[journey.stage] = { time, stars, mistakes: game.mistakes, hints: HINTS + (game.adHints || 0) - game.hintsLeft };
-  const prev = store.get('best.' + lv.id, null);
-  if (!prev || time < prev.time) store.set('best.' + lv.id, { time, stars });
+  const prev = zoomBest(lv);
+  if (!prev || time < prev.time) store.set('best.' + lv.id, { time, stars, v: lv.version });
   const next = ZOOM_STAGES[journey.stage + 1];
   const banner = $('stageBanner');
   $('sbTitle').textContent = `${stageName(journey.stage)}: all found!`;

@@ -106,12 +106,13 @@ export function auditZoom(fap, seeds = [1, 42, 7]) {
       let hidden = 0;
       for (const t of sc.targets) {
         const sz = Math.max(t.box[2] - t.box[0], t.box[3] - t.box[1]);
-        v.z = Math.min(30, 120 / sz); v.cx = (t.box[0] + t.box[2]) / 2; v.cy = (t.box[1] + t.box[3]) / 2;
+        v.z = Math.min(v.zMax, 120 / sz); v.cx = (t.box[0] + t.box[2]) / 2; v.cy = (t.box[1] + t.box[3]) / 2;
         v.render();
         const [sx, sy] = v.toScreen(v.cx, v.cy);
         if (!v.gl.pick(sx * v.dpr, sy * v.dpr, 70 * v.dpr, (id) => id >= t.base && id < t.base + 64)) hidden++;
       }
-      out.push(`${st.id} seed ${seed}: ${sc.targets.length}/25 placed, ${hidden} not visible, built in ${ms} ms`);
+      const need = st.targets.reduce((n, t) => n + (typeof st.perType === 'number' ? st.perType : st.perType[t]), 0);
+      out.push(`${st.id} seed ${seed}: ${sc.targets.length}/${need} placed, ${hidden} not visible, built in ${ms} ms`);
     }
   });
   v.fit();

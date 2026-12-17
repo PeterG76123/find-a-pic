@@ -61,7 +61,86 @@ export const SPACE_TARGETS = {
   ufo: { label: 'Flying saucers', icon: { rot: 0.4 } },
   satellite: { label: 'Satellites', icon: { rot: 0.5 } },
   alien: { label: 'Aliens', icon: { rot: 0.785 } },
+  rover: { label: 'Moon buggies', icon: { rot: 0.6 } },
+  robot: { label: 'Robots', icon: { rot: 0.6 } },
+  spaceDog: { label: 'Space dogs', icon: { rot: 0.9 } },
 };
+
+// A six-wheeled moon buggy, about 6 units long (front along +x), standing on +y.
+def('rover', (b, rng) => {
+  const body = pick(rng, [C.orange, C.red, C.white, C.yellow, C.teal, C.lime]);
+  const trim = body === C.white ? C.red : C.white;
+  b.box(-2.6, 0.9, -1.3, 2.4, 1.7, 1.3, body);
+  b.box(-2.7, 0.75, -1.35, 2.5, 0.95, 1.35, C.greyD);
+  b.profile('roverNose', [2.4, 0.9, 3.1, 1.0, 2.9, 1.6, 2.4, 1.7], -1.2, 1.2, body);
+  b.box(-1.9, 1.7, -1.0, 0.4, 2.7, 1.0, trim);
+  b.box(-1.75, 1.95, -1.02, 0.25, 2.5, 1.02, C.sky);
+  b.box(0.6, 1.7, -0.9, 0.75, 2.4, 0.9, C.greyD); // a little windscreen frame
+  for (const x of [-1.9, 0, 1.9]) for (const s of [-1, 1]) {
+    b.push(new M4().makeTranslation(x, 0.72, s * 1.55).multiply(new M4().makeRotationX(Math.PI / 2)));
+    b.cyl(0, 0, -0.35, 0.35, 0.72, C.dark, 14);
+    b.cyl(0, 0, s > 0 ? 0.34 : -0.38, s > 0 ? 0.38 : -0.34, 0.36, C.greyL, 10);
+    b.pop();
+  }
+  b.tube([-2.2, 1.7, 0.8], [-2.2, 4.1, 0.8], 0.07, C.greyD, 6);
+  b.box(-2.2, 3.4, 0.76, -1.1, 4.1, 0.84, pick(rng, [C.yellow, C.pink, C.blue, C.lime]));
+  for (const s of [-1, 1]) b.sph(3.0, 1.3, s * 0.65, 0.22, C.butter, 0.12, 0.22);
+  return {};
+});
+
+// A friendly little robot, about 5 units tall, waving.
+def('robot', (b, rng) => {
+  const col = pick(rng, [C.metal, C.sky, C.mint, C.butter, C.rose, C.lilac]);
+  const acc = pick(rng, [C.red, C.orange, C.blue, C.teal, C.purple]);
+  for (const s of [-1, 1]) { b.box(s * 0.75 - 0.3, 0, -0.35, s * 0.75 + 0.3, 1.3, 0.35, tint(col, -0.25)); b.box(s * 0.75 - 0.42, 0, -0.5, s * 0.75 + 0.42, 0.35, 0.55, acc); }
+  b.box(-1.25, 1.2, -0.8, 1.25, 3.0, 0.8, col);
+  b.box(-0.7, 1.6, 0.78, 0.7, 2.6, 0.84, C.greyD);
+  b.sph(-0.35, 2.3, 0.86, 0.14, C.red); b.sph(0, 2.3, 0.86, 0.14, C.yellow); b.sph(0.35, 2.3, 0.86, 0.14, C.lime);
+  b.box(-0.45, 1.8, 0.85, 0.45, 1.95, 0.88, C.sky);
+  // arms: one up waving, claws at the ends
+  b.tube([1.25, 2.7, 0], [2.1, 3.7, 0], 0.18, C.greyD, 6); b.ring(2.2, 3.85, 0, 0.32, 0.1, acc, 10);
+  b.tube([-1.25, 2.7, 0], [-1.9, 1.7, 0.2], 0.18, C.greyD, 6); b.ring(-1.95, 1.55, 0.2, 0.32, 0.1, acc, 10);
+  b.box(-0.2, 3.0, -0.2, 0.2, 3.3, 0.2, C.greyD);
+  b.box(-1.0, 3.3, -0.75, 1.0, 4.75, 0.75, col);
+  for (const s of [-1, 1]) {
+    b.tube([s * 1.0, 4.05, 0], [s * 1.3, 4.05, 0], 0.3, acc, 10);
+    b.sph(s * 0.42, 4.1, 0.76, 0.27, C.white, 0.27, 0.1); b.sph(s * 0.42, 4.1, 0.84, 0.13, C.ink, 0.13, 0.06);
+  }
+  b.box(-0.45, 3.6, 0.74, 0.45, 3.72, 0.8, C.ink);
+  b.tube([0, 4.75, 0], [0, 5.5, 0], 0.06, C.greyD, 6);
+  b.sph(0, 5.6, 0, 0.22, acc);
+  return { face: true };
+});
+
+// A dog in a space suit with a round glass bubble helmet, about 5 units long.
+def('spaceDog', (b, rng) => {
+  const fur = pick(rng, [C.tan, C.brown, '#f3e2c4', C.wood, '#c98a5a', C.cream]);
+  const suit = pick(rng, [C.white, C.orange, C.sky, C.red, C.lime]);
+  const ear = tint(fur, -0.3);
+  b.capsule([-1.3, 1.6, 0], [1.1, 1.7, 0], 0.95, suit);
+  b.box(-1.0, 2.35, -0.7, 0.4, 2.95, 0.7, pick(rng, [C.greyL, C.red, C.blue]));
+  for (const [x, s] of [[-1.3, -1], [-1.3, 1], [1.0, -1], [1.0, 1]]) { b.capsule([x, 1.3, s * 0.5], [x + 0.1, 0.3, s * 0.55], 0.3, suit); b.sph(x + 0.15, 0.22, s * 0.55, 0.34, fur, 0.3, 0.3); }
+  b.capsule([-2.2, 1.9, 0], [-3.0, 2.9, 0], 0.2, fur);
+  // the head, looking out of the front
+  b.inkGroup();
+  b.sph(2.0, 2.75, 0, 0.95, fur, 0.9, 0.9);
+  b.sph(2.85, 2.55, 0, 0.55, fur, 0.42, 0.48);
+  b.inkGroup(false);
+  b.sph(3.35, 2.68, 0, 0.18, C.ink);
+  for (const s of [-1, 1]) {
+    b.sph(2.65, 3.05, s * 0.45, 0.14, C.ink); b.sph(2.75, 3.1, s * 0.5, 0.05, C.white);
+    b.capsule([1.7, 3.35, s * 0.6], [1.6, 2.5, s * 1.0], 0.22, ear);
+  }
+  b.capsule([3.0, 2.25, 0.1], [3.1, 1.95, 0.15], 0.12, C.pink);
+  // space goggles pushed up on its head, and a little antenna
+  b.tube([2.0, 3.55, -0.75], [2.0, 3.55, 0.75], 0.16, C.greyD, 8);
+  for (const z of [-0.4, 0.4]) { b.ring(2.35, 3.5, z, 0.25, 0.08, C.greyD, 10); b.sph(2.4, 3.5, z, 0.2, C.sky, 0.08, 0.2); }
+  b.tube([1.7, 3.6, 0], [1.4, 4.5, 0], 0.06, C.greyD, 6);
+  b.sph(1.38, 4.6, 0, 0.22, C.red);
+  b.ring(1.45, 2.6, 0, 0.9, 0.16, pick(rng, [C.greyL, C.yellow, C.metal]), 16);
+  b.parts[b.parts.length - 1].m.multiply(new M4().makeRotationY(Math.PI / 2));
+  return { face: true };
+});
 
 // A cartoon rocket, about 10 units from flame tip to nose, standing on +y.
 def('rocket', (b, rng) => {
@@ -184,7 +263,7 @@ def('alien', (b, rng) => {
 // A sun (o.r), often with a smiling face on its front (+z) and a burst of rays behind.
 def('sun', (b, rng, o) => {
   const r = o.r || 14;
-  const [col, ray] = pick(rng, [[C.yellow, C.orange], [C.orange, C.yellow], ['#ffd76a', '#ff9d5c'], ['#ffe9a3', '#ffc861']]);
+  const [col, ray] = o.cols || pick(rng, [[C.yellow, C.orange], [C.orange, C.yellow], ['#ffd76a', '#ff9d5c'], ['#ffe9a3', '#ffc861']]);
   b.ball(0, 0, 0, r, col, 40, 26);
   b.shape('sunRays' + (o.pts || 14), starPts(o.pts || 14, 0.78), 0, 0, r * 1.42, r * 1.42, -0.3, 0.3, ray);
   if (o.face !== false) {
@@ -218,6 +297,7 @@ def('planet', (b, rng, o) => {
     const [base, spot] = {
       rocky: pick(rng, [[C.tan, C.wood], [C.peach, C.brown], ['#c9a98a', '#9a7656'], [C.rose, '#c78a8a']]),
       ice: [SPACE.ice, C.white], lava: [SPACE.lava, C.orange], moon: [C.greyL, C.grey],
+      jungle: pick(rng, [[C.lime, C.green], ['#7fd36a', C.teal], [C.mint, C.leafD]]),
     }[kind] || [C.greyL, C.grey];
     b.ball(0, 0, 0, r, base, seg, Math.round(seg * 0.65));
     const n = kind === 'lava' ? 7 : 5 + Math.floor(rng() * 4);
@@ -231,7 +311,7 @@ def('planet', (b, rng, o) => {
 
 // A lumpy space rock (o.r).
 def('asteroid', (b, rng, o) => {
-  const r = o.r || 1.5, col = pick(rng, [SPACE.rock, C.grey, C.tan, '#b9a58f', '#9c94a8']);
+  const r = o.r || 1.5, col = o.col || pick(rng, [SPACE.rock, C.grey, C.tan, '#b9a58f', '#9c94a8']);
   const R = [r * rr(rng, 0.85, 1.2), r * rr(rng, 0.7, 1.0), r * rr(rng, 0.85, 1.15)];
   b.inkGroup();
   b.sph(0, 0, 0, R[0], col, R[1], R[2], 10, 8);
