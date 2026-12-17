@@ -417,28 +417,31 @@ view.onTap = (sx, sy) => {
   const [px, py] = view.toWorld(sx, sy);
   if (px < 0 || py < 0 || px > game.scene.W || py > game.scene.H) return;
   const t = view.pickTarget(sx, sy);
-  if (t && !onList(t.type)) { // one of a later set: no penalty, but it doesn't count yet
-    sfx.click();
-    toast(`${TARGET_INFO[t.type].label}? Not on your list yet!`);
-    return;
-  }
   if (t) {
+    // anything to find counts, even from a set that isn't on the list yet: it flies to the
+    // total instead of a counter, and that set starts with it already found
+    const listed = onList(t.type);
     t.found = true;
     game.found++;
     game.counts[t.type]++;
     view.addPop(t);
     if (view.hint && view.hint.t === t) view.hint = null;
     // The object lifts out of the picture and flies down into its counter.
-    const chip = chipOf(t.type);
+    const chip = listed ? chipOf(t.type) : $('totalPill');
     const r = chip.getBoundingClientRect();
     const done = game.found >= game.total;
     const setDone = game.counts[t.type] === game.need[t.type];
-    view.flyAway(t, r.left + r.width * 0.36, r.top + r.height * 0.45, () => {
+    view.flyAway(t, r.left + r.width * (listed ? 0.36 : 0.5), r.top + r.height * (listed ? 0.45 : 0.5), () => {
       game.shown[t.type]++;
       game.shownTotal++;
       chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump');
       updateHud();
-      if (setDone) {
+      if (!listed && !setDone && !done) toast(`${TARGET_INFO[t.type].label}: ${game.shown[t.type]} of ${game.need[t.type]} found early!`, 1500);
+      if (setDone && !listed) {
+        // a whole set found before it came up: it never needs to come up at all
+        view.fireworks(r.left + r.width / 2, r.bottom + 30);
+        if (!done) { sfx.set(); toast(`All ${TARGET_INFO[t.type].label.toLowerCase()} found!`, 1500); if (journey) setTimeout(checkUnlock, 1700); }
+      } else if (setDone) {
         // celebrate, then the next set takes this one's place (play carries on throughout)
         const cr = chip.getBoundingClientRect();
         view.fireworks(cr.left + cr.width / 2, cr.top);
