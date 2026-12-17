@@ -118,3 +118,32 @@ export function auditZoom(fap, seeds = [1, 42, 7], ids = null) {
   v.fit();
   return out.join('\n');
 }
+
+// Zoom journey: a contact sheet of every stage's home (the thing the next stage is inside),
+// close up, on a few seeds, so nothing covering it can hide. Draws into a canvas over the
+// page; call A.homeSheet(fap) then look at the screen; A.homeSheet(null) removes it.
+export function homeSheet(fap, seeds = [1, 42, 7], ids = null, T = 150) {
+  document.getElementById('homeSheet')?.remove();
+  if (!fap) return 'removed';
+  const stages = fap.zoom.all.filter((st) => (!ids || ids.includes(st.id)) && st.id !== 'zoom-quantum');
+  const cv = document.createElement('canvas');
+  cv.id = 'homeSheet';
+  cv.width = seeds.length * T; cv.height = stages.length * T;
+  Object.assign(cv.style, { position: 'fixed', left: '0', top: '0', zIndex: 99, width: cv.width / devicePixelRatio * 1.0 + 'px', background: '#222' });
+  const c = cv.getContext('2d');
+  c.font = '11px sans-serif'; c.fillStyle = '#fff';
+  const out = [];
+  stages.forEach((st, row) => seeds.forEach((seed, col) => {
+    fap.zoom.buildDef(st, seed);
+    const sc = fap.view.scene, h = sc.home;
+    if (!h) return;
+    const u = sc.pic.u0 + h.u, v = sc.pic.v0 + h.v, R = h.r * 1.5;
+    const img = fap.view.gl.snapshot(u - R, u + R, v - R, v + R, T, T, { sky: sc.sky ?? 0x222222, ink: 1 });
+    c.drawImage(img, col * T, row * T, T, T);
+    c.strokeStyle = '#ffd23f'; c.beginPath(); c.arc(col * T + T / 2, row * T + T / 2, T / 2 / 1.5, 0, Math.PI * 2); c.stroke();
+    c.fillText(`${st.short} ${seed}`, col * T + 3, row * T + 12);
+    out.push(`${st.short} ${seed}`);
+  }));
+  document.body.appendChild(cv);
+  return out.join(', ');
+}

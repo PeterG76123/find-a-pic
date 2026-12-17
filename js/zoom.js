@@ -317,9 +317,20 @@ function buildGalaxy(gl, seed) {
     st.space.add(0, 0, 0, cr * 0.4);
   }
 
+  // ------------------------------------------------------------ the home planet
+  // Its continents and countries match stage 2. Nothing may cover it, so the dive shows it
+  // clearly: it claims its space and a no-go circle the moment its spot is chosen.
+  let home = null;
+  const placeHome = (pc) => {
+    home = { c: pc, r: RP };
+    const b = new B();
+    drawGlobe(b, plan, RP, pc.x, pc.y, pc.z);
+    st.raw(b);
+    st.space.add(pc.x, pc.y, pc.z, RP * 1.3);
+    st.noGo.push([projU(pc.x, pc.y, pc.z), projV(pc.x, pc.y, pc.z), RP * 1.9]);
+  };
   // ------------------------------------------------------------ solar systems
   // A sun with planets on flat orbits, as big as fits in section i.
-  let home = null;
   const system = (i, o = {}) => {
     for (let t = 0; t < 30; t++) {
       const p = P(i, 30);
@@ -336,11 +347,16 @@ function buildGalaxy(gl, seed) {
         const step = pr0 + rr(lay, 6, 11);
         if (!fits(ri + step + pr0)) break;
         ri += step;
-        const phi = lay() * TAU, pc = c.clone().add(new V3(Math.cos(phi) * ri, 0, Math.sin(phi) * ri));
+        let phi = lay() * TAU, pc = c.clone().add(new V3(Math.cos(phi) * ri, 0, Math.sin(phi) * ri));
         if (o.home && n === 1) {
+          // the home planet takes a spot on its orbit where nothing is in the way, and keeps it
+          for (let t = 0; t < 24; t++) {
+            const a = phi + t * TAU / 24, q = c.clone().add(new V3(Math.cos(a) * ri, 0, Math.sin(a) * ri));
+            if (!st.space.hits(q.x, q.y, q.z, RP * 1.2) && st.clearAt(projU(q.x, q.y, q.z), projV(q.x, q.y, q.z), RP * 1.6)) { phi = a; pc = q; break; }
+          }
+          placeHome(pc);
           const gap = (RP * 2.0) / ri;
           loopArc(ob, c.x, c.y, c.z, ri, 0.32, SPACE.orbit, phi + gap, TAU - 2 * gap);
-          home = { c: pc, r: RP };
         } else {
           loop(ob, c.x, c.y, c.z, ri, 0.32, SPACE.orbit);
           const kind = pick(lay, o.kinds || ['rocky', 'gas', 'ringed', 'ice', 'lava', 'candy', 'moon', 'rocky', 'gas', 'jungle']);
@@ -441,15 +457,8 @@ function buildGalaxy(gl, seed) {
     scatter(q, 'junk', 4, (p) => [tumble(p), {}], { k: 0.5 });
   }
   // ------------------------------------------------------------ the home planet
-  // Its continents and countries match stage 2. Nothing may cover it, so the dive shows it clearly.
-  if (!home) home = { c: atUVy(S[1].box[0] + 60, S[1].box[1] + 40, 50), r: RP };
-  {
-    const b = new B();
-    drawGlobe(b, plan, RP, home.c.x, home.c.y, home.c.z);
-    st.raw(b);
-    st.space.add(home.c.x, home.c.y, home.c.z, RP * 1.3);
-    st.noGo.push([projU(home.c.x, home.c.y, home.c.z), projV(home.c.x, home.c.y, home.c.z), RP * 1.9]);
-  }
+  // (placed by its system as soon as its spot is chosen; this is only a fallback)
+  if (!home) placeHome(atUVy(S[1].box[0] + 60, S[1].box[1] + 40, 50));
 
   // ------------------------------------------------------------ stars
   stars(st, lay, 2600, 170, (u, v) => atUVy(u, v, rr(lay, 0.6, 140)));
@@ -556,7 +565,7 @@ function buildPlanet(gl, seed) {
   drawGlobe(b, plan, RG);
   st.raw(b);
 
-  const visDir = (minDot = 0.04) => { for (let t = 0; t < 50; t++) { const d = randDir(lay); if (d.dot(VIEW) > minDot) return d; } return VIEW.clone(); };
+  let visDir = (minDot = 0.04) => { for (let t = 0; t < 50; t++) { const d = randDir(lay); if (d.dot(VIEW) > minDot) return d; } return VIEW.clone(); };
   const zone = (d, m = 0) => { const k = biomeAt(plan, d, m); return k === 'sea' && d.y > 0.82 ? 'coldSea' : k; };
   const ground = (d) => RG * lift(biomeAt(plan, d), RG) - 0.25;
   const near = (d, ang, test) => { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, t = new V3().crossVectors(d, Math.abs(d.y) < 0.9 ? YV : RIGHT).normalize(); const q = new Q().setFromAxisAngle(d, a); if (test(d.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t.applyQuaternion(q), Math.sin(ang)).normalize())) return true; } return false; };
@@ -623,10 +632,14 @@ function buildPlanet(gl, seed) {
     }
   };
   fillSurface(8000, SURFACE);
-  // clouds, planes and birds in the sky
+  // clouds, planes and birds in the sky, never over the home country (the way on)
+  const hc0 = homeCountry(plan), hAng = hc0.caps.reduce((m, cp) => Math.max(m, Math.min(0.5, hc0.d.angleTo(cp.d) + cp.a)), 0.1) + 0.04;
+  const visDir0 = visDir;
+  visDir = (minDot) => { for (let t = 0; t < 30; t++) { const d = visDir0(minDot); if (d.angleTo(hc0.d) > hAng) return d; } return visDir0(minDot); };
   for (let i = 0, n = 0; i < 500 && n < 56; i++) { const d = visDir(0.08); if (st.put('cloud', at(d, RG + rr(lay, 8, 16), 1, 0.01), { r: rr(lay, 3.5, 7) * SCF }, { k: 0.5 })) n++; }
   for (let i = 0, n = 0; i < 150 && n < 10; i++) { const d = visDir(0.1); if (st.put('airplane', at(d, RG + rr(lay, 6, 11)), {}, { k: 0.5 })) n++; }
   for (let i = 0, n = 0; i < 150 && n < 20; i++) { const d = visDir(0.1); if (st.put('birds', at(d, RG + rr(lay, 3, 7), SCF, 0.01), {}, { k: 0.4 })) n++; }
+  visDir = visDir0;
 
   // ------------------------------------------------------------ space round the planet
   {
@@ -682,13 +695,13 @@ function buildPlanet(gl, seed) {
 
 // ================================================================= the journey
 const GALAXY = {
-  id: 'zoom-galaxy', version: 2, name: 'The Galaxy', short: 'Galaxy',
+  id: 'zoom-galaxy', version: 3, bestFrom: 2, name: 'The Galaxy', short: 'Galaxy',
   blurb: 'A spiral galaxy in 16 sections: suns, planets, comets, a space port and a black hole.',
   targets: GAL_TYPES, perType: Object.fromEntries(GAL_SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(SPACE.sky.slice(1), 16),
   build: buildGalaxy,
 };
 const PLANET = {
-  id: 'zoom-planet', version: 2, name: 'The Planet', short: 'Planet',
+  id: 'zoom-planet', version: 3, bestFrom: 2, name: 'The Planet', short: 'Planet',
   blurb: 'A whole round world cut into countries: seas, islands, mountains, volcanoes, towns and ice.',
   targets: PLANET_TYPES, perType: Object.fromEntries(PLANET_SETS), active: 3, stars: [25 * 60, 45 * 60], sky: parseInt(SPACE.sky.slice(1), 16),
   build: buildPlanet, title: (seed) => `Planet ${planetName(seed)}`,

@@ -222,6 +222,13 @@ Check after any change to a zoom stage:
     coordinates, scaled up for each level, so the coast, borders, rivers, roads and region
     colours are the same.
   - The other dives cross-fade from the home thing into the next picture.
+- [ ] **Nothing covers a home** (the thing the next stage is inside): no moon, planet, cloud or
+  ship in front of it.
+  - The galaxy's home planet claims its space and a no-go circle the moment its spot is chosen
+    (`placeHome`, `st.clearAt`).
+  - The planet's and maps' clouds keep off the home.
+  - Check with `A.homeSheet(fap, [seeds…])`: it draws a close-up of every stage's home on
+    each seed, side by side. Then `A.homeSheet(null)`.
 - [ ] **Zooming out** lands back on the home thing at the size it was shown, then pulls back
   to the whole picture.
 - [ ] **Free travel:**

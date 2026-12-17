@@ -469,8 +469,11 @@ export function buildMap(gl, seed, L, spec) {
     scatterFill(env, s, n, [['treeRound', 3], ['treePine', 2], ['house', 1.2], ['sheep', 0.6], ['flowers', 1], ['farm', 0.4]]);
   }
   // clouds drift over the map (not over the things to find)
+  const [hu0, hv0] = toPic(L === 0 ? plan.centres.state : L === 1 ? plan.centres.county : plan.centres.parish);
+  const homeR0 = (L < 2 ? plan.regionR[L + 1] : plan.regionR[3] * 0.55) * tr.k;
   if (L < 2) for (let t = 0, k = 0; t < 200 && k < (L ? 14 : 22); t++) {
     const u = rr(lay, -PW / 2, PW / 2), v = rr(lay, -PH / 2, PH / 2);
+    if (Math.hypot(u - hu0, v - hv0) < homeR0 + 40) continue; // not over the way on
     if (put('cloud', T(ground(u, v, TOP + 22)).multiply(MBB).multiply(RZ(rr(lay, -0.15, 0.15))), { r: rr(lay, 4, 7) * F[L] * 0.8 }, { k: 0.45, solid: false })) k++;
   }
 

@@ -543,7 +543,7 @@ function pause() {
 // much bigger in version 2, so older times don't count).
 function zoomBest(st) {
   const b = store.get('best.' + st.id, null);
-  return b && (b.v || 1) >= st.version ? b : null;
+  return b && (b.v || 1) >= (st.bestFrom ?? st.version) ? b : null;
 }
 const levelTotal = (lv) => lv.targets.reduce((n, t) => n + (typeof lv.perType === 'number' ? lv.perType : lv.perType[t]), 0);
 const foundIn = (st, i) => (st?.done ? levelTotal(ZOOM_STAGES[i]) : st?.v === ZOOM_STAGES[i].version ? st.found?.length || 0 : Object.values(st?.byType || {}).reduce((a, b) => a + b, 0));

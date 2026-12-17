@@ -100,6 +100,7 @@ export class Stage {
     this.planets = []; // planets and moons: {c, r}
     this.craft = []; // ships and stations: {c, r}
     this.est = new Map(); // rough size of each model (by name and size), to skip ones that cannot fit
+    this.placed = []; // picture boxes of everything put so far (to find a clear spot for a home)
   }
   // Builds a model under transform M and adds it if it fits. opt: k (sphere size from the
   // bounding box), solid (false: overlaps allowed), avoid (picture boxes to keep clear).
@@ -125,6 +126,7 @@ export class Stage {
     if (opt.sec !== undefined && !this.inSec(pb, opt.sec)) return null;
     this.w.append(baked);
     if (opt.solid !== false) this.space.add(c.x, c.y, c.z, r);
+    this.placed.push(pb);
     return { c, r, pb };
   }
   // True if picture box pb lies inside section i (its corners and middle are all in it).
@@ -133,6 +135,8 @@ export class Stage {
     const [u0, v0, u1, v1] = pb;
     return [[u0, v0], [u1, v0], [u0, v1], [u1, v1], [(u0 + u1) / 2, (v0 + v1) / 2]].every(([u, v]) => { const s = this.sec(u, v); return s.i === i && s.edge >= m; });
   }
+  // True if nothing put so far overlaps the picture circle (u, v, r) (absolute coords).
+  clearAt(u, v, r) { return !this.placed.some((b) => Math.hypot(Math.max(b[0] - u, 0, u - b[2]), Math.max(b[1] - v, 0, v - b[3])) < r); }
   // Adds a hand-built group of solids (b) at the origin, with no checks.
   raw(b) { this.w.putBuilt(b, { solids: [] }, 0, 0, 0, 0, { noSolid: true, force: true }); }
 
