@@ -749,6 +749,35 @@ function showJourneyDone() {
   show('s-zdone');
 }
 
+// ------------------------------------------------------------------ moving progress
+// Saves live in one browser. To play somewhere else (an in-app browser to the installed app),
+// all progress goes into one code to copy, and is loaded from it on the other side.
+const MOVE_SKIP = /^fap\.(thumb\.|ghToken|editor)/;
+function copyProgress() {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('fap.') && !MOVE_SKIP.test(k)) data[k] = localStorage.getItem(k); }
+  const code = 'FAP1:' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  const ta = $('moveCode');
+  ta.value = code;
+  ta.focus(); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* not allowed */ }
+  if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => { $('moveNote').textContent = 'Copied! Now open the game where you want to play, tap Move my progress, paste it in the box and tap Load.'; }).catch(() => {});
+  $('moveNote').textContent = ok ? 'Copied! Now open the game where you want to play, tap Move my progress, paste it in the box and tap Load.' : 'Press and hold the code, choose Select all, then Copy.';
+}
+function pasteProgress() {
+  const code = $('moveCode').value.trim();
+  if (!code.startsWith('FAP1:')) { $('moveNote').textContent = 'That doesn\'t look like a progress code. Copy it again and paste the whole thing.'; return; }
+  let data;
+  try { data = JSON.parse(decodeURIComponent(escape(atob(code.slice(5))))); } catch { $('moveNote').textContent = 'That code is broken or cut short. Copy it again.'; return; }
+  const n = Object.keys(data).length;
+  if (!confirm(`Load this progress (${n} saved items)? Progress on this device will be replaced.`)) return;
+  for (const k of Object.keys(localStorage)) if (k.startsWith('fap.') && !MOVE_SKIP.test(k)) localStorage.removeItem(k);
+  for (const [k, v] of Object.entries(data)) if (k.startsWith('fap.') && !MOVE_SKIP.test(k)) localStorage.setItem(k, v);
+  $('moveNote').textContent = 'Progress loaded!';
+  setTimeout(() => location.reload(), 900);
+}
+
 // ------------------------------------------------------------------ wiring
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
@@ -764,6 +793,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'howto': show('s-howto'); break;
     case 'editor': showEditorMenu(); break;
+    case 'move': $('moveCode').value = ''; $('moveNote').textContent = ''; show('s-move'); break;
+    case 'moveCopy': copyProgress(); break;
+    case 'movePaste': pasteProgress(); break;
     case 'zoom': buildZoomMenu(); show('s-zoom'); break;
     case 'zoomGo': startJourney(loadJourney()); break;
     case 'zoomNew': store.del(ZSAVE); startJourney(null); break;

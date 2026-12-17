@@ -1,6 +1,6 @@
 // Offline play: keeps every file of the game (and the level layouts) on the device, so it
 // runs with no connection. tools/stamp.mjs fills in VERSION and FILES on every deploy.
-const VERSION = '9d505f514ea0';
+const VERSION = 'f726f140e04c';
 const FILES = [
   "./index.html",
   "./css/style.css",
@@ -30,7 +30,7 @@ const FILES = [
   "./js/levels/school.js?v=8cd3c6619f",
   "./js/levels/shop.js?v=c03f0087be",
   "./js/levels/xmas.js?v=25281aa100",
-  "./js/main.js?v=62f14f28cf",
+  "./js/main.js?v=83a2641721",
   "./js/view.js?v=a97d20fbf1",
   "./js/world.js?v=7712a33e58",
   "./js/zoom-core.js?v=f310cc210a",

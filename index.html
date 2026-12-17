@@ -40,7 +40,7 @@
       "./js/levels/school.js": "./js/levels/school.js?v=8cd3c6619f",
       "./js/levels/shop.js": "./js/levels/shop.js?v=c03f0087be",
       "./js/levels/xmas.js": "./js/levels/xmas.js?v=25281aa100",
-      "./js/main.js": "./js/main.js?v=62f14f28cf",
+      "./js/main.js": "./js/main.js?v=83a2641721",
       "./js/view.js": "./js/view.js?v=a97d20fbf1",
       "./js/world.js": "./js/world.js?v=7712a33e58",
       "./js/zoom-core.js": "./js/zoom-core.js?v=f310cc210a",
@@ -127,6 +127,7 @@
       <button class="btn" data-act="howto">How to play</button>
       <button class="btn editbtn hidden" id="btnEditor" data-act="editor">✎ Level editor</button>
       <button class="btn ghost" data-act="sound" id="btnSoundTitle">Sound: On</button>
+      <button class="btn ghost" data-act="move">Move my progress</button>
     </div>
   </div>
 
@@ -234,6 +235,18 @@
     </div>
   </div>
 
+  <div id="s-move" class="screen hidden">
+    <div class="panel">
+      <h2>Move my progress</h2>
+      <p class="sub">To play somewhere else (like the installed app): copy your progress here, then paste it there.</p>
+      <button class="btn go" data-act="moveCopy">Copy my progress</button>
+      <textarea id="moveCode" class="edtext movecode" placeholder="Your progress code appears here, or paste one here"></textarea>
+      <button class="btn zoom" data-act="movePaste">Load the pasted progress</button>
+      <p class="sub" id="moveNote"></p>
+      <button class="btn ghost" data-act="back">Back</button>
+    </div>
+  </div>
+
   <div id="s-editor" class="screen hidden">
     <div class="panel wide">
       <h2>Level editor</h2>
@@ -278,6 +291,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=62f14f28cf"></script>
+  <script type="module" src="js/main.js?v=83a2641721"></script>
 </body>
 </html>
