@@ -14,11 +14,26 @@ import { planetPlan, homeCountry, COUNTRY_COLS } from '../zoom.js';
 import { CROP_KINDS, LAND_WATER } from './kit-maps.js';
 
 const SEA = '#57ace6';
-const SAND = '#f3e1a8';
+const SAND = '#fff6dc'; // the beaches and the border strips between regions
 // Map colours for regions (neighbours differ), and the faded colour of land outside the
 // region a picture is about.
 const REGION_COLS = ['#9fd67a', '#c9e07a', '#8fd6a0', '#f2c48f', '#dcc6ee', '#f4bcc8', '#f6e08a', '#b9e6a0', '#e6d39a'];
 const fade = (c) => tint(c, 0.5);
+const mix = (a, b, k) => { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k); return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1); };
+// Shades of one colour for the regions inside it (a country's states, a state's counties).
+const shades = (c) => [c, tint(c, 0.3), tint(c, -0.13), mix(c, '#f6d86a', 0.45), mix(c, '#8fd06a', 0.45), mix(c, '#f4a8bc', 0.4), mix(c, '#a8d8c0', 0.42), mix(c, '#d8c0f0', 0.42)];
+// Colours for points seeds (neighbours, found by testing the midpoints between them, differ).
+function colourRegions(rng, seeds, inside, pal) {
+  const nb = seeds.map(() => new Set());
+  for (let i = 0; i < seeds.length; i++) for (let j = i + 1; j < seeds.length; j++) {
+    const m = [(seeds[i][0] + seeds[j][0]) / 2, (seeds[i][1] + seeds[j][1]) / 2], k = nearest(seeds, m[0], m[1]);
+    if ((k === i || k === j) && inside(m[0], m[1])) { nb[i].add(j); nb[j].add(i); }
+  }
+  const cols = [];
+  const order = pal.slice(1).sort(() => rng() - 0.5);
+  seeds.forEach((_, i) => { const used = new Set([...nb[i]].map((j) => cols[j])); cols[i] = (i === 0 && !used.has(pal[0]) ? pal[0] : null) || order.find((c) => !used.has(c)) || pal[i % pal.length]; });
+  return cols;
+}
 
 // ================================================================= shapes
 // A star-shaped blob round (cx, cy): radius rx, ry times a wobble with coastline detail.
@@ -107,6 +122,7 @@ export function mapPlan(seed) {
   plan.homeState = hs;
   const themes = STATE_THEMES.slice().sort(() => rng() - 0.5);
   plan.stateTheme = plan.S.map((_, i) => themes[i % themes.length]);
+  plan.stateCol = colourRegions(rng, plan.S, (u, v) => inBlob(plan.coast, u, v), shades(plan.col));
   // counties inside the home state, and parishes inside the home county
   const sCand = [];
   const st = stS[hs];
@@ -118,6 +134,7 @@ export function mapPlan(seed) {
   stK.forEach((s, i) => { const d = Math.hypot(s.c[0] - st.c[0], s.c[1] - st.c[1]) - s.r * 0.5; if (d < hb) { hb = d; hk = i; } });
   plan.homeCounty = hk;
   plan.countyTheme = plan.K.map(() => pick(rng, SUB[plan.stateTheme[hs]]));
+  plan.countyCol = colourRegions(rng, plan.K, inState(hs), shades(plan.stateCol[hs]));
   const ck = stK[hk], kCand = [];
   for (let i = 0; i < 9000 && kCand.length < 4000; i++) { const u = ck.c[0] + rr(rng, -ck.mu, ck.mu), v = ck.c[1] + rr(rng, -ck.mv, ck.mv); if (inCounty(hk)(u, v)) kCand.push([u, v]); }
   plan.R = spread(rng, kCand, 9);
@@ -352,16 +369,13 @@ export function buildMap(gl, seed, L, spec) {
         plan.R.forEach((_, i) => regions.push([i, cell(kp, plan.R, i)]));
       }
     }
-    // neighbouring regions get different colours
-    const touch = new Map();
-    for (let k = 0; k < gs.length; k++) { const a = gs[k], r1 = k + 1 < gs.length ? gs[k + 1] : a, d1 = k + gw < gs.length ? gs[k + gw] : a; for (const c of [r1, d1]) if (c !== a) { (touch.get(a) || touch.set(a, new Set()).get(a)).add(c); (touch.get(c) || touch.set(c, new Set()).get(c)).add(a); } }
-    const PAL = REGION_COLS.slice().sort(() => lay() - 0.5);
-    for (const [s] of regions) { const used = new Set([...(touch.get(s) || [])].map((t) => cols.get(t))); cols.set(s, PAL.find((c) => !used.has(c)) || pick(lay, PAL)); }
-    const ownTop = L === 2 ? (s) => PARISH_GROUND[plan.parishTheme[s]] || '#9ad97a' : (s) => cols.get(s);
+    // region colours come from the plan, so a region keeps its colour in every picture
+    const colOf = (sec) => (L === 0 ? plan.stateCol[sec] : sec >= SEC_COUNTY ? fade(plan.countyCol[sec - SEC_COUNTY]) : sec >= SEC_STATE ? fade(plan.stateCol[sec - SEC_STATE]) : L === 1 ? plan.countyCol[sec] : PARISH_GROUND[plan.parishTheme[sec]] || '#9ad97a');
+    void cols; void pick;
     for (const [s, poly] of regions) {
       const p = pic(poly);
       if (p.length < 3) continue;
-      slabPic(b, inset(p, 2.2), TOP - 0.1, TOP, own(s) ? ownTop(s) : fade(cols.get(s)));
+      slabPic(b, inset(p, 2.2), TOP - 0.1, TOP, colOf(s));
     }
     st.raw(b);
   }
