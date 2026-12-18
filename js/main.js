@@ -178,13 +178,30 @@ function levelThumb(lv) {
 const layouts = new Map();
 const JOURNEY_SEED = 17; // the zoom stages' layouts were made from this seed
 export const editorOn = () => store.get('editor', false);
-async function ensureLayout(lv) {
-  if (layouts.has(lv.id)) return layouts.get(lv.id);
+// Nothing here may wait for ever: a slow connection or a stuck storage request falls back
+// (to the copy saved for offline play, or to building the picture from its code).
+const withTimeout = (p, ms, fallback = null) => Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
+const editedCopies = new WeakSet();
+async function ensureLayout(lv, publishedOnly = false) {
+  if (!publishedOnly && layouts.has(lv.id)) return layouts.get(lv.id);
   let L = null;
-  if (editorOn()) L = await getEdited(lv.id).catch(() => null); // the editor's own unpublished changes
-  if (!L && LAYOUT_URLS[lv.id]) L = await fetch(LAYOUT_URLS[lv.id], { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!publishedOnly && editorOn()) { // the editor's own unpublished changes
+    L = await withTimeout(getEdited(lv.id).catch(() => null), 4000);
+    if (L) editedCopies.add(L);
+  }
+  if (!L && LAYOUT_URLS[lv.id]) L = await fetchLayout(LAYOUT_URLS[lv.id]);
   layouts.set(lv.id, L);
   return L;
+}
+async function fetchLayout(url) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => ac?.abort(), 15000);
+  try {
+    const r = await fetch(url, { cache: 'no-cache', signal: ac?.signal });
+    if (r.ok) return await r.json();
+  } catch { /* offline, or too slow */ } finally { clearTimeout(timer); }
+  try { const r = await caches.match(url, { ignoreSearch: true }); if (r) return await r.json(); } catch { /* none saved */ }
+  return null;
 }
 function buildLevel(lv, seed) {
   const L = layouts.get(lv.id);
@@ -192,6 +209,34 @@ function buildLevel(lv, seed) {
   scene.level = lv;
   return scene;
 }
+// buildLevel, but a layout that will not build (a damaged edited copy, say) is not the end:
+// the published layout is tried next, then building the picture from its code.
+async function buildSafe(lv, seed) {
+  try { return buildLevel(lv, seed); } catch (e) { reportError(e, 'build ' + lv.id); }
+  if (editedCopies.has(layouts.get(lv.id))) {
+    await ensureLayout(lv, true);
+    try { return buildLevel(lv, seed); } catch (e) { reportError(e, 'build published ' + lv.id); }
+  }
+  layouts.set(lv.id, null);
+  return buildLevel(lv, seed);
+}
+
+// Errors are kept (the last 10) and shown briefly, so a tester can say what went wrong.
+function reportError(err, where = '') {
+  console.error(where, err);
+  const msg = String((err && (err.message || err)) || 'unknown').slice(0, 160);
+  const log = store.get('errors', []);
+  log.push({ t: new Date().toISOString(), where, msg, stage: journey ? ZOOM_STAGES[journey.cur]?.id : game?.level?.id });
+  store.set('errors', log.slice(-10));
+  return msg;
+}
+let lastErrToast = 0;
+function errorToast(err, where) {
+  const msg = reportError(err, where);
+  if (performance.now() - lastErrToast > 8000) { lastErrToast = performance.now(); toast('⚠ Something went wrong: ' + msg, 5000); }
+}
+addEventListener('error', (e) => { if (e.error || e.message) errorToast(e.error || e.message, 'page'); });
+addEventListener('unhandledrejection', (e) => errorToast(e.reason, 'promise'));
 
 function buildLevelList() {
   const list = $('levelList');
@@ -254,14 +299,20 @@ function startGame(level, save, seedIn = null) {
   setState('loading');
   $('stageBanner').classList.add('hidden');
   setTimeout(async () => {
-    const seed = seedIn ?? (save ? save.seed : (Math.random() * 1e9) >>> 0);
-    await ensureLayout(level);
-    dropSpare();
-    if (current) { current.world.dispose(); current = null; }
-    const scene = buildLevel(level, seed);
-    view.attract = false;
-    setScene(scene);
-    beginGame(level, seed, scene, save);
+    try {
+      const seed = seedIn ?? (save ? save.seed : (Math.random() * 1e9) >>> 0);
+      await ensureLayout(level);
+      dropSpare();
+      if (current) { current.world.dispose(); current = null; }
+      const scene = await buildSafe(level, seed);
+      view.attract = false;
+      setScene(scene);
+      beginGame(level, seed, scene, save);
+    } catch (e) {
+      errorToast(e, 'start ' + level.id);
+      journey = null; travelling = false;
+      goTitle();
+    }
   }, 40);
 }
 
@@ -663,43 +714,69 @@ function checkUnlock() {
 }
 
 // Goes to stage i (the next one in, or the last one out), with a dive or a pull-back.
+let travelId = 0;
 function goStage(i) {
   if (!journey || travelling || !ZOOM_STAGES[i] || i > journey.open || i === journey.cur) return;
   travelling = true;
+  const id = ++travelId;
   saveGame();
   hidePeek();
   setState('travel');
   $('chips').classList.add('hidden');
   const from = journey.cur, lv = ZOOM_STAGES[i];
   const st = journey.states[i] || null;
+  const cur = current;
   if (i > from) toast(`Zooming into ${stageName(i)}…`, 2500);
+  // If anything goes wrong on the way (or it takes far too long), the player is put back
+  // where they were, able to play, and told, instead of being left with a dead screen.
+  const fail = (err) => {
+    if (id !== travelId || !travelling) return;
+    travelId++;
+    clearTimeout(watchdog);
+    const msg = reportError(err, 'go to ' + lv.id);
+    if (view.diving || view.rising) { view.diving = null; view.rising = null; view.inkMul = 1; }
+    if (current === cur) { cur.world.setVisible(true); view.setScene(cur); updateDoor(); }
+    travelling = false;
+    $('chips').classList.remove('hidden');
+    setState('play'); updateNav(); updateHud();
+    toast(`⚠ Couldn't open ${lv.short} (${msg}). Try again; if it keeps happening, close and reopen the app.`, 7000);
+  };
+  const watchdog = setTimeout(() => fail(new Error('it took too long')), 60000);
   setTimeout(async () => {
-    await ensureLayout(lv);
-    const cur = current;
-    let scene = spare && spare.i === i ? spare.scene : null;
-    if (!scene) {
-      // build it now (hidden), so the move itself runs smoothly
-      dropSpare();
-      cur.world.setVisible(false);
-      scene = buildLevel(lv, journey.seed);
-      scene.world.setVisible(false);
-      cur.world.setVisible(true);
-    } else spare = null;
-    view.dirty = true;
-    const arrive = () => {
-      scene.world.setVisible(true);
-      cur.world.setVisible(false);
-      spare = { i: from, scene: cur };
-      current = scene;
-      view.setScene(scene);
-      journey.cur = i;
-      store.set(ZSAVE, journey);
-      $('chips').classList.remove('hidden');
-      travelling = false;
-      beginGame(lv, journey.seed, scene, st, !!st?.seen);
-    };
-    if (i > from) view.dive(cur.home, scene, arrive);
-    else view.diveOut(scene, () => { arrive(); view.rising && (view.rising.x1 = view.centreFor(view.zMin)[0], view.rising.y1 = view.centreFor(view.zMin)[1]); });
+    try {
+      await ensureLayout(lv);
+      if (id !== travelId) return;
+      let scene = spare && spare.i === i ? spare.scene : null;
+      if (!scene) {
+        // build it now (hidden), so the move itself runs smoothly
+        dropSpare();
+        cur.world.setVisible(false);
+        try { scene = await buildSafe(lv, journey.seed); } finally { cur.world.setVisible(true); }
+        scene.world.setVisible(false);
+      } else spare = null;
+      if (id !== travelId) { scene.world.dispose(); return; }
+      view.dirty = true;
+      const arrive = () => {
+        if (id !== travelId) { scene.world.dispose(); return; }
+        clearTimeout(watchdog);
+        scene.world.setVisible(true);
+        cur.world.setVisible(false);
+        spare = { i: from, scene: cur };
+        current = scene;
+        view.setScene(scene);
+        journey.cur = i;
+        store.set(ZSAVE, journey);
+        $('chips').classList.remove('hidden');
+        travelling = false;
+        try { beginGame(lv, journey.seed, scene, st, !!st?.seen); } catch (e) {
+          // the picture is here but play didn't start properly: start it plainly
+          errorToast(e, 'begin ' + lv.id);
+          show(null); setState('play');
+        }
+      };
+      if (i > from) view.dive(cur.home, scene, arrive);
+      else view.diveOut(scene, () => { arrive(); view.rising && (view.rising.x1 = view.centreFor(view.zMin)[0], view.rising.y1 = view.centreFor(view.zMin)[1]); });
+    } catch (e) { fail(e); }
   }, 60);
 }
 view.onEdge = (dir) => {

@@ -59,6 +59,7 @@ async function openLevel(lv) {
   if (!L) { ctx.toast('This level has no layout yet.'); showEditorMenu(); return; }
   const scene = replayLayout(ctx.view.gl, L);
   scene.level = lv;
+  dropLifted();
   ctx.setScene(scene);
   E = { lv, L, scene, lifted: new Map(), itemOf: new Map(), sel: null, undo: [], saving: null };
   for (const wi of scene.world.items) if (wi.src && wi.src.li !== undefined) E.itemOf.set(wi.src.li, wi);
@@ -76,10 +77,18 @@ async function openLevel(lv) {
   select(null);
   updateStatus();
 }
+// Things lifted out for editing are drawn on their own, outside the picture's merged meshes:
+// they go when the editor lets go of the picture (or they would float over every later one).
+function dropLifted() {
+  if (!E) return;
+  for (const l of E.lifted.values()) if (l.mesh) { E.scene.world.gl.scene.remove(l.mesh); l.mesh.geometry.dispose(); l.mesh = null; }
+  E.lifted.clear();
+}
 function closeLevel() {
   if (!E) return;
   const v = ctx.view;
   select(null);
+  dropLifted();
   v.onTap = ctx.gameTap; v.onDragStart = v.onDragMove = v.onDragEnd = null;
   $('ed').classList.add('hidden');
   closePanel();

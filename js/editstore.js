@@ -7,7 +7,8 @@ function db() {
     const r = indexedDB.open(DB, VER);
     r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('layouts')) d.createObjectStore('layouts'); if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); };
     r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
+    r.onerror = () => { dbp = null; rej(r.error); };
+    r.onblocked = () => { dbp = null; rej(new Error('storage is busy in another window')); };
   });
   return dbp;
 }
@@ -18,6 +19,7 @@ async function tx(store, mode, fn) {
     const r = fn(s);
     t.oncomplete = () => res(r && 'result' in r ? r.result : undefined);
     t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('storage request cancelled'));
   });
 }
 export const getEdited = (id) => tx('layouts', 'readonly', (s) => s.get(id));
