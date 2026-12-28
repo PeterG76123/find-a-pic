@@ -164,7 +164,8 @@ button { font-family: inherit; }
 .toast {
   position: fixed; left: 50%; top: calc(66px + var(--sat)); transform: translate(-50%, -20px); z-index: 30;
   padding: 10px 18px; background: var(--paper); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
-  font-size: 18px; font-weight: 900; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; white-space: nowrap;
+  box-sizing: border-box; width: max-content; max-width: calc(100% - 20px); text-align: center; /* long messages wrap on phones */
+  font-size: 18px; font-weight: 900; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 

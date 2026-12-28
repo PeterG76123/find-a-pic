@@ -351,7 +351,7 @@ function beginGame(level, seed, scene, save, quiet = false) {
     view.dirty = true;
     buildHud();
     if (journey) { journey.states[journey.cur] = { ...(save || {}), seen: true }; updateDoor(); updateNav(); }
-    if (quiet) { show(null); setState('play'); updateHud(); return; }
+    if (quiet) { show(null); setState('play'); updateHud(); catchUpSoon(); return; }
     buildIntro(!!save && save.found?.length > 0);
     show('s-intro');
     setState('intro');
@@ -713,6 +713,18 @@ function checkUnlock() {
   if (h && state === 'play') view.flyTo(h.u, h.v, Math.max(view.zMin, Math.min(view.z, view.zMin * 3)), 900);
 }
 
+// Finishing a stage, or opening the next one, happens a moment after the last tap (once the
+// object has landed). A player who left the stage or closed the game in that moment had the
+// finds saved but not that step, so it is done here when they are back in the stage.
+function catchUpSoon() {
+  const g = game;
+  if (!journey) return;
+  setTimeout(() => {
+    if (!journey || game !== g || state !== 'play' || travelling || journey.states[journey.cur]?.done) return;
+    if (g.shownTotal >= g.total) finish(); else checkUnlock();
+  }, 2000); // (after the pull-back from a deeper stage)
+}
+
 // Goes to stage i (the next one in, or the last one out), with a dive or a pull-back.
 let travelId = 0;
 function goStage(i) {
@@ -882,8 +894,8 @@ document.addEventListener('click', (e) => {
     case 'zoomNew': store.del(ZSAVE); startJourney(null); break;
     case 'back': show('s-title'); break;
     case 'sound': setSound(!soundOn()); refreshSoundButtons(); break;
-    case 'start': setState('play'); show(null); updateHud(); break;
-    case 'resume': setState('play'); show(null); updateHud(); break;
+    case 'start': setState('play'); show(null); updateHud(); catchUpSoon(); break;
+    case 'resume': setState('play'); show(null); updateHud(); catchUpSoon(); break;
     case 'watchAd': playAd(); break;
     case 'restart':
       if (journey) { store.del(ZSAVE); startJourney(null); break; }

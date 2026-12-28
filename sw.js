@@ -1,6 +1,6 @@
 // Offline play: keeps every file of the game (and the level layouts) on the device, so it
 // runs with no connection. tools/stamp.mjs fills in VERSION and FILES on every deploy.
-const VERSION = '82f6c39d7aa2';
+const VERSION = 'd1c7c50bbd0a';
 const FILES = [
   "./index.html",
   "./css/style.css",
@@ -8,7 +8,7 @@ const FILES = [
   "./icon.svg",
   "./icon-180.png",
   "./icon-512.png",
-  "./js/audio.js?v=6255d102d5",
+  "./js/audio.js?v=6bad252f3a",
   "./js/editor.js?v=1e62e70cb2",
   "./js/editstore.js?v=11bf15c879",
   "./js/gl.js?v=e3d1e3c5bd",
@@ -32,7 +32,7 @@ const FILES = [
   "./js/levels/school.js?v=8cd3c6619f",
   "./js/levels/shop.js?v=c03f0087be",
   "./js/levels/xmas.js?v=25281aa100",
-  "./js/main.js?v=ded08737b7",
+  "./js/main.js?v=2d699a30f8",
   "./js/view.js?v=a97d20fbf1",
   "./js/world.js?v=7712a33e58",
   "./js/zoom-core.js?v=f310cc210a",
@@ -54,7 +54,7 @@ const FILES = [
   "./js/zoom/quantum.js?v=f91280e837",
   "./js/zoom/state.js?v=085487242c",
   "./js/zoom/street.js?v=c7a34c864f",
-  "./vendor/three.module.min.js?v=512c8b83df",
+  "./vendor/three.module.min.js?v=7dde962cf4",
   "./layouts/apartments.json",
   "./layouts/hospital.json",
   "./layouts/office.json",
