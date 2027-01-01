@@ -8,9 +8,11 @@ import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 // the layout files, with their hashes (js/layouts-index.js is written first, so it is hashed too)
-const lay = {};
+const lay = {}, totals = {}; // totals: how many things to find each layout really holds
 try { for (const f of readdirSync(join(root, 'layouts')).sort()) if (f.endsWith('.json')) lay[f.slice(0, -5)] = 'layouts/' + f; } catch { /* none yet */ } // (fetched fresh when online: the editor publishes them on their own)
-writeFileSync(join(root, 'js', 'layouts-index.js'), '// Written by tools/stamp.mjs: each level\'s fixed layout file.\nexport const LAYOUT_URLS = ' + JSON.stringify(lay, null, 2) + ';\n');
+for (const [id, f] of Object.entries(lay)) totals[id] = JSON.parse(readFileSync(join(root, f), 'utf8')).targets.filter(Boolean).length;
+writeFileSync(join(root, 'js', 'layouts-index.js'), '// Written by tools/stamp.mjs: each level\'s fixed layout file.\nexport const LAYOUT_URLS = ' + JSON.stringify(lay, null, 2)
+  + ';\n// How many things to find each one holds, counted from the file.\nexport const LAYOUT_TOTALS = ' + JSON.stringify(totals, null, 2) + ';\n');
 const files = [];
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js')) files.push(p); } };
 walk(join(root, 'js')); walk(join(root, 'vendor'));

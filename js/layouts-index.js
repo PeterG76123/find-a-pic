@@ -20,3 +20,25 @@ export const LAYOUT_URLS = {
   "zoom-state": "layouts/zoom-state.json",
   "zoom-street": "layouts/zoom-street.json"
 };
+// How many things to find each one holds, counted from the file.
+export const LAYOUT_TOTALS = {
+  "apartments": 137,
+  "hospital": 134,
+  "office": 137,
+  "school": 133,
+  "shop": 137,
+  "xmas": 137,
+  "zoom-atom": 137,
+  "zoom-cell": 134,
+  "zoom-city": 137,
+  "zoom-country": 137,
+  "zoom-county": 132,
+  "zoom-galaxy": 137,
+  "zoom-house": 136,
+  "zoom-molecule": 137,
+  "zoom-person": 137,
+  "zoom-planet": 136,
+  "zoom-quantum": 137,
+  "zoom-state": 137,
+  "zoom-street": 137
+};
